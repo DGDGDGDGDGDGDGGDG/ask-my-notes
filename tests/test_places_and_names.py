@@ -53,6 +53,10 @@ class OrdinalNames(unittest.TestCase):
         laws = "Camp laws\n1. Zeroth law of camping\n2. First law of camping\n3. Second law of camping"
         self.assertTrue(supported("Second law of camping.", "What is the second law?", laws))
 
+    def test_the_word_used_about_something_else_changes_nothing(self):
+        text = TENT + "\nThe tent door opens in one second."
+        self.assertFalse(supported("Sheds heavy rain.", "What is the second feature?", text))
+
 
 class Sizes(unittest.TestCase):
     def test_a_count_is_not_an_amount_of_memory(self):
@@ -60,6 +64,11 @@ class Sizes(unittest.TestCase):
         question = "How much memory does the pantry cache take?"
         self.assertFalse(supported("The pantry cache serves 5 items.", question, text))
         self.assertTrue(supported("The pantry cache takes 8 MB.", question, text))
+
+    def test_other_ways_of_saying_how_much(self):
+        question = "How much memory does the pantry cache take?"
+        for answer in ("The pantry cache takes 8-MB.", "The pantry cache takes 3 times as much."):
+            self.assertTrue(supported(answer, question, answer), answer)
 
 
 class LatexSigns(unittest.TestCase):
