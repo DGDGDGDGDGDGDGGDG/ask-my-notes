@@ -1,0 +1,6 @@
+# Only the tests, evaluation/build_formats.py and nothing else need PyMuPDF, to build sample PDFs.
+# The tests also need python-pptx, to build a sample PowerPoint, and pytest, which runs them.
+-r requirements.txt
+pymupdf
+python-pptx
+pytest

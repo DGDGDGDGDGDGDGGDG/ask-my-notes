@@ -1,0 +1,67 @@
+{
+ "about": "Made-up lectures. {said|meant} is a planted mishearing; said == meant marks nothing.",
+ "lectures": {
+  "databases": {
+   "slides": [
+    "Relational databases store data in tables. Each table has rows and columns.",
+    "A primary key identifies every row of a table. A foreign key points to a primary key in another table.",
+    "Normalisation removes redundancy. Third normal form removes transitive dependencies between columns.",
+    "An index speeds up a query but slows down inserts. A join combines rows from two tables.",
+    "A transaction is atomic, consistent, isolated and durable. Commit saves it and rollback undoes it.",
+    "A view is a stored query. A schema describes the tables, columns and constraints.",
+    "Deadlock happens when two transactions wait for each other's locks."
+   ],
+   "transcript": "Today we look at how a relational database keeps data in tables.\nEvery table has a set of columns and many rows.\nThe {cable|table} needs a primary key so each row can be found.\nA foreign key in one table refers to the primary key of another.\nWhen you {coin|join} two tables you match rows on those keys.\nAn index makes a query faster, although every insert becomes slower.\nThink of the index at the back of a textbook.\nIf a column depends on another non key column, that is a transitive dependency.\nThird normal form removes it and so reduces redundancy.\nThe {scheme|schema} lists the tables and the constraints on each column.\nA transaction groups several statements so they succeed or fail together.\nIf something breaks halfway, a {roll back|rollback} restores the old rows.\nOnce you commit, the changes are durable even if the power fails.\nTwo transactions can each hold a lock the other one wants.\nThat is a deadlock and the database must abort one transaction.\nI once spent a whole weekend chasing a deadlock in a library system.\nA view is just a saved query that behaves like a table.\nYou cannot always update a view, especially when it has a join.\nPlease bring your laptop next week because we will practise queries.\nThe {quarry|query} planner decides whether to use the index or scan the table.\nEach {rope|row} in the student table describes one student.\nWe will store the marks in a separate column with a check constraint.\nA composite key uses two columns together as the primary key.\nThe canteen closes early on Friday so plan your lunch.\nRedundant data causes update anomalies when one copy changes and another does not.\nThe {collumns|columns} of a table have a name and a type.\nIsolation means one transaction does not see the half finished work of another.\nRead the chapter on locks before the tutorial."
+  },
+  "networks": {
+   "slides": [
+    "A network sends data in packets. A router forwards each packet towards its destination.",
+    "A switch connects hosts on a local network using MAC addresses.",
+    "TCP gives reliable ordered delivery using sequence numbers and acknowledgements.",
+    "UDP has no handshake and no retransmission, so latency is low.",
+    "IP addresses identify hosts. A subnet mask splits the address into network and host parts.",
+    "The protocol stack has layers: application, transport, network, link and physical.",
+    "Congestion control slows the sender when packets are lost. A firewall filters traffic by port."
+   ],
+   "transcript": "A network breaks your message into small packets.\nEvery router looks at the destination address and forwards the packet.\nThe {root|router} does not remember earlier packets from the same sender.\nA switch is different because it works with MAC addresses on the local network.\nYou plug an ethernet cable from your host into the switch.\nTCP numbers each byte with a sequence number.\nThe receiver sends an acknowledgement for the data it has received.\nIf no acknowledgement arrives, the sender retransmits the {pocket|packet}.\nUDP skips the handshake, which keeps latency low for video calls.\nThe three way handshake happens before any data is sent.\nA subnet mask tells you which part of the address names the network.\nEach {layer|layer} of the stack talks to the same layer on the other host.\nThe transport {later|layer} is where TCP and UDP live.\nThe physical layer is the copper, the fibre or the radio itself.\nWhen the network is crowded, packets get dropped and congestion control slows the sender.\nA {fire wall|firewall} can block a port that you do not want exposed.\nMy home {rooter|router} restarts whenever it gets too warm.\nPort eighty is for web traffic and port twenty two is for secure shell.\nThe application layer is what your browser speaks.\nThink of the address as a street and the port as a flat number.\nThe {protocal|protocol} defines the order of the messages.\nA host with two addresses can sit on two networks.\nWe measure latency in milliseconds with the ping tool.\nThe lab sheet asks you to capture traffic and count the {packers|packets}.\nSome older material calls a switch a multiport bridge.\nPlease submit the lab report before the holiday."
+  },
+  "os": {
+   "slides": [
+    "The kernel schedules processes and manages memory.",
+    "A process has its own address space. A thread shares the address space of its process.",
+    "Paging divides memory into pages and frames. The page table maps pages to frames.",
+    "A page fault loads a missing page from disk. Thrashing happens when page faults dominate.",
+    "A mutex protects a critical section. A semaphore counts available resources.",
+    "Round robin scheduling gives each process a time quantum. A context switch saves registers.",
+    "A system call moves from user mode to kernel mode."
+   ],
+   "transcript": "The kernel is the part of the system that is always in memory.\nIt decides which process runs next and which memory each process may use.\nA {colonel|kernel} bug can bring down the whole machine.\nThreads in one process share the heap but each thread has its own stack.\nPaging splits memory into pages of a fixed size.\nThe page table records which frame holds each page.\nIf the page is not in memory we get a page fault.\nThe system then reads the missing {cage|page} from disk into a free frame.\nWhen the machine does nothing except swap pages, we call that thrashing.\nA mutex lets only one thread into the critical section.\nA semaphore keeps a count of the resources that remain.\nWith round robin, every process runs for one quantum and then waits.\nA very short quantum wastes time on context switches.\nA context switch has to save the registers of the old {thread|thread}.\nUser programs ask for services through a system call.\nThe call switches the processor into kernel mode.\nI like to compare the scheduler to a waiter serving many tables.\nThe {curnel|kernel} checks every argument because user code cannot be trusted.\nEach {frame|frame} is the same size as a page.\nA {symaphore|semaphore} with a count of one behaves much like a mutex.\nDeadlock needs four conditions, including circular waiting.\nThe {prosess|process} table holds the state of every process.\nCaches sit between the processor and memory.\nThe next quiz covers scheduling and {paying|paging}.\nBring a calculator for the average waiting time questions.\nA zombie process has finished but its parent has not collected the result."
+  }
+ },
+ "held_out": {
+  "algorithms": {
+   "slides": [
+    "Sorting puts an array in order. Merge sort splits the array in half and merges the sorted halves.",
+    "Quicksort picks a pivot and partitions the array around the pivot. The worst case is quadratic.",
+    "Binary search needs a sorted array and halves the search range at each step.",
+    "A stack is last in first out. A queue is first in first out.",
+    "A hash table maps a key to a bucket. A collision happens when two keys share a bucket.",
+    "A heap keeps the smallest element at the root and supports a priority queue.",
+    "Recursion needs a base case. Big O describes how running time grows."
+   ],
+   "transcript": "We begin with sorting, which means putting an array in order.\nMerge sort cuts the array in half and sorts each side.\nThen the two sorted halves are merged by comparing their first elements.\nQuicksort chooses a {divot|pivot} and moves smaller items to its left.\nIf the pivot is always the largest element the running time becomes quadratic.\nOn average quicksort is very fast in practice.\nBinary search only works when the array is already sorted.\nAt each step we throw away half of the search range.\nA {stake|stack} returns the last thing you pushed.\nA queue serves whoever has waited longest, like the counter at a bank.\nA hash table turns a key into the number of a bucket.\nWhen two keys land in the same {budget|bucket} we call it a collision.\nYou can chain the colliding keys in a short list.\nA heap keeps the smallest element at the top.\nThat makes it a good choice for a priority {cue|queue}.\nEvery recursion needs a base case or it never returns.\nI have seen students blow the stack because they forgot the base case.\nThe {marge|merge} step needs extra memory for a second array.\nChoosing a random pivot makes the worst case very unlikely.\nThe fable of the tortoise and the hare is a nice way to remember cycle detection.\nDraw the recursion tree and add up the work on each level of the tree.\nFor small arrays insertion sort can beat the fancy methods.\nThe midterm covers sorting, searching and the {keep|heap}.\nBring a ruler if you like tidy diagrams."
+  },
+  "security": {
+   "slides": [
+    "Encryption turns plaintext into ciphertext using a key.",
+    "Symmetric encryption uses one shared key. Asymmetric encryption uses a public key and a private key.",
+    "A hash function gives a fixed size digest. Passwords are stored as salted hashes.",
+    "A digital signature proves who sent a message. A certificate binds a public key to a name.",
+    "Phishing tricks a user into giving away a password. A firewall filters traffic.",
+    "An attacker may sit between two parties in a man in the middle attack.",
+    "SQL injection puts code into a query through an input field."
+   ],
+   "transcript": "Encryption takes readable plaintext and produces ciphertext.\nTo get the plaintext back you need the right key.\nWith symmetric encryption both sides share one secret key.\nThe hard part is getting that key to the other side safely.\nAsymmetric encryption solves this with a public key and a private key.\nAnyone may encrypt with your public key but only your private key can decrypt.\nA {cash|hash} function turns any input into a short digest.\nYou cannot run a hash backwards to recover the password.\nWe add a random {malt|salt} so that two equal passwords get different digests.\nA digital signature is made with the private key and checked with the public key.\nA {certificate|certificate} is signed by an authority that browsers already trust.\nMost attacks start with {fishing|phishing}, a message that looks as if your bank sent it.\nThe attacker waits for you to type your password into a fake page.\nIn a man in the middle attack someone relays and changes the messages.\nMy uncle goes fishing every weekend and never catches anything.\nSQL {infection|injection} happens when input is pasted straight into a query.\nUse prepared statements so the input is never treated as code.\nA firewall cannot help if the attack arrives over an allowed port.\nKeep your software patched because old bugs are well known.\nThe {cipher text|ciphertext} should look like random noise.\nNever invent your own encryption scheme for a real product.\nThe assignment asks you to sign a message and verify the {signiture|signature}.\nStore the private key somewhere that other users cannot read.\nSee you at the lab on Thursday."
+  }
+ }
+}

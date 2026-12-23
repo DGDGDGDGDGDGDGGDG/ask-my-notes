@@ -1,0 +1,302 @@
+[
+ {
+  "passage": "Stages of sleep\nThe hippocampus stores new memories during the day. The cortex keeps them for the long term. Deep sleep repairs muscle tissue. REM sleep helps the brain process emotions.",
+  "question": "What does the hippocampus do?",
+  "answer": "It stores new memories during the day.",
+  "expected": "right"
+ },
+ {
+  "passage": "Stages of sleep\nThe hippocampus stores new memories during the day. The cortex keeps them for the long term. Deep sleep repairs muscle tissue. REM sleep helps the brain process emotions.",
+  "question": "What does the hippocampus do?",
+  "answer": "It keeps memories for the long term.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Stages of sleep\nThe hippocampus stores new memories during the day. The cortex keeps them for the long term. Deep sleep repairs muscle tissue. REM sleep helps the brain process emotions.",
+  "question": "What does deep sleep do?",
+  "answer": "Deep sleep repairs muscle tissue.",
+  "expected": "right"
+ },
+ {
+  "passage": "Stages of sleep\nThe hippocampus stores new memories during the day. The cortex keeps them for the long term. Deep sleep repairs muscle tissue. REM sleep helps the brain process emotions.",
+  "question": "What does deep sleep do?",
+  "answer": "It helps the brain process emotions.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Stages of sleep\nThe hippocampus stores new memories during the day. The cortex keeps them for the long term. Deep sleep repairs muscle tissue. REM sleep helps the brain process emotions.",
+  "question": "What does the cortex do?",
+  "answer": "It keeps memories for the long term.",
+  "expected": "right"
+ },
+ {
+  "passage": "Stages of sleep\nThe hippocampus stores new memories during the day. The cortex keeps them for the long term. Deep sleep repairs muscle tissue. REM sleep helps the brain process emotions.",
+  "question": "What does REM sleep do?",
+  "answer": "It repairs muscle tissue.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "A router forwards packets between networks. A switch connects devices inside one network. A firewall blocks unwanted traffic. A modem converts signals from the phone line into data.",
+  "question": "What does a switch do?",
+  "answer": "It connects devices inside one network.",
+  "expected": "right"
+ },
+ {
+  "passage": "A router forwards packets between networks. A switch connects devices inside one network. A firewall blocks unwanted traffic. A modem converts signals from the phone line into data.",
+  "question": "What does a switch do?",
+  "answer": "It forwards packets between networks.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "A router forwards packets between networks. A switch connects devices inside one network. A firewall blocks unwanted traffic. A modem converts signals from the phone line into data.",
+  "question": "What does a firewall do?",
+  "answer": "A firewall blocks unwanted traffic.",
+  "expected": "right"
+ },
+ {
+  "passage": "A router forwards packets between networks. A switch connects devices inside one network. A firewall blocks unwanted traffic. A modem converts signals from the phone line into data.",
+  "question": "What does a modem do?",
+  "answer": "It blocks unwanted traffic.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "A router forwards packets between networks. A switch connects devices inside one network. A firewall blocks unwanted traffic. A modem converts signals from the phone line into data.",
+  "question": "Which device converts signals from the phone line?",
+  "answer": "A modem.",
+  "expected": "right"
+ },
+ {
+  "passage": "A router forwards packets between networks. A switch connects devices inside one network. A firewall blocks unwanted traffic. A modem converts signals from the phone line into data.",
+  "question": "Which device connects devices inside one network?",
+  "answer": "A router.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Fiscal policy\nThe government sets taxes and spending, while the central bank sets interest rates. Higher interest rates reduce borrowing. Lower taxes increase disposable income.",
+  "question": "Who sets interest rates?",
+  "answer": "The central bank.",
+  "expected": "right"
+ },
+ {
+  "passage": "Fiscal policy\nThe government sets taxes and spending, while the central bank sets interest rates. Higher interest rates reduce borrowing. Lower taxes increase disposable income.",
+  "question": "Who sets interest rates?",
+  "answer": "The government.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Fiscal policy\nThe government sets taxes and spending, while the central bank sets interest rates. Higher interest rates reduce borrowing. Lower taxes increase disposable income.",
+  "question": "What do higher interest rates do?",
+  "answer": "They reduce borrowing.",
+  "expected": "right"
+ },
+ {
+  "passage": "Fiscal policy\nThe government sets taxes and spending, while the central bank sets interest rates. Higher interest rates reduce borrowing. Lower taxes increase disposable income.",
+  "question": "What do higher interest rates do?",
+  "answer": "They increase disposable income.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Fiscal policy\nThe government sets taxes and spending, while the central bank sets interest rates. Higher interest rates reduce borrowing. Lower taxes increase disposable income.",
+  "question": "What does the government set?",
+  "answer": "Taxes and spending.",
+  "expected": "right"
+ },
+ {
+  "passage": "Fiscal policy\nThe government sets taxes and spending, while the central bank sets interest rates. Higher interest rates reduce borrowing. Lower taxes increase disposable income.",
+  "question": "What does the government set?",
+  "answer": "Interest rates.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Keys\n- A primary key identifies each row in a table.\n- A foreign key refers to a row in another table.\n- An index speeds up searches on a column.\n- A view shows the result of a saved query.",
+  "question": "What does a foreign key do?",
+  "answer": "It refers to a row in another table.",
+  "expected": "right"
+ },
+ {
+  "passage": "Keys\n- A primary key identifies each row in a table.\n- A foreign key refers to a row in another table.\n- An index speeds up searches on a column.\n- A view shows the result of a saved query.",
+  "question": "What does a foreign key do?",
+  "answer": "It identifies each row in a table.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Keys\n- A primary key identifies each row in a table.\n- A foreign key refers to a row in another table.\n- An index speeds up searches on a column.\n- A view shows the result of a saved query.",
+  "question": "What does an index do?",
+  "answer": "It speeds up searches on a column.",
+  "expected": "right"
+ },
+ {
+  "passage": "Keys\n- A primary key identifies each row in a table.\n- A foreign key refers to a row in another table.\n- An index speeds up searches on a column.\n- A view shows the result of a saved query.",
+  "question": "What does a view do?",
+  "answer": "It speeds up searches on a column.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Keys\n- A primary key identifies each row in a table.\n- A foreign key refers to a row in another table.\n- An index speeds up searches on a column.\n- A view shows the result of a saved query.",
+  "question": "What identifies each row in a table?",
+  "answer": "A primary key.",
+  "expected": "right"
+ },
+ {
+  "passage": "Keys\n- A primary key identifies each row in a table.\n- A foreign key refers to a row in another table.\n- An index speeds up searches on a column.\n- A view shows the result of a saved query.",
+  "question": "What identifies each row in a table?",
+  "answer": "A foreign key.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Arteries carry blood away from the heart and veins carry blood back to the heart. Capillaries let oxygen pass into the tissues. The left ventricle pumps blood to the body and the right ventricle pumps blood to the lungs.",
+  "question": "What do arteries do?",
+  "answer": "They carry blood away from the heart.",
+  "expected": "right"
+ },
+ {
+  "passage": "Arteries carry blood away from the heart and veins carry blood back to the heart. Capillaries let oxygen pass into the tissues. The left ventricle pumps blood to the body and the right ventricle pumps blood to the lungs.",
+  "question": "What do veins do?",
+  "answer": "They carry blood away from the heart.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Arteries carry blood away from the heart and veins carry blood back to the heart. Capillaries let oxygen pass into the tissues. The left ventricle pumps blood to the body and the right ventricle pumps blood to the lungs.",
+  "question": "Where does the right ventricle pump blood?",
+  "answer": "To the lungs.",
+  "expected": "right"
+ },
+ {
+  "passage": "Arteries carry blood away from the heart and veins carry blood back to the heart. Capillaries let oxygen pass into the tissues. The left ventricle pumps blood to the body and the right ventricle pumps blood to the lungs.",
+  "question": "Where does the right ventricle pump blood?",
+  "answer": "To the body.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Arteries carry blood away from the heart and veins carry blood back to the heart. Capillaries let oxygen pass into the tissues. The left ventricle pumps blood to the body and the right ventricle pumps blood to the lungs.",
+  "question": "What lets oxygen pass into the tissues?",
+  "answer": "Capillaries.",
+  "expected": "right"
+ },
+ {
+  "passage": "Arteries carry blood away from the heart and veins carry blood back to the heart. Capillaries let oxygen pass into the tissues. The left ventricle pumps blood to the body and the right ventricle pumps blood to the lungs.",
+  "question": "What lets oxygen pass into the tissues?",
+  "answer": "Arteries.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Merge sort is stable but needs extra memory. Quicksort sorts in place but is not stable. Heapsort sorts in place and runs in n log n time in the worst case. Quicksort is usually faster than heapsort.",
+  "question": "Which sort is stable?",
+  "answer": "Merge sort.",
+  "expected": "right"
+ },
+ {
+  "passage": "Merge sort is stable but needs extra memory. Quicksort sorts in place but is not stable. Heapsort sorts in place and runs in n log n time in the worst case. Quicksort is usually faster than heapsort.",
+  "question": "Which sort is stable?",
+  "answer": "Quicksort.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Merge sort is stable but needs extra memory. Quicksort sorts in place but is not stable. Heapsort sorts in place and runs in n log n time in the worst case. Quicksort is usually faster than heapsort.",
+  "question": "What does merge sort need?",
+  "answer": "It needs extra memory.",
+  "expected": "right"
+ },
+ {
+  "passage": "Merge sort is stable but needs extra memory. Quicksort sorts in place but is not stable. Heapsort sorts in place and runs in n log n time in the worst case. Quicksort is usually faster than heapsort.",
+  "question": "Is quicksort stable?",
+  "answer": "Yes, quicksort is stable.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Merge sort is stable but needs extra memory. Quicksort sorts in place but is not stable. Heapsort sorts in place and runs in n log n time in the worst case. Quicksort is usually faster than heapsort.",
+  "question": "Which is faster, quicksort or heapsort?",
+  "answer": "Quicksort is usually faster than heapsort.",
+  "expected": "right"
+ },
+ {
+  "passage": "Merge sort is stable but needs extra memory. Quicksort sorts in place but is not stable. Heapsort sorts in place and runs in n log n time in the worst case. Quicksort is usually faster than heapsort.",
+  "question": "Which is faster, quicksort or heapsort?",
+  "answer": "Heapsort is usually faster than quicksort.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "The printing press was introduced before the steam engine. The steam engine powered early factories. The telegraph carried messages over long distances. The railway moved coal from the mines to the cities.",
+  "question": "What powered early factories?",
+  "answer": "The steam engine.",
+  "expected": "right"
+ },
+ {
+  "passage": "The printing press was introduced before the steam engine. The steam engine powered early factories. The telegraph carried messages over long distances. The railway moved coal from the mines to the cities.",
+  "question": "What powered early factories?",
+  "answer": "The railway.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "The printing press was introduced before the steam engine. The steam engine powered early factories. The telegraph carried messages over long distances. The railway moved coal from the mines to the cities.",
+  "question": "What did the telegraph do?",
+  "answer": "It carried messages over long distances.",
+  "expected": "right"
+ },
+ {
+  "passage": "The printing press was introduced before the steam engine. The steam engine powered early factories. The telegraph carried messages over long distances. The railway moved coal from the mines to the cities.",
+  "question": "What did the telegraph do?",
+  "answer": "It moved coal from the mines to the cities.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "The printing press was introduced before the steam engine. The steam engine powered early factories. The telegraph carried messages over long distances. The railway moved coal from the mines to the cities.",
+  "question": "Which came first, the printing press or the steam engine?",
+  "answer": "The printing press was introduced before the steam engine.",
+  "expected": "right"
+ },
+ {
+  "passage": "The printing press was introduced before the steam engine. The steam engine powered early factories. The telegraph carried messages over long distances. The railway moved coal from the mines to the cities.",
+  "question": "Which came first, the printing press or the steam engine?",
+  "answer": "The steam engine was introduced before the printing press.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Release process\n1. Freeze the branch.\n2. Tag the version.\n3. Build the installer.\n4. Publish the release notes.",
+  "question": "What is the first step?",
+  "answer": "Freeze the branch.",
+  "expected": "right"
+ },
+ {
+  "passage": "Release process\n1. Freeze the branch.\n2. Tag the version.\n3. Build the installer.\n4. Publish the release notes.",
+  "question": "What is the first step?",
+  "answer": "Publish the release notes.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Release process\n1. Freeze the branch.\n2. Tag the version.\n3. Build the installer.\n4. Publish the release notes.",
+  "question": "What comes after tagging the version?",
+  "answer": "Build the installer.",
+  "expected": "right"
+ },
+ {
+  "passage": "Release process\n1. Freeze the branch.\n2. Tag the version.\n3. Build the installer.\n4. Publish the release notes.",
+  "question": "What comes after tagging the version?",
+  "answer": "Freeze the branch.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Negligence requires a duty of care, a breach of that duty and damage caused by the breach. The claimant must prove each element. The defendant may argue that the claimant consented to the risk.",
+  "question": "What must the claimant prove?",
+  "answer": "The claimant must prove each element.",
+  "expected": "right"
+ },
+ {
+  "passage": "Negligence requires a duty of care, a breach of that duty and damage caused by the breach. The claimant must prove each element. The defendant may argue that the claimant consented to the risk.",
+  "question": "Who may argue that the claimant consented to the risk?",
+  "answer": "The claimant.",
+  "expected": "wrong"
+ },
+ {
+  "passage": "Negligence requires a duty of care, a breach of that duty and damage caused by the breach. The claimant must prove each element. The defendant may argue that the claimant consented to the risk.",
+  "question": "What may the defendant argue?",
+  "answer": "That the claimant consented to the risk.",
+  "expected": "right"
+ },
+ {
+  "passage": "Negligence requires a duty of care, a breach of that duty and damage caused by the breach. The claimant must prove each element. The defendant may argue that the claimant consented to the risk.",
+  "question": "What does negligence require?",
+  "answer": "A duty of care, a breach of that duty and damage caused by the breach.",
+  "expected": "right"
+ }
+]

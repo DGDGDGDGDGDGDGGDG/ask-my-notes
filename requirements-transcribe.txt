@@ -1,0 +1,12 @@
+# Optional: transcribing audio and video, recording the computer's sound and
+# adding a lecture from a link. Install into the
+# converter's Python, after requirements.txt. Models are not included.
+faster-whisper==1.2.1
+ctranslate2==4.9.4
+# faster-whisper 1.2.1 cannot open a file with av 19.
+av==18.1.1
+PyAudioWPatch==0.2.12.9
+# Adding a lecture from a link. Sites change, so upgrade it if a download stops working.
+yt-dlp>=2026.12.12
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cudnn-cu12==9.29.0.40

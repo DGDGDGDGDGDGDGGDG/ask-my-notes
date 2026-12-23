@@ -1,0 +1,6 @@
+# The app. Reading files is done by the separate converter (markdown-everything), which pins
+# the same pypdfium2; Ask My Notes uses it for page counts, password checks and page pictures.
+pypdfium2==5.15.2
+Pillow
+# Bookmarks and links in the exam file.
+pypdf>=6,<8

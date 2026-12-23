@@ -1,0 +1,898 @@
+[
+ {
+  "passage": "Design quality\nCohesion measures how closely the parts of a module belong together.\nCoupling measures how much one module depends on another module.\nGood designs have high cohesion and low coupling.",
+  "question": "What is cohesion?",
+  "answer": "Cohesion measures how closely the parts of a module belong together.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Design quality\nCohesion measures how closely the parts of a module belong together.\nCoupling measures how much one module depends on another module.\nGood designs have high cohesion and low coupling.",
+  "question": "What is the difference between cohesion and coupling?",
+  "answer": "Cohesion measures how closely the parts of a module belong together, while coupling measures how much one module depends on another module.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Design quality\nCohesion measures how closely the parts of a module belong together.\nCoupling measures how much one module depends on another module.\nGood designs have high cohesion and low coupling.",
+  "question": "What makes a good design with modules?",
+  "answer": "High cohesion and low coupling.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Design quality\nCohesion measures how closely the parts of a module belong together.\nCoupling measures how much one module depends on another module.\nGood designs have high cohesion and low coupling.",
+  "question": "What do good designs have?",
+  "answer": "Low coupling and high cohesion.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Design quality\nCohesion measures how closely the parts of a module belong together.\nCoupling measures how much one module depends on another module.\nGood designs have high cohesion and low coupling.",
+  "question": "How much should one module depend on another in a good design?",
+  "answer": "Good designs have low coupling.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "What happens in the daily scrum?",
+  "answer": "The team shares progress and blockers every day.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "Who sees the finished work in the sprint review?",
+  "answer": "Stakeholders.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "What does the team do to improve in Scrum?",
+  "answer": "The team discusses how to improve its process in the retrospective.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "What does the team select for the sprint?",
+  "answer": "Backlog items.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "When does the team show finished work from the sprint?",
+  "answer": "In the sprint review.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "What are the scrum events?",
+  "answer": "Sprint planning, daily scrum, sprint review and retrospective.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "Where does photosynthesis take place?",
+  "answer": "In the chloroplasts.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "What do plants convert light energy into?",
+  "answer": "Chemical energy.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "How does the Calvin cycle make sugar from light?",
+  "answer": "The Calvin cycle uses the ATP produced in the light reactions to make sugar.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "What produces ATP?",
+  "answer": "ATP is produced in the light reactions.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "What releases energy from sugar?",
+  "answer": "Energy is released from sugar in the mitochondria.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "Which part of the plant cell releases energy?",
+  "answer": "Mitochondria release energy from sugar.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Supervised learning needs labelled data. Unsupervised learning finds structure in unlabelled data. Supervised learning is used for classification and regression. Unsupervised learning is used for clustering.",
+  "question": "What data does supervised learning need?",
+  "answer": "Labelled data.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Supervised learning needs labelled data. Unsupervised learning finds structure in unlabelled data. Supervised learning is used for classification and regression. Unsupervised learning is used for clustering.",
+  "question": "What is supervised learning used for?",
+  "answer": "Classification and regression.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Supervised learning needs labelled data. Unsupervised learning finds structure in unlabelled data. Supervised learning is used for classification and regression. Unsupervised learning is used for clustering.",
+  "question": "What is clustering an example of?",
+  "answer": "Clustering is a use of unsupervised learning.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Supervised learning needs labelled data. Unsupervised learning finds structure in unlabelled data. Supervised learning is used for classification and regression. Unsupervised learning is used for clustering.",
+  "question": "Which kind of learning uses unlabelled data?",
+  "answer": "Unsupervised learning.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Supervised learning needs labelled data. Unsupervised learning finds structure in unlabelled data. Supervised learning is used for classification and regression. Unsupervised learning is used for clustering.",
+  "question": "What does supervised learning need and what is it used for?",
+  "answer": "It needs labelled data and is used for classification and regression.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Transport protocols\nTCP: a connection-oriented protocol that guarantees delivery\nUDP: a connectionless protocol that does not guarantee delivery\nTCP is slower than UDP because it sets up a connection first.",
+  "question": "What is TCP?",
+  "answer": "A connection-oriented protocol that guarantees delivery.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Transport protocols\nTCP: a connection-oriented protocol that guarantees delivery\nUDP: a connectionless protocol that does not guarantee delivery\nTCP is slower than UDP because it sets up a connection first.",
+  "question": "Why is TCP slower than UDP?",
+  "answer": "It sets up a connection first.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Transport protocols\nTCP: a connection-oriented protocol that guarantees delivery\nUDP: a connectionless protocol that does not guarantee delivery\nTCP is slower than UDP because it sets up a connection first.",
+  "question": "Which protocol is faster, TCP or UDP?",
+  "answer": "UDP, because TCP sets up a connection first.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Transport protocols\nTCP: a connection-oriented protocol that guarantees delivery\nUDP: a connectionless protocol that does not guarantee delivery\nTCP is slower than UDP because it sets up a connection first.",
+  "question": "Why is TCP slower?",
+  "answer": "Because TCP sets up a connection first, it is slower than UDP.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Transport protocols\nTCP: a connection-oriented protocol that guarantees delivery\nUDP: a connectionless protocol that does not guarantee delivery\nTCP is slower than UDP because it sets up a connection first.",
+  "question": "Which protocol guarantees delivery?",
+  "answer": "TCP.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "When demand rises, price rises. When supply rises, price falls. An increase in income causes demand to rise. Inflation reduces the value of money.",
+  "question": "What happens to price when demand rises?",
+  "answer": "Price rises.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "When demand rises, price rises. When supply rises, price falls. An increase in income causes demand to rise. Inflation reduces the value of money.",
+  "question": "What happens to price when demand rises?",
+  "answer": "Price rises when demand rises.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "When demand rises, price rises. When supply rises, price falls. An increase in income causes demand to rise. Inflation reduces the value of money.",
+  "question": "What happens to price when supply rises?",
+  "answer": "Price falls when supply rises.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "When demand rises, price rises. When supply rises, price falls. An increase in income causes demand to rise. Inflation reduces the value of money.",
+  "question": "What causes demand to rise?",
+  "answer": "Demand rises when income increases.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "When demand rises, price rises. When supply rises, price falls. An increase in income causes demand to rise. Inflation reduces the value of money.",
+  "question": "What does inflation do?",
+  "answer": "The value of money is reduced when there is inflation.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Risk management\nRisk identification lists the risks that could affect the project.\nRisk analysis estimates the likelihood and impact of each risk.\nRisk planning decides how to handle each risk.\nRisk monitoring checks the risks through the project.",
+  "question": "What does risk analysis do?",
+  "answer": "It estimates the likelihood and impact of each risk.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Risk management\nRisk identification lists the risks that could affect the project.\nRisk analysis estimates the likelihood and impact of each risk.\nRisk planning decides how to handle each risk.\nRisk monitoring checks the risks through the project.",
+  "question": "What is risk planning in the project?",
+  "answer": "It decides how to handle each risk.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Risk management\nRisk identification lists the risks that could affect the project.\nRisk analysis estimates the likelihood and impact of each risk.\nRisk planning decides how to handle each risk.\nRisk monitoring checks the risks through the project.",
+  "question": "Which step checks risks through the project?",
+  "answer": "Risk monitoring.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Risk management\nRisk identification lists the risks that could affect the project.\nRisk analysis estimates the likelihood and impact of each risk.\nRisk planning decides how to handle each risk.\nRisk monitoring checks the risks through the project.",
+  "question": "How are the risks of a project handled?",
+  "answer": "Risk planning decides how to handle each risk.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Risk management\nRisk identification lists the risks that could affect the project.\nRisk analysis estimates the likelihood and impact of each risk.\nRisk planning decides how to handle each risk.\nRisk monitoring checks the risks through the project.",
+  "question": "Which risks does risk identification list?",
+  "answer": "The risks that could affect the project.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "What does the server return?",
+  "answer": "A response to the client.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "Who gets the response from the server?",
+  "answer": "The client gets a response from the server.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "What does the client send the server?",
+  "answer": "The client sends the server a request.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "What does the web layer depend on?",
+  "answer": "The service layer.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "What depends on the database?",
+  "answer": "The service layer depends on the database.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Agile methods welcome change even late in the project. Plan-driven methods fix the requirements before the work begins. Agile teams deliver working software every few weeks. Plan-driven teams deliver the whole system at the end.",
+  "question": "When do agile methods accept change to the requirements?",
+  "answer": "Even late in the project.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Agile methods welcome change even late in the project. Plan-driven methods fix the requirements before the work begins. Agile teams deliver working software every few weeks. Plan-driven teams deliver the whole system at the end.",
+  "question": "When do plan-driven teams deliver?",
+  "answer": "At the end, the whole system is delivered.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Agile methods welcome change even late in the project. Plan-driven methods fix the requirements before the work begins. Agile teams deliver working software every few weeks. Plan-driven teams deliver the whole system at the end.",
+  "question": "How often do agile teams deliver software?",
+  "answer": "Every few weeks.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Agile methods welcome change even late in the project. Plan-driven methods fix the requirements before the work begins. Agile teams deliver working software every few weeks. Plan-driven teams deliver the whole system at the end.",
+  "question": "How do agile and plan-driven teams differ in delivery?",
+  "answer": "Agile teams deliver working software every few weeks, while plan-driven teams deliver the whole system at the end.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Assessment\nQuiz 1\n10% of the grade\nProject\n40% of the grade\nFinal exam\n50% of the grade",
+  "question": "How much is the final exam worth?",
+  "answer": "50% of the grade.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Assessment\nQuiz 1\n10% of the grade\nProject\n40% of the grade\nFinal exam\n50% of the grade",
+  "question": "What percentage of the grade is the project?",
+  "answer": "40%",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Assessment\nQuiz 1\n10% of the grade\nProject\n40% of the grade\nFinal exam\n50% of the grade",
+  "question": "How much is Quiz 1 worth?",
+  "answer": "10% of the grade",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Heart disease\nSmoking damages the lining of the arteries. High blood pressure makes the heart work harder. Regular exercise lowers blood pressure.",
+  "question": "What does smoking do to the heart arteries?",
+  "answer": "It damages the lining of the arteries.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Heart disease\nSmoking damages the lining of the arteries. High blood pressure makes the heart work harder. Regular exercise lowers blood pressure.",
+  "question": "What lowers blood pressure?",
+  "answer": "Blood pressure is lowered through regular exercise.",
+  "expected": "right",
+  "supported_before_pr64": false,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Heart disease\nSmoking damages the lining of the arteries. High blood pressure makes the heart work harder. Regular exercise lowers blood pressure.",
+  "question": "Why is high blood pressure bad for the heart?",
+  "answer": "It makes the heart work harder.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Design quality\nCohesion measures how closely the parts of a module belong together.\nCoupling measures how much one module depends on another module.\nGood designs have high cohesion and low coupling.",
+  "question": "What is coupling?",
+  "answer": "It measures how closely the parts of a module belong together.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Design quality\nCohesion measures how closely the parts of a module belong together.\nCoupling measures how much one module depends on another module.\nGood designs have high cohesion and low coupling.",
+  "question": "What do good designs have?",
+  "answer": "Low cohesion and high coupling.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Design quality\nCohesion measures how closely the parts of a module belong together.\nCoupling measures how much one module depends on another module.\nGood designs have high cohesion and low coupling.",
+  "question": "What do good designs have?",
+  "answer": "Good designs have high coupling and low cohesion.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "What happens in the daily scrum?",
+  "answer": "The team shows the finished work to stakeholders.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "What happens in the retrospective?",
+  "answer": "The team shares progress and blockers every day.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Scrum events\nSprint planning\n- The team selects backlog items for the sprint.\nDaily scrum\n- The team shares progress and blockers every day.\nSprint review\n- The team shows the finished work to stakeholders.\nRetrospective\n- The team discusses how to improve its process.",
+  "question": "What happens in sprint planning?",
+  "answer": "The team shows the finished work to stakeholders.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "What do mitochondria do?",
+  "answer": "Absorb light energy and convert it to chemical energy.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "What does the Calvin cycle do?",
+  "answer": "It produces ATP.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "What do the light reactions do?",
+  "answer": "They use the ATP to make sugar.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Photosynthesis takes place in the chloroplasts. Plants absorb light energy and convert it to chemical energy. The light reactions produce ATP and the Calvin cycle uses the ATP to make sugar. Mitochondria release energy from sugar.",
+  "question": "Where does photosynthesis take place?",
+  "answer": "In the mitochondria.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Supervised learning needs labelled data. Unsupervised learning finds structure in unlabelled data. Supervised learning is used for classification and regression. Unsupervised learning is used for clustering.",
+  "question": "What is supervised learning used for?",
+  "answer": "Clustering.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Supervised learning needs labelled data. Unsupervised learning finds structure in unlabelled data. Supervised learning is used for classification and regression. Unsupervised learning is used for clustering.",
+  "question": "What is unsupervised learning used for?",
+  "answer": "Classification and regression.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Supervised learning needs labelled data. Unsupervised learning finds structure in unlabelled data. Supervised learning is used for classification and regression. Unsupervised learning is used for clustering.",
+  "question": "What data does unsupervised learning use?",
+  "answer": "Labelled data.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Transport protocols\nTCP: a connection-oriented protocol that guarantees delivery\nUDP: a connectionless protocol that does not guarantee delivery\nTCP is slower than UDP because it sets up a connection first.",
+  "question": "What is UDP?",
+  "answer": "A connection-oriented protocol that guarantees delivery.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Transport protocols\nTCP: a connection-oriented protocol that guarantees delivery\nUDP: a connectionless protocol that does not guarantee delivery\nTCP is slower than UDP because it sets up a connection first.",
+  "question": "Which is slower?",
+  "answer": "UDP is slower than TCP.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Transport protocols\nTCP: a connection-oriented protocol that guarantees delivery\nUDP: a connectionless protocol that does not guarantee delivery\nTCP is slower than UDP because it sets up a connection first.",
+  "question": "Which protocol sets up a connection first?",
+  "answer": "UDP.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "When demand rises, price rises. When supply rises, price falls. An increase in income causes demand to rise. Inflation reduces the value of money.",
+  "question": "What happens to price when supply rises?",
+  "answer": "Price rises.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "When demand rises, price rises. When supply rises, price falls. An increase in income causes demand to rise. Inflation reduces the value of money.",
+  "question": "What happens to price when demand rises?",
+  "answer": "Price falls.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "When demand rises, price rises. When supply rises, price falls. An increase in income causes demand to rise. Inflation reduces the value of money.",
+  "question": "What happens when supply rises?",
+  "answer": "Demand rises.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Risk management\nRisk identification lists the risks that could affect the project.\nRisk analysis estimates the likelihood and impact of each risk.\nRisk planning decides how to handle each risk.\nRisk monitoring checks the risks through the project.",
+  "question": "What does risk planning do?",
+  "answer": "It estimates the likelihood and impact of each risk.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Risk management\nRisk identification lists the risks that could affect the project.\nRisk analysis estimates the likelihood and impact of each risk.\nRisk planning decides how to handle each risk.\nRisk monitoring checks the risks through the project.",
+  "question": "What does risk monitoring do?",
+  "answer": "It decides how to handle each risk.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "What does the web layer depend on?",
+  "answer": "The database.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "What does the service layer depend on?",
+  "answer": "The web layer.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "What depends on what?",
+  "answer": "The service layer depends on the web layer.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "The client sends a request to the server. The server returns a response to the client. The web layer depends on the service layer. The service layer depends on the database.",
+  "question": "What does the client do?",
+  "answer": "The client returns a response to the server.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Agile methods welcome change even late in the project. Plan-driven methods fix the requirements before the work begins. Agile teams deliver working software every few weeks. Plan-driven teams deliver the whole system at the end.",
+  "question": "When do agile teams deliver?",
+  "answer": "The whole system at the end.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Agile methods welcome change even late in the project. Plan-driven methods fix the requirements before the work begins. Agile teams deliver working software every few weeks. Plan-driven teams deliver the whole system at the end.",
+  "question": "When do plan-driven teams deliver?",
+  "answer": "Every few weeks.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Assessment\nQuiz 1\n10% of the grade\nProject\n40% of the grade\nFinal exam\n50% of the grade",
+  "question": "How much is the final exam worth?",
+  "answer": "40% of the grade.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Assessment\nQuiz 1\n10% of the grade\nProject\n40% of the grade\nFinal exam\n50% of the grade",
+  "question": "How much is Quiz 1 worth?",
+  "answer": "50% of the grade.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Heart disease\nSmoking damages the lining of the arteries. High blood pressure makes the heart work harder. Regular exercise lowers blood pressure.",
+  "question": "What does smoking do?",
+  "answer": "It makes the heart work harder.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Heart disease\nSmoking damages the lining of the arteries. High blood pressure makes the heart work harder. Regular exercise lowers blood pressure.",
+  "question": "What does regular exercise do?",
+  "answer": "It damages the lining of the arteries.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "| Assessment | Weight |\n|---|---|\n| Quiz 1 | 10% |\n| Project | 40% |\n| Final exam | 50% |",
+  "question": "How much is the project worth?",
+  "answer": "40%",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "so today we look at normalisation and first normal form means every cell holds a single value\nand second normal form means that no column depends on only part of the key\nthird normal form removes columns that depend on other non-key columns",
+  "question": "What is second normal form?",
+  "answer": "No column depends on only part of the key.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "so today we look at normalisation and first normal form means every cell holds a single value\nand second normal form means that no column depends on only part of the key\nthird normal form removes columns that depend on other non-key columns",
+  "question": "What does third normal form remove?",
+  "answer": "Columns that depend on other non-key columns.",
+  "expected": "right",
+  "supported_before_pr64": false,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Build steps\n1. Compile the source code.\n2. Run the unit tests.\n3. Package the program.\n4. Deploy the package to the server.",
+  "question": "What happens after compiling the source code?",
+  "answer": "Run the unit tests.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Build steps\n1. Compile the source code.\n2. Run the unit tests.\n3. Package the program.\n4. Deploy the package to the server.",
+  "question": "What is done before packaging the program?",
+  "answer": "Run the unit tests.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Build steps\n1. Compile the source code.\n2. Run the unit tests.\n3. Package the program.\n4. Deploy the package to the server.",
+  "question": "What comes after the unit tests?",
+  "answer": "Package the program.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Build steps\n1. Compile the source code.\n2. Run the unit tests.\n3. Package the program.\n4. Deploy the package to the server.",
+  "question": "What is the last step in the build?",
+  "answer": "Deploy the package to the server.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Build steps\n1. Compile the source code.\n2. Run the unit tests.\n3. Package the program.\n4. Deploy the package to the server.",
+  "question": "What are the build steps?",
+  "answer": "Compile the source code, run the unit tests, package the program and deploy the package to the server.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Version control\nVersion control records every change to the code.\nBranches let developers work on changes without affecting the main code.\nMerging combines the changes from two branches.\nA conflict happens when two branches change the same line.",
+  "question": "How do developers avoid affecting the main code when they work on changes?",
+  "answer": "They use branches.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Version control\nVersion control records every change to the code.\nBranches let developers work on changes without affecting the main code.\nMerging combines the changes from two branches.\nA conflict happens when two branches change the same line.",
+  "question": "What is a merge conflict between two branches?",
+  "answer": "A conflict happens when two branches change the same line.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Version control\nVersion control records every change to the code.\nBranches let developers work on changes without affecting the main code.\nMerging combines the changes from two branches.\nA conflict happens when two branches change the same line.",
+  "question": "What causes a conflict when merging changes from two branches?",
+  "answer": "Two branches change the same line.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Version control\nVersion control records every change to the code.\nBranches let developers work on changes without affecting the main code.\nMerging combines the changes from two branches.\nA conflict happens when two branches change the same line.",
+  "question": "When does a conflict happen?",
+  "answer": "When the same line is changed in two branches.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "Who does system testing?",
+  "answer": "An independent team.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "Who does unit testing?",
+  "answer": "Developers.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "What is integration testing?",
+  "answer": "It checks that components work together.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "Which testing level checks a single component?",
+  "answer": "Unit testing.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "Which testing checks the system requirements?",
+  "answer": "The whole system is checked against its requirements in system testing.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "What do developers do?",
+  "answer": "Developers do unit testing.",
+  "expected": "right",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "| Assessment | Weight |\n|---|---|\n| Quiz 1 | 10% |\n| Project | 40% |\n| Final exam | 50% |",
+  "question": "How much is the project worth?",
+  "answer": "50%",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "| Assessment | Weight |\n|---|---|\n| Quiz 1 | 10% |\n| Project | 40% |\n| Final exam | 50% |",
+  "question": "How much is the final exam worth?",
+  "answer": "The final exam is worth 10%.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "so today we look at normalisation and first normal form means every cell holds a single value\nand second normal form means that no column depends on only part of the key\nthird normal form removes columns that depend on other non-key columns",
+  "question": "What is second normal form?",
+  "answer": "Every cell holds a single value.",
+  "expected": "wrong",
+  "supported_before_pr64": false,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "so today we look at normalisation and first normal form means every cell holds a single value\nand second normal form means that no column depends on only part of the key\nthird normal form removes columns that depend on other non-key columns",
+  "question": "What is first normal form?",
+  "answer": "No column depends on only part of the key.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Build steps\n1. Compile the source code.\n2. Run the unit tests.\n3. Package the program.\n4. Deploy the package to the server.",
+  "question": "What is the first step?",
+  "answer": "Deploy the package to the server.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Build steps\n1. Compile the source code.\n2. Run the unit tests.\n3. Package the program.\n4. Deploy the package to the server.",
+  "question": "What happens after the unit tests?",
+  "answer": "Compile the source code.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Version control\nVersion control records every change to the code.\nBranches let developers work on changes without affecting the main code.\nMerging combines the changes from two branches.\nA conflict happens when two branches change the same line.",
+  "question": "What does merging do?",
+  "answer": "It records every change to the code.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Version control\nVersion control records every change to the code.\nBranches let developers work on changes without affecting the main code.\nMerging combines the changes from two branches.\nA conflict happens when two branches change the same line.",
+  "question": "What are branches for?",
+  "answer": "They combine the changes.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": true
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "Who does unit testing?",
+  "answer": "An independent team.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "What is unit testing?",
+  "answer": "It checks that components work together.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ },
+ {
+  "passage": "Testing levels\nUnit testing: checks a single component in isolation\nIntegration testing: checks that components work together\nSystem testing: checks the whole system against its requirements\nUnit testing is done by developers. System testing is done by an independent team.",
+  "question": "What is system testing?",
+  "answer": "It checks a single component in isolation.",
+  "expected": "wrong",
+  "supported_before_pr64": true,
+  "supported_after_pr64": false
+ }
+]

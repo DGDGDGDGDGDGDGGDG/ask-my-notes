@@ -1,0 +1,183 @@
+"""Ways an answer was labelled Supported without the notes supporting it."""
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import answer  # noqa: E402
+from grounding import MIN_SUPPORT, support, unbacked, unnamed  # noqa: E402
+from scope import Scope  # noqa: E402
+
+CHART = "Lane load\n\n[Text read from the page picture]\nLane Kestrel 280\nLane Osprey 275"
+PASSAGE = {"source": "a.pdf", "page": 1, "text": CHART, "lines": [1, 5],
+           "kinds": [[1, 2, "text"], [3, 5, "picture"]], "needs_check": True}
+QUESTION = "What is the load of lane Kestrel?"
+CLAIM = "The load of lane Kestrel is 280."
+
+
+def share(claim, passage=PASSAGE, question=QUESTION):
+    return support(claim, question, [(1, passage)])[0]
+
+
+class PictureNumbers(unittest.TestCase):
+    def test_a_number_only_read_from_a_picture_is_not_supported(self):
+        for passage in (PASSAGE, {"page": 1, "text": CHART}):  # with and without kinds
+            self.assertEqual(share(CLAIM, passage), 0.0)
+        found = unbacked(CLAIM, QUESTION, [(1, PASSAGE)])
+        self.assertEqual([CLAIM[a:b] for a, b in found["spans"]], ["280"])
+        self.assertEqual(found["reasons"], ["picture"])
+
+    def test_yes_does_not_confirm_it(self):
+        self.assertEqual(share("Yes, 280.", question="Is lane Kestrel 280?"), 0.0)
+
+    def test_a_printed_number_is_still_supported(self):
+        text = CHART.replace("Lane load", "Lane Kestrel carries 280")
+        self.assertGreaterEqual(share(CLAIM, dict(PASSAGE, text=text)), MIN_SUPPORT)
+
+    def test_picture_words_without_numbers_are_still_supported(self):
+        self.assertGreaterEqual(share("Lane Osprey.", question="Which lane is named?"), MIN_SUPPORT)
+
+    def test_a_line_the_student_corrected_is_trusted(self):
+        kinds = [[1, 3, "text"], [4, 4, "unknown"], [5, 5, "picture"]]
+        self.assertGreaterEqual(share(CLAIM, dict(PASSAGE, kinds=kinds)), MIN_SUPPORT)
+
+    def test_a_kind_filter_does_not_hide_that_it_was_a_picture(self):
+        for kinds in (("picture",), ("text",), ("picture", "text")):
+            trimmed = Scope(kinds=kinds)._of_kinds(PASSAGE)
+            if trimmed and "280" in trimmed["text"]:
+                self.assertEqual(share(CLAIM, trimmed), 0.0)
+        mixed = dict(PASSAGE, kinds=[[1, 2, "text"], [3, 4, "picture"], [5, 5, "notes"]])
+        self.assertEqual(share(CLAIM, Scope(kinds=("picture", "notes"))._of_kinds(mixed)), 0.0)
+
+
+    def test_a_number_the_question_holds_is_still_only_from_the_picture(self):
+        self.assertEqual(share("It is 280.", question="Is the load of lane Kestrel 280?"), 0.0)
+        self.assertEqual(share("Yes, lane Kestrel carries that load.",
+                               question="Is the load of lane Kestrel 280?"), 0.0)
+
+    def test_a_picture_in_another_passage_does_not_vouch(self):
+        cited = {"page": 2, "text": "The load of lane Kestrel is shown on the chart."}
+        self.assertEqual(support(CLAIM, QUESTION, [(1, cited), (1, PASSAGE)])[0], 0.0)
+
+    def test_the_same_number_on_a_chart_axis_does_not_vouch(self):
+        axis = CHART.replace("Lane load", "Lane load\n0 140 280 420")
+        passage = dict(PASSAGE, text=axis, lines=[1, 6], kinds=[[1, 3, "text"], [4, 6, "picture"]])
+        for found in (passage, {"page": 1, "text": axis}):
+            self.assertEqual(share(CLAIM, found), 0.0)
+
+
+class BareAnswers(unittest.TestCase):
+    def test_yes_and_no_are_never_supported(self):
+        notes = {"page": 1, "text": "The load is 280. It is true that this is correct."}
+        for claim in ("Yes.", "No.", "Yes, it is.", "No, it isn't.", "True.", "Correct.",
+                      "No, it does not. (page 1)"):
+            self.assertEqual(share(claim, notes, "Is the load 999?"), 0.0, claim)
+            self.assertEqual(unbacked(claim, "Is the load 999?", [(1, notes)])["reasons"], ["bare"])
+
+
+class UnclearFollowUps(unittest.TestCase):
+    def test_questions_that_name_nothing(self):
+        for question in ("What is the second one?", "And the third one?", "Why is that?",
+                         "What about it?", "Explain the second one in more detail",
+                         "What is the other one in the list?",
+                         "How does the second one work?", "Why is the second one important?",
+                         "When is it due?", "What about the last one?"):
+            self.assertTrue(unnamed(question), question)
+
+    def test_questions_that_say_what_they_mean(self):
+        for question in ("What is the second of the 3 R's?", "What is Reuse?",
+                         "What is the second one of the 3 R's?", "What is it that a relay needs?",
+                         "What is the first normal form?", "Which one comes after analysis?",
+                         "What is IT?", "What is the last one in the OSI model?"):
+            self.assertFalse(unnamed(question), question)
+
+    def test_an_answer_to_one_is_not_verified(self):
+        notes = {"page": 1, "source": "a.pdf", "text": "Unhappy Paths"}
+        with mock.patch.object(answer, "chat", return_value="Unhappy Paths"):
+            reply = answer.generate("What is the second one?", [(1, notes)])
+        self.assertEqual((reply["status"], reply["text"]), ("unverified", "Unhappy Paths"))
+        self.assertIn("reference", reply["unbacked"]["reasons"])
+
+
+
+class GapsFromTheThirdReview(unittest.TestCase):
+    def check(self, claim, question, *texts):
+        results = [(1, {"source": "a.pdf", "page": n, "text": text})
+                   for n, text in enumerate(texts, start=1)]
+        return support(claim, question, results)[0]
+
+    def test_a_wrong_number_copied_from_the_question(self):
+        notes = "The project deadline was moved to 2026."
+        question = "Was the project deadline moved to 2027?"
+        for claim in ("Yes, the project deadline was moved to 2027.",
+                      "The project deadline was moved to 2027.",
+                      "Yes, the project deadline was moved."):
+            self.assertEqual(self.check(claim, question, notes), 0.0, claim)
+        self.assertGreaterEqual(self.check("Yes, the project deadline was moved to 2026.",
+                                           "Was the project deadline moved to 2026?", notes), MIN_SUPPORT)
+
+    def test_a_number_on_another_page_does_not_count(self):
+        self.assertEqual(self.check("Yes, the deadline moved to 2027.", "Did the deadline move to 2027?",
+                                    "The deadline moved to 2026.", "Enrolment opens in 2027."), 0.0)
+
+    def test_a_place_named_by_number_is_not_a_claim(self):
+        self.assertGreaterEqual(self.check("Yes, the exam room is locked.",
+                                           "In lecture 3, is the exam room locked?",
+                                           "The exam room is locked."), MIN_SUPPORT)
+
+    def test_a_yes_made_of_question_words(self):
+        notes = "The exam room is on the second floor."
+        for claim in ("Yes, the exam room.", "Correct, the exam room."):
+            self.assertEqual(self.check(claim, "Is the exam room locked?", notes), 0.0, claim)
+        found = unbacked("Yes, the exam room.", "Is the exam room locked?", [(1, {"page": 1, "text": notes})])
+        self.assertEqual(found["reasons"], ["premise"])
+        self.assertGreaterEqual(self.check("Yes, the exam room.", "Is the exam room on the second floor?",
+                                           notes), MIN_SUPPORT)
+
+    def test_where_to_look_does_not_say_what_is_meant(self):
+        for place in ("in the lecture", "in the notes", "on the slide", "on the last slide"):
+            self.assertTrue(unnamed(f"What is the second one {place}?"), place)
+        for question in ("When is the first workshop?", "What is due next?",
+                         "What does the last lecture cover?"):
+            self.assertFalse(unnamed(question), question)
+
+    def test_a_two_letter_answer(self):
+        notes = "The field is called AI. It is not ML."
+        question = "What is the field called?"
+        self.assertEqual(self.check("AI.", question, notes), 1.0)
+        for claim in ("OS.", "No, AI.", "NO."):
+            self.assertEqual(self.check(claim, question, notes), 0.0, claim)
+        self.assertEqual(self.check("IT.", question, "The field is new and it grows."), 0.0)
+
+
+class GapsFromTheFourthReview(GapsFromTheThirdReview.__base__):
+    check = GapsFromTheThirdReview.check
+
+    def test_a_two_letter_answer_needs_the_question_in_its_sentence(self):
+        notes = "Botany studies plants. ML is a field."
+        self.assertEqual(self.check("ML.", "Which field studies plants?", notes), 0.0)
+        self.assertEqual(self.check("ML.", "Which field studies data?",
+                                    "ML is the field that studies data."), 1.0)
+
+    def test_agreeing_without_a_plain_yes(self):
+        notes = "The exam room is on the second floor."
+        for claim in ("**Yes**, the exam room.", "It is, the exam room.", "The exam room."):
+            self.assertEqual(self.check(claim, "Is the exam room locked?", notes), 0.0, claim)
+            self.assertEqual(self.check(claim, "According to the notes, is the exam room locked or not?",
+                                        notes), 0.0, claim)
+
+    def test_a_choice_is_not_yes_or_no(self):
+        self.assertGreaterEqual(self.check("The front door.", "Is the front door or the gate locked?",
+                                           "The front door is locked."), MIN_SUPPORT)
+
+    def test_more_places_to_look_do_not_say_what_is_meant(self):
+        for place in ("in the lecture slides", "in the lecture notes", "in the tutorial",
+                      "in week 3", "in week three", "covered in the lecture"):
+            self.assertTrue(unnamed(f"What is the second one {place}?"), place)
+        for question in ("What is the first topic in week 3?", "What is covered in the next lecture?",
+                         "What is the last step in the lab?"):
+            self.assertFalse(unnamed(question), question)
+
+if __name__ == "__main__":
+    unittest.main()

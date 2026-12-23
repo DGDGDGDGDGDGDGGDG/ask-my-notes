@@ -1,0 +1,116 @@
+[
+ {
+  "passage": "Caching\nA cache keeps copies of recent results. This saves time because the database is not asked again. The main risk is stale data, so entries are given an expiry time.",
+  "question": "Why does a cache save time?",
+  "answer": "The database is not asked again.",
+  "expected": "right"
+ },
+ {
+  "passage": "Caching\nA cache keeps copies of recent results. This saves time because the database is not asked again. The main risk is stale data, so entries are given an expiry time.",
+  "question": "What is the main risk of a cache?",
+  "answer": "Stale data.",
+  "expected": "right"
+ },
+ {
+  "passage": "Caching\nA cache keeps copies of recent results. This saves time because the database is not asked again. The main risk is stale data, so entries are given an expiry time.",
+  "question": "How is stale data dealt with?",
+  "answer": "Entries are given an expiry time.",
+  "expected": "right"
+ },
+ {
+  "passage": "Vaccines train the immune system. They show it a harmless part of a germ. Memory cells remain for years, and a later infection is fought off quickly.",
+  "question": "How do vaccines train the immune system?",
+  "answer": "They show it a harmless part of a germ.",
+  "expected": "right"
+ },
+ {
+  "passage": "Vaccines train the immune system. They show it a harmless part of a germ. Memory cells remain for years, and a later infection is fought off quickly.",
+  "question": "Why is a later infection fought off quickly?",
+  "answer": "Memory cells remain for years.",
+  "expected": "right"
+ },
+ {
+  "passage": "Deadlock\nA deadlock happens when two processes each hold a lock the other needs. One way to avoid it is to take locks in a fixed order. Databases detect it and abort one of the transactions.",
+  "question": "How can a deadlock be avoided?",
+  "answer": "Take locks in a fixed order.",
+  "expected": "right"
+ },
+ {
+  "passage": "Deadlock\nA deadlock happens when two processes each hold a lock the other needs. One way to avoid it is to take locks in a fixed order. Databases detect it and abort one of the transactions.",
+  "question": "What do databases do about deadlocks?",
+  "answer": "They detect it and abort one of the transactions.",
+  "expected": "right"
+ },
+ {
+  "passage": "Deadlock\nA deadlock happens when two processes each hold a lock the other needs. One way to avoid it is to take locks in a fixed order. Databases detect it and abort one of the transactions.",
+  "question": "When does a deadlock happen?",
+  "answer": "When two processes each hold a lock the other needs.",
+  "expected": "right"
+ },
+ {
+  "passage": "The French Revolution began in 1789. Its causes included heavy taxes on the poor and a government deep in debt. The king called the Estates General, but the meeting soon broke down.",
+  "question": "What were the causes of the French Revolution?",
+  "answer": "Heavy taxes on the poor and a government in debt.",
+  "expected": "right"
+ },
+ {
+  "passage": "The French Revolution began in 1789. Its causes included heavy taxes on the poor and a government deep in debt. The king called the Estates General, but the meeting soon broke down.",
+  "question": "What happened to the meeting the king called?",
+  "answer": "It soon broke down.",
+  "expected": "right"
+ },
+ {
+  "passage": "Opportunity cost is the value of the next best choice that is given up. A student who studies for an hour gives up an hour of paid work. Sunk costs are costs already paid, and they should not affect the decision.",
+  "question": "What is opportunity cost?",
+  "answer": "The value of the next best choice that is given up.",
+  "expected": "right"
+ },
+ {
+  "passage": "Opportunity cost is the value of the next best choice that is given up. A student who studies for an hour gives up an hour of paid work. Sunk costs are costs already paid, and they should not affect the decision.",
+  "question": "What does a student who studies for an hour give up?",
+  "answer": "An hour of paid work.",
+  "expected": "right"
+ },
+ {
+  "passage": "Opportunity cost is the value of the next best choice that is given up. A student who studies for an hour gives up an hour of paid work. Sunk costs are costs already paid, and they should not affect the decision.",
+  "question": "Should sunk costs affect the decision?",
+  "answer": "No, sunk costs should not affect the decision.",
+  "expected": "right"
+ },
+ {
+  "passage": "Sprint planning\nThe product owner explains the goal and the developers estimate the work. The scrum master keeps the meeting short and removes blockers.",
+  "question": "Who estimates the work?",
+  "answer": "The developers.",
+  "expected": "right"
+ },
+ {
+  "passage": "Sprint planning\nThe product owner explains the goal and the developers estimate the work. The scrum master keeps the meeting short and removes blockers.",
+  "question": "What does the scrum master do?",
+  "answer": "Keeps the meeting short and removes blockers.",
+  "expected": "right"
+ },
+ {
+  "passage": "Sprint planning\nThe product owner explains the goal and the developers estimate the work. The scrum master keeps the meeting short and removes blockers.",
+  "question": "What happens in sprint planning?",
+  "answer": "The product owner explains the goal and the developers estimate the work.",
+  "expected": "right"
+ },
+ {
+  "passage": "Osmosis moves water across a membrane from a dilute solution to a concentrated one. No energy is needed. In plant cells the wall stops the cell from bursting.",
+  "question": "Does osmosis need energy?",
+  "answer": "No energy is needed.",
+  "expected": "right"
+ },
+ {
+  "passage": "Osmosis moves water across a membrane from a dilute solution to a concentrated one. No energy is needed. In plant cells the wall stops the cell from bursting.",
+  "question": "What stops a plant cell from bursting?",
+  "answer": "The wall.",
+  "expected": "right"
+ },
+ {
+  "passage": "Osmosis moves water across a membrane from a dilute solution to a concentrated one. No energy is needed. In plant cells the wall stops the cell from bursting.",
+  "question": "Which way does osmosis move water?",
+  "answer": "From a dilute solution to a concentrated one.",
+  "expected": "right"
+ }
+]

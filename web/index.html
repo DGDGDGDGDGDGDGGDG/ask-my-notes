@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Ask My Notes</title>
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/theme.js"></script>
+  <script src="/match.js" defer></script>
+  <script src="/core.js" defer></script>
+  <script src="/sources.js" defer></script>
+  <script src="/subjects.js" defer></script>
+  <script src="/presets.js" defer></script>
+  <script src="/copy.js" defer></script>
+  <script src="/exam.js" defer></script>
+  <script src="/viewer.js" defer></script>
+  <script src="/chat.js" defer></script>
+  <script src="/find.js" defer></script>
+  <script src="/quiz.js" defer></script>
+  <script src="/anki.js" defer></script>
+  <script src="/practice.js" defer></script>
+  <script src="/cards.js" defer></script>
+  <script src="/guide.js" defer></script>
+  <script src="/sheet.js" defer></script>
+  <script src="/notebook.js" defer></script>
+  <script src="/reports.js" defer></script>
+  <script src="/dates.js" defer></script>
+  <script src="/model.js" defer></script>
+  <script src="/checks.js" defer></script>
+  <script src="/transcribing.js" defer></script>
+  <script src="/watching.js" defer></script>
+  <script src="/linking.js" defer></script>
+  <script src="/recording.js" defer></script>
+  <script src="/sound.js" defer></script>
+  <script src="/studio.js" defer></script>
+  <script src="/exammode.js" defer></script>
+  <script src="/start.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1zM5 19a2 2 0 0 1 2-2h12M9 3v14"/></svg>Ask My Notes</h1>
+    <div id="subject-box">
+      <label for="subject" class="visually-hidden">Subject</label>
+      <select id="subject"><option value="">No subject (all notes)</option></select>
+      <button id="subject-rename" class="icon" type="button" aria-label="Rename subject" title="Rename subject" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg></button>
+      <button id="subject-delete" class="icon danger" type="button" aria-label="Delete subject" title="Delete subject" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+      <button id="subject-new" type="button">+ New subject</button>
+    </div>
+    <button id="model-switch" type="button" role="switch" aria-checked="true" hidden></button>
+    <button id="exam-mode-button" type="button" title="Remove the language models before an exam" hidden>Exam mode</button>
+    <button id="theme" class="icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" class="to-light"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1 1M17 17l1 1M18 6l-1 1M7 17l-1 1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="to-dark"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg></button>
+    <div id="studio">
+      <button id="studio-button" class="primary" type="button" aria-expanded="false" aria-controls="studio-menu">Studio</button>
+      <div id="studio-menu" role="group" aria-label="Studio" hidden>
+        <button id="quiz" type="button" aria-current="false" title="Get a question from the ticked notes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.7 2.2c-.9.5-1.3 1-1.3 2M12 16.8v.1"/></svg>Quiz</button>
+        <button id="cards-button" type="button" aria-current="false" title="Cards made from the ticked notes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="13" height="11" rx="2"/><path d="M7.5 5h11a2 2 0 0 1 2 2v9"/></svg>Flashcards</button>
+        <button id="guide-button" type="button" aria-current="false" title="Checked lines from the ticked notes, by section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.5 4.5 4 5v13c3.5-.5 6 0 8 1.5 2-1.5 4.5-2 8-1.5V5c-3.5-.5-6 0-8 1.5zM12 6.5v13"/></svg>Study guide</button>
+        <button id="sheet-button" type="button" title="Definitions, formulas and lists to print on A4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3h13v18h-13zM12 3v18M8 7h1.5M8 11h1.5M8 15h1.5M14.5 7H16M14.5 11H16"/></svg>Cheat sheet</button>
+        <hr>
+        <button id="dates-button" type="button" aria-current="false" title="Deadlines, quizzes and exams written in your sources"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>Important dates</button>
+        <button id="notes-button" type="button" aria-current="false" title="Answers you saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6zM14 3.5V8h5M9 12.5h7M9 16h5"/></svg>Notes</button>
+        <button id="saved-button" type="button" aria-current="false" title="Past questions and answers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Saved questions</button>
+        <button id="reports-button" type="button" aria-current="false" title="Answers you reported as wrong"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg>Wrong answers</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="areas">
+    <section id="sources" class="card" aria-label="Sources">
+      <div class="card-head">
+        <h2 id="notes-title">Sources</h2>
+        <button id="sources-toggle" class="icon" type="button" aria-expanded="true" title="Collapse sources" aria-label="Sources panel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+      </div>
+      <div id="preset-box">
+        <div class="preset-row">
+          <button id="preset-button" type="button" aria-expanded="false" aria-controls="preset-menu"></button>
+          <button id="preset-save" type="button" title="Save the ticked sources and filters as a preset">+ Save current</button>
+        </div>
+        <ul id="preset-menu" aria-label="Source presets" hidden></ul>
+        <p id="copy-status" class="muted" role="status"></p>
+        <button id="copy-save" type="button" hidden>Save as .md file</button>
+      </div>
+      <div id="recording" hidden>
+        <p><strong>Recording</strong> <span id="record-time"></span></p>
+        <meter id="record-level" min="0" max="1" value="0" aria-label="Sound level"></meter>
+        <p id="record-warning" class="check" role="alert" hidden></p>
+        <button id="record-stop" type="button">Stop recording</button>
+      </div>
+      <div id="sources-shut" class="card-body">
+        <ul id="used-list"></ul>
+        <p id="used-pages" class="muted"></p>
+      </div>
+      <div id="sources-open" class="card-body">
+        <p id="subject-status" class="muted" role="status"></p>
+        <label class="button" for="file">+ Add sources (PDF, Word, PowerPoint, captions, audio, video)</label>
+        <input id="file" type="file" accept=".pdf,.docx,.pptx,.vtt,.srt,.txt,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.wma,.mp4,.m4v,.mov,.mkv,.webm,.avi,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" class="visually-hidden">
+        <button id="link-add" type="button">Add a lecture from a link</button>
+        <p class="muted">Use it only for recordings you are allowed to download.</p>
+        <div id="download" hidden>
+          <p id="download-text" role="status"></p>
+          <progress id="download-bar" max="100" aria-label="Downloaded"></progress>
+          <button id="download-end" type="button">Stop</button>
+        </div>
+        <button id="record" type="button">Record lecture sound</button>
+        <p id="note-status" class="muted" role="status"></p>
+        <ul id="recordings" aria-label="Recordings to save"></ul>
+        <ul id="jobs" aria-label="Files being transcribed"></ul>
+      <form id="find" role="search">
+        <label for="find-words" class="visually-hidden">Find in notes</label>
+        <input id="find-words" type="search" autocomplete="off" maxlength="1000"
+          placeholder="Find a word in your notes" title="Put &quot;quotes&quot; round a phrase">
+        <button class="icon" aria-label="Find" title="Find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button>
+      </form>
+        <div id="all-row" hidden>
+          <p id="open-pages" class="muted"></p>
+          <label>Select all sources <input id="all-sources" type="checkbox"></label>
+        </div>
+        <ul id="note-list"></ul>
+        <div id="watch" hidden>
+          <p id="watch-where" class="muted"></p>
+          <button id="watch-change" type="button">Change folder</button>
+          <form id="watch-form" hidden>
+            <label for="watch-folder">Folder to watch: paste its full path, or leave empty to stop watching</label>
+            <input id="watch-folder" autocomplete="off" spellcheck="false">
+            <button>Save</button>
+          </form>
+          <p id="watch-status" class="muted" role="status"></p>
+          <ul id="watch-files" aria-label="New caption files"></ul>
+        </div>
+      <details id="filters">
+        <summary>Filters</summary>
+        <p class="muted">Filters apply to Find in notes, questions, quizzes, flashcards and study guides.</p>
+        <fieldset>
+          <legend>Pages</legend>
+          <label>From <input id="page-from" type="number" min="1" inputmode="numeric"></label>
+          <label>to <input id="page-to" type="number" min="1" inputmode="numeric"></label>
+          <p class="muted">Applies to each file. Transcripts have no pages, so a page range leaves them out.</p>
+        </fieldset>
+        <fieldset id="kinds">
+          <legend>Kinds (none ticked means all)</legend>
+          <label><input type="checkbox" value="text"> text</label>
+          <label><input type="checkbox" value="table"> table</label>
+          <label><input type="checkbox" value="picture"> picture text</label>
+          <label><input type="checkbox" value="notes"> speaker notes</label>
+          <label><input type="checkbox" value="transcript"> transcript</label>
+        </fieldset>
+        <fieldset>
+          <legend>Files and sections (no section ticked means all)</legend>
+          <div id="filter-files"></div>
+        </fieldset>
+      </details>
+        <details id="exam">
+        <summary>Exam file (open book)</summary>
+        <p class="muted">Puts all the ticked sources in one file that you can search without the app or any
+          AI. Filters are not applied: each ticked source goes in whole.</p>
+        <p><label><input id="exam-ai" type="checkbox"> Add AI-written notes</label></p>
+        <div id="exam-ai-box" hidden>
+          <p class="muted">The local model writes short notes before the exam. Each is checked against your
+            pages, marked "AI-written" and kept apart from them. The check does not prove a note right.
+            A page with no checked note has its own lines copied in instead. Writing takes a while:
+            the model reads one page at a time.</p>
+          <p><button id="exam-write" type="button">Write notes</button>
+            <button id="exam-stop" type="button" hidden>Stop</button></p>
+          <p id="exam-ai-status" class="muted" role="status"></p>
+          <ul id="exam-ai-list"></ul>
+        </div>
+        <p><button id="exam-pdf" type="button">Make PDF</button>
+          <button id="exam-html" type="button">Make web page (HTML)</button></p>
+        <p class="muted">The PDF keeps the original pages and suits printing. The web page has a search box
+          and shows each page as a picture, so links and selectable text on the original pages are lost.</p>
+        <p id="exam-status" class="muted" role="status"></p>
+        <p><a id="exam-download" hidden download>Download</a></p>
+        <ul id="exam-warnings" class="muted"></ul>
+      </details>
+      </div>
+    </section>
+
+    <main id="chat" class="card">
+      <div class="card-head">
+        <h2>Chat</h2>
+        <button id="new-topic" type="button" disabled
+          title="Follow-up questions such as &quot;what about the second one?&quot; refer to the questions since the last new topic">New topic</button>
+      </div>
+      <section id="found" class="log" aria-label="Find in notes results" hidden>
+        <div class="found-head">
+          <p id="found-total" role="status"></p>
+          <button id="found-close" type="button">Close results</button>
+        </div>
+        <div id="found-warnings"></div>
+        <ul id="found-exact" class="hits"></ul>
+        <button id="more-exact" type="button" hidden>Show more</button>
+        <details id="found-other" hidden>
+          <summary id="other-total"></summary>
+          <ul id="found-endings" class="hits"></ul>
+          <button id="more-endings" type="button" hidden>Show more</button>
+        </details>
+      </section>
+      <div id="log" class="log" role="log" aria-label="Questions and answers">
+        <p id="empty" class="empty">Ask something about your notes. Every answer says whether
+          your notes back it up.</p>
+      </div>
+      <div id="scope-chip" hidden>
+        <span id="scope-text" role="status"></span>
+        <button id="scope-clear" type="button">Clear</button>
+      </div>
+      <form id="ask">
+        <label for="question" class="visually-hidden">Your question</label>
+        <input id="question" autocomplete="off" placeholder="Ask about your sources" maxlength="1000" required>
+        <span id="source-count" class="muted"></span>
+        <button id="send" class="icon primary" aria-label="Ask" title="Ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+      </form>
+      <p class="muted foot">Every answer says whether your notes back it up. Runs on this computer.</p>
+    </main>
+
+    <aside id="panel" class="card" aria-labelledby="panel-title" hidden>
+      <div class="card-head">
+        <h2 id="panel-title">Source</h2>
+        <button id="panel-close" class="icon" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="card-body">
+        <div id="notes-view" hidden>
+          <p class="muted">Answers you saved with “Save to note”. Click a note to edit it. Your edits are
+            not checked against your sources, and notes are never used to answer.</p>
+          <p id="notes-status" class="muted" role="status"></p>
+          <ul id="notes-list"></ul>
+        </div>
+        <div id="saved-view" hidden>
+          <p id="history-status" class="muted" role="status"></p>
+          <div id="saved-list"></div>
+          <button id="clear-history" class="icon danger" type="button" aria-label="Clear saved questions" title="Clear saved questions" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+        </div>
+        <div id="dates-view" hidden>
+          <p class="muted">Dates are shown exactly as written, with their line. Click one to see its page.
+            This can miss dates that are in pictures that could not be read, split over two lines or
+            spoken in words in a recording. It also misses some ways of writing them, such as “the
+            first Friday of March”, “mid-March”, “25-3” or “12.3” with no year, “due 12 may” with a
+            small m and no year, “Quiz Fri” without “on”, and “25/3” on a line that names no deadline
+            or test. A line may also be listed that is not a deadline of yours.</p>
+          <p id="dates-status" class="muted" role="status"></p>
+          <p><button id="dates-save" type="button" hidden>Save as calendar file</button></p>
+          <p id="dates-saved" class="muted" role="status"></p>
+          <p id="dates-hard" class="check"></p>
+          <div id="dates-list"></div>
+        </div>
+        <div id="reports-view" hidden>
+          <p class="muted">Answers you reported as wrong. They are saved only on this computer and
+            are not sent anywhere.</p>
+          <p id="reports-status" class="muted" role="status"></p>
+          <ul id="reports-list"></ul>
+        </div>
+        <div id="checks-view" hidden>
+          <p id="check-source" class="check-source"></p>
+          <p id="check-intro" class="muted"></p>
+          <ul id="check-list"></ul>
+          <p id="check-status" class="check" role="alert"></p>
+          <div id="check-one" hidden>
+            <h3 id="check-heading"></h3>
+            <p id="check-original" class="muted">Original page</p>
+            <a id="check-link" target="_blank" title="Open the page full size"><img id="check-image" alt=""></a>
+            <ul id="check-marks" class="check" hidden></ul>
+            <ul id="check-heard" class="check" hidden></ul>
+            <label id="check-text-label" for="check-text" class="muted">Text the app read · edit anything wrong</label>
+            <textarea id="check-text" rows="8" maxlength="100000"></textarea>
+            <p id="check-state" class="muted" role="status"></p>
+            <div class="check-actions">
+              <button id="check-right" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg> Looks right</button>
+              <button id="check-save" class="primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg> Save correction</button>
+              <button id="check-undo" class="icon" type="button" aria-label="Undo to the app’s reading" title="Undo to the app’s reading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10"/></svg></button>
+            </div>
+            <p class="muted">Your correction is used for Find, answers, quizzes, flashcards and study guides, and they say so. The original file isn’t changed.</p>
+          </div>
+        </div>
+        <div id="cards-view" hidden>
+          <p id="cards-scope" class="muted"></p>
+          <div id="cards-notices"></div>
+          <button id="card" type="button" hidden></button>
+          <p id="card-count" class="muted" hidden></p>
+          <div id="card-source" hidden></div>
+          <p id="cards-status" class="muted" role="status"></p>
+          <div class="pages">
+            <button id="card-missed" type="button" hidden>Missed it</button>
+            <button id="card-got" type="button" hidden>Got it</button>
+            <button id="card-next" type="button" hidden>Next card</button>
+            <button id="cards-anki" type="button" hidden>Save for Anki</button>
+            <button id="cards-stop" type="button" hidden>Stop</button>
+            <button id="cards-more" class="primary" type="button" hidden>Make cards</button>
+          </div>
+        </div>
+        <div id="guide-view" hidden>
+          <p id="guide-scope" class="muted"></p>
+          <div id="guide-notices"></div>
+          <div id="guide-body"></div>
+          <p id="guide-left-out" class="muted"></p>
+          <p id="guide-status" class="muted" role="status"></p>
+          <div class="pages">
+            <button id="guide-stop" type="button" hidden>Stop</button>
+            <button id="guide-more" class="primary" type="button" hidden>Make study guide</button>
+          </div>
+        </div>
+        <div id="quiz-view" class="answer quiz" hidden></div>
+        <button id="quiz-next" type="button" hidden>Next question</button>
+        <div id="page-view" hidden>
+          <div id="page-turn" class="pages" hidden>
+            <button id="page-before" type="button">‹ Previous</button>
+            <span id="page-count" class="muted"></span>
+            <button id="page-after" type="button">Next ›</button>
+          </div>
+          <p id="viewer-hint" class="muted"></p>
+          <div id="sound" hidden>
+            <audio id="player" controls preload="metadata" aria-label="Sound of this transcript"></audio>
+            <div id="sound-actions" class="check-actions">
+              <button id="sound-from" type="button"></button>
+              <button id="sound-delete" class="icon danger" type="button" aria-label="Delete the sound, keep the transcript" title="Delete the sound, keep the transcript"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+            </div>
+            <p id="sound-status" class="muted" role="status"></p>
+          </div>
+          <p id="corrected-note" class="corrected" hidden>✎ You corrected this page’s text.</p>
+          <p id="quote-note" class="muted" role="status" hidden></p>
+          <blockquote id="quoted-line" hidden></blockquote>
+          <a id="page-link" target="_blank" hidden><span class="page-frame"><img id="page-image" alt=""><span id="page-marks" aria-hidden="true" hidden></span></span></a>
+          <ul id="heard-marks" class="check" hidden></ul>
+          <pre id="page-text" hidden></pre>
+          <button id="correct-page" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg> Correct this page’s text</button>
+          <a id="original-link" class="button" target="_blank" hidden>Open the original file</a>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <section id="sheet-view" aria-labelledby="sheet-title" hidden>
+    <header class="sheet-head">
+      <h2 id="sheet-title">Cheat sheet</h2>
+      <label>A4 pages <input id="sheet-pages" type="number" min="1" max="20" value="1" inputmode="numeric"></label>
+      <label>Columns <select id="sheet-columns"><option>2</option><option selected>3</option><option>4</option></select></label>
+      <label>Text size <select id="sheet-size"><option value="6">6 pt</option><option value="7">7 pt</option><option value="8" selected>8 pt</option><option value="9">9 pt</option><option value="10">10 pt</option></select></label>
+      <button id="sheet-make" type="button">Make again from ticked sources</button>
+      <button id="sheet-print" class="primary" type="button">Print or save as PDF</button>
+      <button id="sheet-close" type="button">Close</button>
+    </header>
+    <p id="sheet-fit" role="status"></p>
+    <div class="sheet-body">
+      <div class="sheet-side">
+        <p class="muted">Every item is quoted from your pages; no model is used. Items are picked by
+          their shape, so some are missed and some are not worth keeping: check the list. Table rows
+          and recordings or captions are not used.</p>
+        <p id="sheet-status" class="muted" role="status"></p>
+        <ol id="sheet-items"></ol>
+      </div>
+      <div id="sheet-preview" aria-label="Printed pages"></div>
+    </div>
+  </section>
+
+  <template id="icon-pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3h9L19 7.5V21H5.5zM14 3v5h5M8.5 12h7M8.5 15h7M8.5 18h4"/></svg></template>
+  <template id="icon-pptx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12.5" rx="1.5"/><path d="M12 17.5V21M8.5 21h7M7.5 9.5h9M7.5 13h5"/></svg></template>
+  <template id="icon-docx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3h9L19 7.5V21H5.5zM14 3v5h5M8.5 12l1.3 6 2.2-4.5 2.2 4.5 1.3-6"/></svg></template>
+  <template id="icon-transcript"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></template>
+  <template id="icon-trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></template>
+  <template id="icon-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></svg></template>
+  <template id="icon-pencil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg></template>
+
+  <dialog id="exam-mode" aria-labelledby="exam-mode-title">
+    <h2 id="exam-mode-title">Exam mode</h2>
+    <p id="exam-mode-state" role="status"></p>
+    <pre id="exam-mode-output" tabindex="0" hidden></pre>
+    <form id="exam-mode-form" hidden>
+      <label id="exam-mode-label" for="exam-mode-input"></label>
+      <input id="exam-mode-input" autocomplete="off" spellcheck="false">
+      <button id="exam-mode-go" class="danger" type="submit">Remove</button>
+    </form>
+    <p id="exam-mode-error" class="check" role="alert"></p>
+    <div class="buttons">
+      <button id="exam-mode-list" type="button" hidden>Show every file</button>
+      <button id="exam-mode-leftover" type="button" hidden>Delete what is left</button>
+      <button id="exam-mode-close" type="button">Close</button>
+    </div>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Remove these notes?</h2>
+    <p><strong id="confirm-name"></strong> is removed from the assistant. Your original file
+      stays where it is.</p>
+    <p id="confirm-sound" class="check" hidden>The app's own copy of the sound is deleted. A
+      recording made in the app has no other copy.</p>
+    <p id="confirm-corrections" class="check" hidden></p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Keep</button>
+      <button value="remove" class="danger">Remove</button>
+    </form>
+  </dialog>
+
+  <dialog id="name-dialog" aria-labelledby="name-title">
+    <h2 id="name-title">Name</h2>
+    <form method="dialog">
+      <label>Name <input id="name-input" autocomplete="off" maxlength="100" required></label>
+      <fieldset id="preset-mode">
+        <legend>Files the preset covers</legend>
+        <label><input type="radio" name="mode" value="these-files" checked> These files only</label>
+        <label><input type="radio" name="mode" value="whole-subject"> Everything in this subject, including later files</label>
+      </fieldset>
+      <p id="name-note" class="muted"></p>
+      <div class="buttons">
+        <button value="save">Save</button>
+        <button value="cancel" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="link-dialog" aria-labelledby="link-title">
+    <h2 id="link-title">Add a lecture from a link</h2>
+    <p>Use this only for recordings you are allowed to download, and keep them and their
+      transcripts to yourself. This goes online: the sound is downloaded from the site, then
+      transcribed on this computer.</p>
+    <form method="dialog">
+      <label>Link to the lecture <input id="link-url" type="url" autocomplete="off" spellcheck="false" required></label>
+      <label>Browser you are signed in with <select id="link-browser">
+        <option value="firefox">Firefox</option>
+        <option value="chrome">Chrome</option>
+        <option value="edge">Edge</option>
+        <option value="brave">Brave</option>
+        <option value="">None (no login needed)</option>
+      </select></label>
+      <p class="muted">The downloader reads that browser's cookies to sign in to the site. The app
+        does not save them or ask for your password.</p>
+      <div class="buttons">
+        <button value="download" class="primary">I am allowed: download</button>
+        <button value="cancel" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="record-notice" aria-labelledby="record-notice-title">
+    <h2 id="record-notice-title">Before you record</h2>
+    <p>Recording a lecture may be against your school's or your lecturer's rules. Check that you
+      are allowed to, and keep recordings and transcripts to yourself.</p>
+    <p>Everything this computer plays is recorded, including notification sounds and other
+      programs. The microphone is not. Play the lecture at normal speed and keep the lid open.</p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="record" class="primary">I am allowed: record</button>
+    </form>
+  </dialog>
+
+  <dialog id="record-save" aria-labelledby="record-save-title">
+    <h2 id="record-save-title">Save recording</h2>
+    <p id="record-about" class="muted"></p>
+    <form method="dialog">
+      <label>Name <input id="record-name" autocomplete="off" maxlength="100" required></label>
+      <label>Subject <select id="record-subject"></select></label>
+      <div class="buttons">
+        <button value="now" class="primary">Save and transcribe</button>
+        <button value="later">Transcribe later</button>
+        <button value="cancel" formnovalidate>Not now</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-delete" aria-labelledby="confirm-delete-title">
+    <h2 id="confirm-delete-title">Delete?</h2>
+    <p id="confirm-delete-text"></p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Keep</button>
+      <button value="delete" class="danger">Delete</button>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-note" aria-labelledby="confirm-note-title">
+    <h2 id="confirm-note-title">Delete this note?</h2>
+    <p id="confirm-note-text"></p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Keep</button>
+      <button value="delete" class="danger">Delete</button>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-report" aria-labelledby="confirm-report-title">
+    <h2 id="confirm-report-title">Delete this report?</h2>
+    <p><strong id="confirm-report-text"></strong></p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Keep</button>
+      <button value="delete" class="danger">Delete</button>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-history" aria-labelledby="confirm-history-title">
+    <h2 id="confirm-history-title">Clear saved questions?</h2>
+    <p>All saved questions and answers are deleted. Your notes are not affected.</p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Keep</button>
+      <button value="clear" class="danger">Clear</button>
+    </form>
+  </dialog>
+</body>
+</html>

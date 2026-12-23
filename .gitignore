@@ -1,0 +1,8 @@
+data/
+__pycache__/
+converter_path.txt
+*.pdf
+Search.local.bat
+Ask.local.bat
+Footnote.local.bat
+ocr_samples/results/

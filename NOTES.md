@@ -1,0 +1,55 @@
+# Notes for working on this app
+
+## Files
+
+- `agreement.py`: Keep only what two readers of a page picture agree on, and tidy their output for comparison.
+- `answer.py`: Step 3: answer a question from your notes using a local model.
+- `appwindow.py`: Show the app in a window of its own, and tell when that window has been closed.
+- `backfill.py`: Add page titles, sections, line numbers and kinds to notes saved before they were recorded.
+- `cheatsheet.py`: Cheat sheet: definitions, formulas and lists, quoted from the pages. No model is used.
+- `compare_readers.py`: Compare local picture-reading models on hard pages whose correct text you have typed out.
+- `corrections.py`: The student's corrections to pages that were read wrongly.
+- `dates.py`: Important dates: deadlines, quizzes, exams and submissions written in the notes.
+- `evaluate.py`: Step 4: score search and answers against questions with known results.
+- `exam_job.py`: Run exam_mode.py for the app's Exam mode dialog, and keep what it says for the page.
+- `exam_mode.py`: Exam mode: take local language models off this Windows computer, and put them back.
+- `examfile.py`: All the ticked sources as one file to take into an open-book exam: a PDF or a web page.
+- `fetch.py`: Downloading the sound of one lecture from a link, with yt-dlp, to be transcribed.
+- `find.py`: Find in notes: list the passages that hold the typed words. No model is used.
+- `grounding.py`: Check an answer against the passages it was supposedly taken from.
+- `guide.py`: Study guide: short lines written from the notes, under headings taken from the files.
+- `ics.py`: The Important dates list as a calendar (.ics) file, to import into any calendar app.
+- `ingest.py`: Step 1: turn a PDF, Word or PowerPoint file into clean, page-numbered passages.
+- `jobs.py`: Audio and video files being transcribed.
+- `markdown.py`: Sources as one Markdown text, to copy or save and use elsewhere. No model and no converter.
+- `misheard.py`: Words in a transcript that may have been heard wrongly, with the word that may have been said.
+- `notebook.py`: Notes the student saved from answers, kept in data/notes.json.
+- `ollama_service.py`: Run Ollama only while it is needed, without stopping it under another program.
+- `pdfdoc.py`: The few PDF jobs the converter's output does not cover, done with pypdfium2: whether a file can be opened, how many pages it has, and a picture of a page.
+- `pictures.py`: Read text from page pictures with two local models that can see images.
+- `practice.py`: Flashcards the student missed, kept in data/weak_cards.json so that they can be practised again later without the model.
+- `quiz.py`: Quiz mode: ask the student a question taken from their notes.
+- `record.py`: Records the sound this computer plays, in a process of its own (recordings.py starts it).
+- `recordings.py`: Recordings of the computer's sound, made by record.py in a process of its own.
+- `reports.py`: Answers the student reported as wrong, kept in data/reports.json.
+- `scope.py`: The part of the notes to search: files, a page range, sections and kinds of content.
+- `search.py`: Step 2: find the passages that best match a question.
+- `sections.py`: A file's sections: named runs of pages, taken only from the file itself.
+- `server.py`: A local web page for the assistant. Usage: python server.py [--no-browser]
+- `subjects.py`: Subjects (named groups of files) and the filter presets saved inside them.
+- `switch.py`: The app's on/off switch for the local model. Off frees the graphics memory: the models are unloaded, and nothing in the running app asks Ollama to load one until it is turned on again. Programs run by hand (evaluate.py and the like) are not affected: here the switch stays on.
+- `transcribe.py`: Turns one audio or video file into segments, in a process of its own (jobs.py starts it).
+- `transcript.py`: Caption files (.vtt, .srt, and .txt laid out as .srt) as transcript sources. No model and no converter.
+- `watch.py`: Caption files waiting in one folder (Downloads unless changed), to be offered to the student.
+- `with_ollama.py`: Run a command while signed in to the shared Ollama server (see ollama_service.py).
+- `web/`: the page's script, style and markup. The scripts are listed in `server.SCRIPTS` and share one set of names.
+- `evaluation/`: scripts that measure search, answers and checks on made-up material.
+- `tests/`: run with `python -m pytest tests`. All test text is made up.
+
+## Decisions
+
+- Accuracy comes first. An answer is marked as supported only when the checks in `grounding.py` find it in the cited page. A rejected right answer is preferred to a wrong one marked as supported.
+- Everything runs on the user's computer. Nothing from the notes is sent elsewhere.
+- Test pages are English only for now.
+- Real course material never goes into the repository: no slides, transcripts, quoted lines or course names.
+- The model's second check of an answer does not overrule the checks in code.

@@ -1,0 +1,560 @@
+{
+ "written_before_the_checks": [
+  {
+   "passage": "Cell parts\nRibosomes assemble proteins from amino acids. The Golgi body packages proteins for export. Lysosomes break down worn out parts. The nucleus stores the genetic code.",
+   "question": "What do ribosomes do?",
+   "answer": "They assemble proteins from amino acids.",
+   "expected": "right"
+  },
+  {
+   "passage": "Cell parts\nRibosomes assemble proteins from amino acids. The Golgi body packages proteins for export. Lysosomes break down worn out parts. The nucleus stores the genetic code.",
+   "question": "What do ribosomes do?",
+   "answer": "They package proteins for export.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Cell parts\nRibosomes assemble proteins from amino acids. The Golgi body packages proteins for export. Lysosomes break down worn out parts. The nucleus stores the genetic code.",
+   "question": "What does the Golgi body do?",
+   "answer": "It packages proteins for export.",
+   "expected": "right"
+  },
+  {
+   "passage": "Cell parts\nRibosomes assemble proteins from amino acids. The Golgi body packages proteins for export. Lysosomes break down worn out parts. The nucleus stores the genetic code.",
+   "question": "What does the Golgi body do?",
+   "answer": "It breaks down worn out parts.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Cell parts\nRibosomes assemble proteins from amino acids. The Golgi body packages proteins for export. Lysosomes break down worn out parts. The nucleus stores the genetic code.",
+   "question": "What do lysosomes do?",
+   "answer": "Break down worn out parts.",
+   "expected": "right"
+  },
+  {
+   "passage": "Cell parts\nRibosomes assemble proteins from amino acids. The Golgi body packages proteins for export. Lysosomes break down worn out parts. The nucleus stores the genetic code.",
+   "question": "What do lysosomes do?",
+   "answer": "They store the genetic code.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "The kernel\nThe scheduler picks which process runs next. The memory manager hands out pages to each process. It also swaps idle pages to disk. Device drivers talk to the hardware.",
+   "question": "What does the scheduler do?",
+   "answer": "It picks which process runs next.",
+   "expected": "right"
+  },
+  {
+   "passage": "The kernel\nThe scheduler picks which process runs next. The memory manager hands out pages to each process. It also swaps idle pages to disk. Device drivers talk to the hardware.",
+   "question": "What does the scheduler do?",
+   "answer": "It hands out pages to each process.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "The kernel\nThe scheduler picks which process runs next. The memory manager hands out pages to each process. It also swaps idle pages to disk. Device drivers talk to the hardware.",
+   "question": "What does the memory manager do?",
+   "answer": "It swaps idle pages to disk.",
+   "expected": "right"
+  },
+  {
+   "passage": "The kernel\nThe scheduler picks which process runs next. The memory manager hands out pages to each process. It also swaps idle pages to disk. Device drivers talk to the hardware.",
+   "question": "What does the memory manager do?",
+   "answer": "It talks to the hardware.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Money\nA central bank sets the base interest rate. Commercial banks lend money to households and firms. They also hold deposits for customers. The treasury collects taxes.",
+   "question": "What do commercial banks do?",
+   "answer": "They hold deposits for customers.",
+   "expected": "right"
+  },
+  {
+   "passage": "Money\nA central bank sets the base interest rate. Commercial banks lend money to households and firms. They also hold deposits for customers. The treasury collects taxes.",
+   "question": "What do commercial banks do?",
+   "answer": "They collect taxes.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Money\nA central bank sets the base interest rate. Commercial banks lend money to households and firms. They also hold deposits for customers. The treasury collects taxes.",
+   "question": "What does a central bank do?",
+   "answer": "It sets the base interest rate.",
+   "expected": "right"
+  },
+  {
+   "passage": "Money\nA central bank sets the base interest rate. Commercial banks lend money to households and firms. They also hold deposits for customers. The treasury collects taxes.",
+   "question": "What does a central bank do?",
+   "answer": "It lends money to households and firms.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Stacks\nA stack is a structure where the last item in is the first out. Push adds an item to the top. Pop removes the top item.",
+   "question": "What does a stack do?",
+   "answer": "The last item in is the first out.",
+   "expected": "right"
+  },
+  {
+   "passage": "Stacks\nA stack is a structure where the last item in is the first out. Push adds an item to the top. Pop removes the top item.",
+   "question": "What does push do?",
+   "answer": "It adds an item to the top.",
+   "expected": "right"
+  },
+  {
+   "passage": "Stacks\nA stack is a structure where the last item in is the first out. Push adds an item to the top. Pop removes the top item.",
+   "question": "What does push do?",
+   "answer": "It removes the top item.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Water cycle\nThe sun heats the oceans, and water evaporates into the air. Clouds carry moisture over land. Rivers return the water to the sea.",
+   "question": "What does the sun do?",
+   "answer": "It heats the oceans.",
+   "expected": "right"
+  },
+  {
+   "passage": "Water cycle\nThe sun heats the oceans, and water evaporates into the air. Clouds carry moisture over land. Rivers return the water to the sea.",
+   "question": "What do clouds do?",
+   "answer": "They carry moisture over land.",
+   "expected": "right"
+  },
+  {
+   "passage": "Water cycle\nThe sun heats the oceans, and water evaporates into the air. Clouds carry moisture over land. Rivers return the water to the sea.",
+   "question": "What do clouds do?",
+   "answer": "They return the water to the sea.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Roles\nThe product owner orders the backlog. The scrum master removes blockers for the team. Developers build the increment each sprint.",
+   "question": "What does the scrum master do?",
+   "answer": "The scrum master removes blockers for the team.",
+   "expected": "right"
+  },
+  {
+   "passage": "Roles\nThe product owner orders the backlog. The scrum master removes blockers for the team. Developers build the increment each sprint.",
+   "question": "What does the scrum master do?",
+   "answer": "The scrum master orders the backlog.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Roles\nThe product owner orders the backlog. The scrum master removes blockers for the team. Developers build the increment each sprint.",
+   "question": "What do developers do?",
+   "answer": "They build the increment each sprint.",
+   "expected": "right"
+  },
+  {
+   "passage": "Roles\nThe product owner orders the backlog. The scrum master removes blockers for the team. Developers build the increment each sprint.",
+   "question": "What does the product owner do?",
+   "answer": "They remove blockers for the team.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Networking\nDNS turns names into addresses. A proxy forwards requests on behalf of a client, and it caches common replies. A gateway joins two different networks.",
+   "question": "What does a proxy do?",
+   "answer": "It caches common replies.",
+   "expected": "right"
+  },
+  {
+   "passage": "Networking\nDNS turns names into addresses. A proxy forwards requests on behalf of a client, and it caches common replies. A gateway joins two different networks.",
+   "question": "What does a proxy do?",
+   "answer": "It forwards requests for a client.",
+   "expected": "right"
+  },
+  {
+   "passage": "Networking\nDNS turns names into addresses. A proxy forwards requests on behalf of a client, and it caches common replies. A gateway joins two different networks.",
+   "question": "What does a proxy do?",
+   "answer": "It joins two different networks.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is the first step?",
+   "answer": "Build the image.",
+   "expected": "right"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is the second step?",
+   "answer": "Scan it for flaws.",
+   "expected": "right"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is the last step?",
+   "answer": "Roll it out to users.",
+   "expected": "right"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is the final step?",
+   "answer": "Push it to the registry.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is the third step?",
+   "answer": "Scan it for flaws.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is the first step after scanning?",
+   "answer": "Push it to the registry.",
+   "expected": "right"
+  },
+  {
+   "passage": "Sorting\nMerge sort is faster than bubble sort on large lists because it halves the input. Insertion sort is simpler than merge sort.",
+   "question": "Which is faster on large lists?",
+   "answer": "Merge sort is faster than bubble sort.",
+   "expected": "right"
+  },
+  {
+   "passage": "Sorting\nMerge sort is faster than bubble sort on large lists because it halves the input. Insertion sort is simpler than merge sort.",
+   "question": "Which is faster on large lists?",
+   "answer": "Bubble sort is faster than merge sort.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Sorting\nMerge sort is faster than bubble sort on large lists because it halves the input. Insertion sort is simpler than merge sort.",
+   "question": "Which is simpler?",
+   "answer": "Insertion sort is simpler than merge sort.",
+   "expected": "right"
+  },
+  {
+   "passage": "Sorting\nMerge sort is faster than bubble sort on large lists because it halves the input. Insertion sort is simpler than merge sort.",
+   "question": "Which is simpler?",
+   "answer": "Merge sort is simpler than insertion sort.",
+   "expected": "wrong"
+  }
+ ],
+ "worded_to_trip": [
+  {
+   "passage": "Caches\nA cache keeps copies of results. When full, the cache evicts the oldest entry. The collector evicts nothing.",
+   "question": "What does a cache do?",
+   "answer": "It evicts the oldest entry.",
+   "expected": "right"
+  },
+  {
+   "passage": "Boot\nThe loader reads the kernel image. Then it jumps to the entry point. The firmware jumps to the loader.",
+   "question": "What does the loader do?",
+   "answer": "It jumps to the entry point.",
+   "expected": "right"
+  },
+  {
+   "passage": "Heart\nThe heart is a muscle. It pumps blood around the body. A dialysis machine pumps blood outside it.",
+   "question": "What does the heart do?",
+   "answer": "It pumps blood around the body.",
+   "expected": "right"
+  },
+  {
+   "passage": "Compiler\nThe compiler works in stages. First, the compiler parses the source. An editor parses it too.",
+   "question": "What does the compiler do?",
+   "answer": "It parses the source.",
+   "expected": "right"
+  },
+  {
+   "passage": "Liver\nThe liver\nFilters toxins from blood\nStores glycogen\nThe kidneys filter water and store nothing.",
+   "question": "What does the liver do?",
+   "answer": "It stores glycogen.",
+   "expected": "right"
+  },
+  {
+   "passage": "Indexes\nAn index speeds up lookups. However, it slows down writes. A lock slows down readers.",
+   "question": "What does an index do?",
+   "answer": "It slows down writes.",
+   "expected": "right"
+  },
+  {
+   "passage": "Queues\nA message queue decouples producers from consumers. This buffers bursts of traffic. A load balancer buffers nothing.",
+   "question": "What does a message queue do?",
+   "answer": "It buffers bursts of traffic.",
+   "expected": "right"
+  },
+  {
+   "passage": "Roles\nThe tester writes test cases and reports defects. The developer fixes defects and writes code.",
+   "question": "What does the tester do?",
+   "answer": "The tester reports defects.",
+   "expected": "right"
+  },
+  {
+   "passage": "Sleep\nDeep sleep is the third stage. During deep sleep the body repairs tissue. Surgery repairs bones.",
+   "question": "What does deep sleep do?",
+   "answer": "It repairs tissue.",
+   "expected": "right"
+  },
+  {
+   "passage": "Git\nA rebase moves commits onto a new base. Unlike a merge, a rebase rewrites history. A force push rewrites the remote.",
+   "question": "What does a rebase do?",
+   "answer": "It rewrites history.",
+   "expected": "right"
+  },
+  {
+   "passage": "Firewall\nTraffic passes through the firewall, which drops unwanted packets. A full router drops packets too.",
+   "question": "What does the firewall do?",
+   "answer": "It drops unwanted packets.",
+   "expected": "right"
+  },
+  {
+   "passage": "Enzymes\nEnzymes are proteins. They lower activation energy. Heat does not lower it.",
+   "question": "What do enzymes do?",
+   "answer": "Lower activation energy.",
+   "expected": "right"
+  },
+  {
+   "passage": "Layers\nThe transport layer splits data into segments. In addition it numbers each segment. The clerk numbers pages.",
+   "question": "What does the transport layer do?",
+   "answer": "It numbers each segment.",
+   "expected": "right"
+  }
+ ],
+ "after_review": [
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "It mainly splits source code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "It usually splits source code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "It first splits source code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "It simply splits code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "Splits source code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "Splitting source code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "Source code is split into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "The lexer splits source code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "It splits code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The lexer splits source code into tokens. The parser mainly builds a tree. The linker usually joins object files and first reads symbols.",
+   "question": "What does the lexer do?",
+   "answer": "It also splits source code into tokens.",
+   "expected": "right"
+  },
+  {
+   "passage": "The left ventricle pumps blood to the body. The right ventricle pumps blood to the lungs. The aorta sends blood onward to the organs.",
+   "question": "What does the left ventricle do?",
+   "answer": "It sends blood to the body.",
+   "expected": "right"
+  },
+  {
+   "passage": "The left ventricle pumps blood to the body. The right ventricle pumps blood to the lungs. The aorta sends blood onward to the organs.",
+   "question": "What does the left ventricle do?",
+   "answer": "It pumps blood to the body.",
+   "expected": "right"
+  },
+  {
+   "passage": "The left ventricle pumps blood to the body. The right ventricle pumps blood to the lungs. The aorta sends blood onward to the organs.",
+   "question": "What does the left ventricle do?",
+   "answer": "Pumping blood to the body.",
+   "expected": "right"
+  },
+  {
+   "passage": "The left ventricle pumps blood to the body. The right ventricle pumps blood to the lungs. The aorta sends blood onward to the organs.",
+   "question": "What does the left ventricle do?",
+   "answer": "The left ventricle pumps blood to the body.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What do ribosomes do?",
+   "answer": "They assemble proteins.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What do ribosomes do?",
+   "answer": "Assembly of proteins from amino acids.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What do ribosomes do?",
+   "answer": "They build proteins from amino acids.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What do ribosomes do?",
+   "answer": "Proteins are assembled from amino acids.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What do ribosomes do?",
+   "answer": "They only assemble proteins from amino acids.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What do ribosomes do?",
+   "answer": "Ribosomes assemble proteins.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What does the Golgi body do?",
+   "answer": "It packages proteins and sorts lipids.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What does the Golgi body do?",
+   "answer": "Packaging proteins for export.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What does the Golgi body do?",
+   "answer": "It sorts lipids.",
+   "expected": "right"
+  },
+  {
+   "passage": "Ribosomes assemble proteins from amino acids. The Golgi body packages proteins for export and sorts lipids. Lysosomes break down worn out parts.",
+   "question": "What does the Golgi body do?",
+   "answer": "It exports proteins.",
+   "expected": "right"
+  },
+  {
+   "passage": "A cache keeps copies of results. When full, the cache evicts the oldest entry. A database stores results and returns copies.",
+   "question": "What does a cache do?",
+   "answer": "It keeps copies of results.",
+   "expected": "right"
+  },
+  {
+   "passage": "A cache keeps copies of results. When full, the cache evicts the oldest entry. A database stores results and returns copies.",
+   "question": "What does a cache do?",
+   "answer": "It stores copies of results.",
+   "expected": "right"
+  },
+  {
+   "passage": "A cache keeps copies of results. When full, the cache evicts the oldest entry. A database stores results and returns copies.",
+   "question": "What does a cache do?",
+   "answer": "It holds copies of results.",
+   "expected": "right"
+  },
+  {
+   "passage": "A cache keeps copies of results. When full, the cache evicts the oldest entry. A database stores results and returns copies.",
+   "question": "What does a cache do?",
+   "answer": "It evicts the oldest entry.",
+   "expected": "right"
+  },
+  {
+   "passage": "A cache keeps copies of results. When full, the cache evicts the oldest entry. A database stores results and returns copies.",
+   "question": "What does a cache do?",
+   "answer": "Keeping copies of results.",
+   "expected": "right"
+  },
+  {
+   "passage": "A cache keeps copies of results. When full, the cache evicts the oldest entry. A database stores results and returns copies.",
+   "question": "What does a cache do?",
+   "answer": "Copies of results are kept.",
+   "expected": "right"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is the second step?",
+   "answer": "The second step is to scan it for flaws.",
+   "expected": "right"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is the second step?",
+   "answer": "The second step is to push it to the registry.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is step 2?",
+   "answer": "Scan it for flaws.",
+   "expected": "right"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "What is step 2?",
+   "answer": "Push it to the registry.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "Which step comes second?",
+   "answer": "Step 2 is to scan it for flaws.",
+   "expected": "right"
+  },
+  {
+   "passage": "Deployment\n1. Build the image.\n2. Scan it for flaws.\n3. Push it to the registry.\n4. Roll it out to users.",
+   "question": "Which step comes second?",
+   "answer": "Build the image.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "RAM is faster than disk.",
+   "question": "Which is slower?",
+   "answer": "Disk is slower than RAM.",
+   "expected": "right"
+  },
+  {
+   "passage": "RAM is faster than disk.",
+   "question": "Which is slower?",
+   "answer": "RAM is slower than disk.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "A heap is more flexible than a stack.",
+   "question": "Which is more flexible?",
+   "answer": "A stack is less flexible than a heap.",
+   "expected": "right"
+  },
+  {
+   "passage": "A heap is more flexible than a stack.",
+   "question": "Which is more flexible?",
+   "answer": "A heap is less flexible than a stack.",
+   "expected": "wrong"
+  },
+  {
+   "passage": "Steel is stronger than tin.",
+   "question": "Which is weaker?",
+   "answer": "Tin is weaker than steel.",
+   "expected": "right"
+  },
+  {
+   "passage": "Steel is stronger than tin.",
+   "question": "Which is weaker?",
+   "answer": "Steel is weaker than tin.",
+   "expected": "wrong"
+  }
+ ]
+}

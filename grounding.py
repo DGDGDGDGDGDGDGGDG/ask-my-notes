@@ -1,0 +1,1244 @@
+"""Check an answer against the passages it was supposedly taken from."""
+import re
+
+# Common words that say nothing about whether a claim came from the notes.
+STOP = set("a an and are as at be because been being by can could do does for from has have how "
+           "if in into is it its no not of on or should so such than that the their them there "
+           "these they this those to use used uses was were what when where which who why will "
+           "with would yes you your according passage passages rule page example "
+           "haves called name named known term means meaning refers referred "
+           "another other also any all some each every".split())
+# "three times" and "Retry limit: 3" say the same; "one" is left out, it is mostly not a count.
+NUMBERS = {w: str(n) for n, w in enumerate("two three four five six seven eight nine ten eleven "
+                                           "twelve".split(), start=2)}
+ORDINALS = ("first second third fourth fifth sixth seventh eighth ninth tenth eleventh "
+            "twelfth").split()
+MIN_SUPPORT = 0.75  # share of the answer's new words that one passage must contain
+CJK = "\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af"
+# A number may be joined to its unit ("30ms"), but not follow a letter ("H2O").
+NUMBER = re.compile(r"\b(\d+(?:[.,]\d+)*|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)",
+                    re.IGNORECASE)
+JOINED = re.compile(r"\b(\d+(?:[.,]\d+)*)(?=[^\W\d_])")  # "30" in "30ms"
+NEGATION = re.compile(r"\b(no|not|never|none|cannot|without|neither|nor)\b|n['\u2019]t\b", re.IGNORECASE)
+
+# Every spelling of a unit, by the one name it is compared under. Symbols keep their case
+# (MB is not Mb); written-out words do not.
+SYMBOLS = {name: unit for unit, names in {
+    "ns": "ns", "us": "us \u00b5s \u03bcs", "ms": "ms msec", "s": "s sec secs", "min": "min mins",
+    "h": "h hr hrs", "week": "wk wks", "year": "yr yrs",
+    "B": "B", "kB": "KB kB", "MB": "MB", "GB": "GB", "TB": "TB", "kb": "kb", "mb": "mb", "gb": "gb",
+    "kbit": "Kb Kbit kbit", "Mbit": "Mb Mbit", "Gbit": "Gb Gbit",
+    "Hz": "Hz", "kHz": "kHz", "MHz": "MHz", "GHz": "GHz",
+    "nm": "nm", "mm": "mm", "cm": "cm", "m": "m", "km": "km", "mg": "mg", "g": "g", "kg": "kg",
+    "V": "V", "mV": "mV", "A": "A", "mA": "mA", "W": "W", "kW": "kW", "MW": "MW", "px": "px",
+    "%": "%", "\u00b0C": "\u00b0C", "\u00b0F": "\u00b0F"}.items() for name in names.split()}
+SPELLED = {name: unit for unit, names in {
+    "ns": "nanosecond", "us": "microsecond", "ms": "millisecond", "s": "second", "min": "minute",
+    "h": "hour", "day": "day", "week": "week", "month": "month", "year": "year", "B": "byte",
+    "kB": "kilobyte", "MB": "megabyte", "GB": "gigabyte", "TB": "terabyte", "bit": "bit",
+    "kbit": "kilobit", "Mbit": "megabit", "Gbit": "gigabit", "Hz": "hertz", "kHz": "kilohertz",
+    "MHz": "megahertz", "GHz": "gigahertz", "mm": "millimetre millimeter",
+    "cm": "centimetre centimeter", "m": "metre meter", "km": "kilometre kilometer",
+    "mg": "milligram", "g": "gram", "kg": "kilogram", "V": "volt", "W": "watt",
+    "%": "percent"}.items() for name in names.split()}
+_WORD = "|".join([*(re.escape(n) for n in sorted(SYMBOLS, key=len, reverse=True)),
+                  *(f"(?i:{n}s?)" for n in sorted(SPELLED, key=len, reverse=True))])
+_UNIT = rf"(?:{_WORD})(?![^\W_])"
+_VALUE = rf"(?:\d+(?:[.,]\d+)*|(?i:\b(?:one|{'|'.join(NUMBERS)})\b))"
+_GAP = r"[ \t\u00a0]*"
+# "10-20 ms" and "10 to 20 ms" give both numbers the unit.
+_RANGE = rf"{_GAP}(?:[-\u2013\u2014]|\bto\b|\bor\b){_GAP}"
+QUANTITY = re.compile(
+    rf"(?<![^\W\d_])(?<!\d[.,])(?P<values>(?:(?i:between) {_VALUE} and )?{_VALUE}(?:{_RANGE}{_VALUE})*)"
+    rf"(?:{_GAP}|-)(?P<unit>{_UNIT})(?P<per>(?:/|[ \t]+per[ \t]+)(?:{_UNIT}|[^\W\d_]+))?")
+
+
+def _number(text):
+    """One spelling for a number: "1,000" is "1000", "3.0" is "3" and "eleven" is "11"."""
+    text = NUMBERS.get(text.lower(), "1" if text.lower() == "one" else text)
+    if re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d+)?", text):
+        text = text.replace(",", "")
+    return re.sub(r"^(\d+)\.0+$", r"\1", text)
+
+
+def _unit(name):
+    if name in SYMBOLS:
+        return SYMBOLS[name]
+    word = name.lower()
+    return SPELLED.get(word) or SPELLED.get(word.removesuffix("s"), word)
+
+
+def quantities(text):
+    """(start, end, (number, unit)) for each number that has a unit."""
+    for found in QUANTITY.finditer(text):
+        unit, per = _unit(found["unit"]), found["per"]
+        if per:
+            unit += "/" + _unit(re.sub(r"^(/|\s+per\s+)", "", per))
+        for value in re.finditer(_VALUE, found["values"]):
+            if unit == "s" and found["unit"] == "s" and re.fullmatch(r"(1[89]|20)\d0", value[0]):
+                continue  # "the 1990s"
+            yield found.start() + value.start(), found.end(), (_number(value[0]), unit)
+
+
+def lacking(claim, passage):
+    """The claim's numbers with a unit that the passage does not give that unit."""
+    wanted = list(quantities(claim))
+    if not wanted:
+        return []
+    held = {q for _, _, q in quantities(passage)}
+    # A table may name the unit once, in brackets: "Timeout (ms)" and then "30".
+    headed = {_unit(u) for u in re.findall(rf"\(\s*({_WORD})\s*\)", passage)}
+    bare = {_number(n) for n in re.findall(r"(?<![\w.,])\d+(?:[.,]\d+)*(?![^\W_])", passage)}
+    bare -= {number for number, _ in held}
+    return [w for w in wanted if w[2] not in held and not (w[2][1] in headed and w[2][0] in bare)]
+
+
+def plain(text):
+    """The text with numbers spelled one way, "30ms" as two words and "2nd" as "second"."""
+    text = re.sub(r"(?<![\w.,])\d{1,3}(?:,\d{3})+(?![\d,])", lambda m: _number(m[0]), text)
+    text = re.sub(r"(?<![\d.,])(\d+)\.0+(?!\d|[.,]\d)", r"\1", text)
+    text = re.sub(r"\b(1[0-2]|[1-9])(?:st|nd|rd|th)\b", lambda m: ORDINALS[int(m[1]) - 1], text)
+    return re.sub(rf"(\d)(?={_UNIT})", r"\1 ", text)
+
+
+def ordinals(text):
+    """The places in an order that a text names: "2nd" and "second" are both "second"."""
+    found = {m[0].lower() for m in re.finditer(r"\b\d+(?:st|nd|rd|th)\b", plain(text), re.I)}
+    timed = r"(?:\d|\b(?:a|one|per|each|every))[ -]"  # "30 second", "per second": a length of time
+    words = re.sub(rf"{timed}second\b", " ", plain(text), flags=re.I)
+    return found | {w for w in re.findall(r"[a-z]+", words.lower()) if w in ORDINALS}
+
+
+def tokens(text):
+    """Words in any language. Chinese, Japanese and Korean are written without spaces, so a run
+    of their characters gives its overlapping pairs of characters instead."""
+    found = []
+    for word in re.findall(rf"[{CJK}]+|(?:(?![{CJK}])[^\W_])+", text.casefold()):
+        if re.match(rf"[{CJK}]", word):
+            found += [word[i:i + 2] for i in range(max(len(word) - 1, 1))]
+        else:
+            found.append(word)
+    return found
+
+
+def stems(text):
+    """Meaningful words, cut to five letters so that "user" and "users" match."""
+    # "stories" is "story": five letters alone would keep them apart. "movie" goes along.
+    return [NUMBERS.get(w, re.sub(r"(?<=\w\w)ies?$", "y", w))[:5] for w in tokens(plain(text))
+            if w not in STOP and (len(w) > 2 or w.isdigit() or re.match(rf"[{CJK}]", w))]
+
+
+def figures(text):
+    """The numbers a text states, with number words as digits."""
+    return {_number(n) for n in NUMBER.findall(plain(text)) if n.lower() != "one"}
+
+
+# "Should" and "could" are ignored words, yet "Should Have" and "Could Have" are different
+# priorities. These are the ways a text uses such a word as a name; "it should load" is none.
+_MODAL = r"(?i:must|should|could|would|won['\u2019]?t|will[ \t]+not)"
+_NAMED = r"(?:Must|Should|Could|Would|Won['\u2019]?t|MUST|SHOULD|COULD|WOULD|WON['\u2019]?T)"
+PRIORITY = tuple(re.compile(form) for form in (
+    rf"\b({_MODAL})(?:-(?i:haves?)\b|[ \t]+(?i:haves)\b)",  # "should-have", "could haves"
+    rf"\b({_NAMED})[ \t]+(?:Have|HAVE)s?\b",  # "Should Have"
+    # "Must have:" as a heading or a cell; in a sentence "must have" is only a verb.
+    rf"(?m)(?:^|\|)[ \t]*(?:(?:[-*\u2022]|\d+[.)])[ \t]*)?({_NAMED})[ \t]+haves?(?=[ \t]*(?:[:|(\u2013\u2014]|-[ \t]|$))",
+    rf"\b(?i:an?)[ \t]+({_MODAL})[ \t]+(?i:have)\b",  # "a could have"
+    rf"\b({_MODAL})[ \t]+(?i:items?|requirements?|priority|priorities|category|features|stories)\b",
+    rf"[\"'\u201c\u2018]({_MODAL})(?:[ \t]+(?i:haves?))?[\"'\u201d\u2019]",  # in quotes
+    rf"(?:[a-z]|[,:;|(])[ \t]+({_NAMED})\b",  # capitalised inside a sentence: "some Should items"
+    rf"(?m)(?:^|\|)[ \t]*(?:[-*\u2022][ \t]*)?({_NAMED})(?=[ \t]*(?:[:|\u2013\u2014]|-[ \t]|$))",
+))
+
+
+def _priorities(text):
+    """(start, end, name) of each word used as the name of a priority."""
+    found = {}
+    for form in PRIORITY:
+        for match in form.finditer(text):
+            word = match[1].casefold()
+            found[match.span(1)] = "wont" if word.startswith(("wo", "wi")) else word
+    return [(start, end, name) for (start, end), name in sorted(found.items())]
+
+
+def priorities(text):
+    return {name for _, _, name in _priorities(text)}
+
+
+def unmuddled(text):
+    """The text with "Won't", used as the name of a priority, spelled "Wont", so that it is
+    not read as a "not". "We won't ship it" is left as it is."""
+    for start, end, name in reversed(_priorities(text)):
+        if name == "wont" and text[start:end].casefold().startswith("won"):
+            text = f"{text[:start]}{text[start]}ont{text[end:]}"
+    return text
+
+
+def _marked(text):
+    """The text with each priority's name as a word that stems() does not ignore."""
+    for start, end, name in reversed(_priorities(text)):
+        text = f"{text[:start]}x{name}{text[end:]}"
+    return text
+
+
+PICTURE_MARK = "[Text read from the page picture]"
+
+
+def printed(passage):
+    """The passage's text without what was read from a picture of its page. A reader can give
+    a number that is not printed there, such as the height of an unlabelled bar."""
+    if "printed" in passage:  # set where a kind filter trimmed the passage
+        return passage["printed"]
+    if not (passage.get("kinds") and passage.get("lines")):  # older notes: what follows the mark is picture text
+        return passage["text"].split(PICTURE_MARK)[0]
+    lines, first = passage["text"].splitlines(), passage["lines"][0]
+    return "\n".join(line for a, b, kind in passage["kinds"] if kind != "picture"
+                     for line in lines[a - first:b - first + 1])
+
+
+def picture_text(passage):
+    """What was read from a picture of the passage's page."""
+    if "printed" in passage:
+        return passage.get("picture", "")
+    if not (passage.get("kinds") and passage.get("lines")):
+        return passage["text"].partition(PICTURE_MARK)[2]
+    lines, first = passage["text"].splitlines(), passage["lines"][0]
+    return "\n".join(line for a, b, kind in passage["kinds"] if kind == "picture"
+                     for line in lines[a - first:b - first + 1])
+
+
+def pictured(claim, question, passage, results):
+    """The claim's numbers that only a picture reader vouches for. One that a picture holds,
+    in any passage, must be on a printed line of this passage with a word of the question
+    or claim: alone, as on the axis of a chart, it says nothing about what was asked."""
+    stated = figures(claim)
+    if re.match(r"\s*yes\b", claim, re.I):  # "Yes" states whatever numbers the question does
+        stated |= figures(question)
+    read = set().union(*(figures(picture_text(p)) for _, p in results))
+    about = {w for w in stems(f"{claim} {question}") if not w.isdigit()}
+    vouched = set()
+    for line in printed(passage).splitlines():
+        if about & set(stems(line)):
+            vouched |= figures(line)
+    return (stated & read) - vouched
+
+
+# Words that may stand around "it" or "the second one" without saying what is meant.
+POINTING = re.compile(rf"\b(?:it|its|that|this|these|those|them|they|one|ones|other|former|latter|"
+                      rf"last|next|{'|'.join(ORDINALS)})\b", re.I)
+# Whole words, not stems: "workshop" is not "works".
+EMPTY = set("one ones other former latter last next about else again then thing things item items "
+            "mean please explain explains explained explaining tell tells more exactly work works "
+            "worked working important matter matters due happen happens happened happening differ "
+            "differs different difference differences differently useful purpose purposes point "
+            "points role roles involve involves involved need needs needed needing done start "
+            "starts started starting end ends ended ending come comes coming list lists listed "
+            "detail details detailed describe describes described give gives given "
+            "cover covers covered mention mentions mentioned discuss discusses discussed".split()
+            + ORDINALS)
+# "in the lecture" or "on the last slide" says where to look, not what is meant.
+WHERE = re.compile(r"\b(?:in|on|from|of|according to)\s+(?:(?:the|this|that|these|my|our)\s+)?"
+                   r"(?:(?:last|next|previous|first|second|third)\s+)?(?:lecture|note|slide|page|"
+                   r"course|module|class|chapter|document|file)s?(?:\s+\d+)?\b", re.I)
+
+
+# Looser than WHERE, and only for unnamed(): "in the lecture slides", "in the lab", "in week 3".
+ELSEWHERE = re.compile(r"\b(?:in|on|from|of|during|according to)\s+(?:(?:the|this|that|these|my|our)\s+)?"
+                       r"(?:(?:last|next|previous|first|second|third)\s+)?(?:(?:lecture|note|slide|"
+                       r"page|course|module|class|chapter|document|file|tutorial|lab|seminar|week|"
+                       r"reading|handout|textbook|session)s?\b\s*)+"
+                       rf"(?:(?:\d+|one|{'|'.join(NUMBERS)})\b)?", re.I)
+
+
+def unnamed(question):
+    """True if the question points at something without saying what, so that no passage can
+    be known to answer it: "How does the second one work?" """
+    question = ELSEWHERE.sub(" ", question)
+    question = re.sub(r"\bdue (next|first|last)\b", "due", question, flags=re.I)  # says when
+    pointing = [word for word in POINTING.findall(question) if word != "IT"]  # the subject
+    named = [w for w in tokens(plain(question)) if w not in STOP | EMPTY
+             and (len(w) > 2 or w.isdigit() or re.match(rf"[{CJK}]", w))]
+    return bool(pointing) and not named
+
+
+# Words that only agree or disagree. Without others there is nothing to look for in the notes.
+AGREEING = {w[:5] for w in ["true", "false", "correct", "incorrect", "right", "wrong", "indeed",
+                            "absolutely", "certainly", "definitely", "sure", "not", "cannot",
+                            "doesn", "isn", "aren", "wasn", "weren", "don", "didn", "won"]}
+
+
+def bare(claim):
+    """True for "Yes.", "No, it doesn't." and the like, which agree or disagree with whatever
+    was asked, and for an answer too short to have a word the check can look for."""
+    return not set(stems(claim)) - AGREEING
+
+
+AGREES = re.compile(r"^\s*(?:yes|correct|indeed)\b[,.!:]?", re.I)
+# Words of a question that a "yes" does not assert.
+UNASSERTED = {w[:4] for w in ["true", "false", "correct", "right", "wrong", "student", "need",
+                              "needs", "lecture", "notes", "slide", "course", "module", "say",
+                              "says", "mention", "mentions"]}
+
+
+YES_OR_NO = re.compile(r"^\W*(?:is|are|am|was|were|does|do|did|can|could|will|would|should|must|"
+                       r"has|have|had|may|might)\b", re.I)
+CHOICE = re.compile(r"\bor\b(?!\s+not\b)", re.I)  # "stable or unstable?" is not yes or no
+
+
+def unconfirmed(claim, question, passage):
+    """True for an agreement that adds nothing to the question while the passage lacks a word
+    of what was asked: "Yes, the exam room." to "Is the exam room locked?" To a yes-or-no
+    question an answer agrees by repeating it, with or without a "yes"."""
+    agreed = AGREES.match(claim)
+    asking = WHERE.sub(" ", question)
+    if not agreed and (not YES_OR_NO.match(asking) or CHOICE.search(asking)):
+        return False
+    asked = {w[:4] for w in stems(asking)} - UNASSERTED
+    rest = claim[agreed.end():] if agreed else claim
+    added = {w[:4] for w in stems(rest) if w not in AGREEING}
+    return added <= {w[:4] for w in stems(question)} and not asked <= {w[:4] for w in stems(passage)}
+
+
+def named(claim, question, results):
+    """The passage that backs an answer that is only a two-letter name ("AI.", "Yes, OS."),
+    which is too short for stems() to see, or None. One sentence must hold the name, written
+    the same way, and every word asked about: "ML is a field." does not say which field
+    studies plants."""
+    names = set(re.findall(r"\b[A-Z]{2}\b", claim)) - {"NO", "OK"}
+    if not names or set(stems(claim)) - AGREEING or re.search(NEGATION, claim):
+        return None
+    asked = {w[:4] for w in stems(question)} - UNASSERTED
+    for _, p in results:
+        for line in re.split(r"(?<=[.!?])\s+|\n", printed(p)):
+            if (asked and asked <= {w[:4] for w in stems(line)} and not NEGATION.search(line)
+                    and all(re.search(rf"\b{n}\b", line) for n in names)):
+                return p
+    return None
+
+
+def _closest(claim, passage):
+    """The passage's sentences that share the most words with the claim."""
+    wanted = set(stems(claim))
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n\s*\n|\n(?=[A-Z\-\u2022*])", passage) if s.strip()]
+    scores = [len(wanted & set(stems(s))) for s in sentences]
+    return [s for s, score in zip(sentences, scores) if score == max(scores)]
+
+
+# "Not" in these says nothing is untrue.
+IDIOM = re.compile(r"\b(?:more\s+(?:often\s+)?than\s+not|whether\s+or\s+not)\b", re.I)
+# The word set aside: "not a contract", "rather than a contract".
+SET_ASIDE = r"\s+(?:(?:a|an|the)\s+)?(\w+)"
+INSTEAD = re.compile(r"\b(?:rather\s+than|instead\s+of)\b", re.I)
+
+
+def _than_side(claim, sentence):
+    """True if the claim takes up what the sentence compares against: "in the interior" of
+    "more at the boundary than in the interior"."""
+    head, _, tail = IDIOM.sub(" ", sentence).partition(" than ")
+    return bool(set(stems(claim)) & (set(stems(tail)) - set(stems(head))))
+
+
+def _as_not(claim, passage):
+    """The claim with "rather than X" read as "not X", where the passage says "not X" and
+    does not itself say "rather than"."""
+    denied = set(re.findall(rf"(?:\bnot\b|n['\u2019]t\b){SET_ASIDE}", passage.casefold()))
+    aside = set(re.findall(rf"{INSTEAD.pattern}{SET_ASIDE}", claim.casefold()))
+    return INSTEAD.sub("not", claim) if aside and aside <= denied and not INSTEAD.search(passage) else claim
+
+
+def reverses(claim, passage):
+    """True if the sentences closest to the claim say "not" and it does not, or the reverse.
+
+    Shared words cannot tell "requires light" from "does not require light".
+    """
+    claim = IDIOM.sub(" ", _as_not(re.sub(r"^\s*yes\b[,.]?", "", claim, flags=re.I), passage))
+    # The idiom is left as a "not" unless the sentence holds every word of the claim, and the
+    # claim does not turn its comparison round.
+    closest = [s if IDIOM.search(s) and (set(stems(claim)) - set(stems(s)) or _than_side(claim, s))
+               else IDIOM.sub(" ", s) for s in _closest(claim, passage)]
+    # "You cannot do X until Y" states that Y is needed, which an answer may say without "not".
+    if not NEGATION.search(claim) and any(re.search(r"\b(until|unless)\b", s, re.I) for s in closest):
+        return False
+    return all(bool(NEGATION.search(s)) != bool(NEGATION.search(claim)) for s in closest)
+
+
+# "... desirable but not necessary and will only be included ...": one subject, two things said.
+SAID_ALSO = re.compile(r"\band\s+(?=(?:will|is|are|can|may|should|must|does|do)\b)", re.I)
+
+
+DENIED = re.compile(r"(?:\b(?:no|not|never|without|cannot)\b|n['\u2019]t\b)\s+(\w+)", re.I)
+
+
+def _agrees(part, passage):
+    """True if part has words to go by and every sentence closest to it says "not" as it does,
+    and of the same word: "not welcome" is not backed by "not necessary"."""
+    denied = set(DENIED.findall(part.casefold()))
+    return len(set(stems(part))) >= 2 and all(
+        bool(NEGATION.search(s)) == bool(NEGATION.search(part))
+        and denied <= set(DENIED.findall(s.casefold())) for s in _closest(part, passage))
+
+
+def negated(claim, question, passage):
+    """reverses(), except where the claim compared as a whole misleads it and each part of it
+    agrees with the passage: a reason given for the question's own "not", or two predicates
+    that come from two sentences."""
+    if not reverses(claim, passage):
+        return False
+    # "Why is X not a Y?" "It is not a Y because ...": the notes must say the "not" of X.
+    start, _, reason = claim.partition(" because ")
+    if (reason and re.match(r"\W*why\b", question, re.I) and NEGATION.search(question)
+            and NEGATION.search(start) and set(stems(start)) <= set(stems(question))
+            and all(NEGATION.search(s) for s in _closest(question, passage))):
+        return not _agrees(reason, passage)
+    parts = SAID_ALSO.split(claim)
+    return len(parts) < 2 or not all(_agrees(part, passage) for part in parts)
+
+
+def misplaced_number(claim, question, passage):
+    """True if the claim puts a number with a word from the question ("15 marks") but the
+    passage never does: "Group Work (15 mins)" does not say how many marks it is worth."""
+    asked = set(stems(question))
+    passage = plain(passage)
+    for number, word in re.findall(r"(\d[\d,.]*\d|\d)\s+([a-z]+)", plain(claim).lower()):
+        if word[:5] in asked and not re.search(
+                rf"(?<![\d.,]){re.escape(number)}\s*{re.escape(word[:5])}", passage.lower()):
+            return True
+    return False
+
+
+BULLET = re.compile(r"^\s*(?:[-*\u2022\u2023\u25aa\u25cf\u2013]|\d+[.)])\s+")
+# A sentence that opens with one of these carries on from the one before it.
+CARRIES_ON = re.compile(r"(?:it|its|this|these|they|their|such|also|for example|for instance)\b", re.I)
+TERM = re.compile(r"([^:.!?]{1,40}):\s+\S")
+SHORT_LINE = 6  # words: a line this short, with no full stop, is a heading or a list item
+
+
+def statements(passage):
+    """(title, statements): the separate things the passage says, each as (heading, text,
+    whether it is a list item). A heading is the short lines above, which say what the lines
+    under them are about. A short first line above another short line is the page's title.
+    "Term: what it means" has its term for a heading."""
+    lines = []
+    for raw in passage.split("\n"):
+        line = raw.strip()
+        if not line or line == PICTURE_MARK:
+            continue
+        if (lines and line[0].islower() and not BULLET.match(line)
+                and not re.search(r"[.!?:;]$", lines[-1][0])):
+            lines[-1][0] += " " + line  # one sentence wrapped over two lines
+        else:
+            lines.append([BULLET.sub("", line), bool(BULLET.match(line))])
+    short = [len(line.split()) <= SHORT_LINE and not re.search(r"[.!?;]$", line) and not bullet
+             for line, bullet in lines]
+    title = lines[0][0] if len(lines) > 1 and short[0] and short[1] else ""
+    found, heading, waiting = [], "", []
+    for (line, bullet), is_short in list(zip(lines, short))[1 if title else 0:]:
+        if is_short:
+            waiting.append(line)
+            continue
+        if waiting:
+            heading, waiting = " ".join(waiting), []
+        first, named_by = True, ""
+        for part in re.split(r"(?<=[.!?;])\s+|,?\s+(?=(?:whereas|while)\b)", line):
+            if found and CARRIES_ON.match(part) and not (first and waiting):
+                found[-1] = (found[-1][0], f"{found[-1][1]} {part}", found[-1][2])
+            else:
+                term = TERM.match(part)
+                # "Term: first thing? Second thing." says both of the term.
+                named_by = term[1] if term else "" if re.match(r"(?:whereas|while)\b", part) else named_by
+                found.append((named_by or heading, part, bullet))
+            first = False
+    if waiting:  # short lines with nothing under them: one list
+        found.append(("", " ".join(waiting), False))
+    return title, found
+
+
+# "What comes after X?" is answered by the item next to X in a list, not by X's own.
+ORDER = re.compile(r"\b(after|before)\b", re.I)
+NEXT = re.compile(r"\bnext\b", re.I)
+
+
+# "What is meant by an event?", "What is a sprint?", "What does coupling mean?"
+MEANING = re.compile(r"^(?:[^,?]*,)?\W*(?:what\s+(?:is|are)\s+(?:meant\s+by\s+)?(?:(?:a|an|the)\s+)?"
+                     r"(?P<term>[^,?]+?)|what\s+does\s+(?:(?:a|an|the)\s+)?(?P<other>[^,?]+?)\s+mean)\s*\?*\s*$",
+                     re.I)
+
+
+def defines(claim, question, passage):
+    """True if the question asks what a term means and the answer is the passage's sentence
+    that opens "Term is ..." or "Term means ...", given whole.
+
+    Only where the passage defines the term once, and no other heading is the one that a
+    lead such as "In Scrum," names.
+    """
+    asked = MEANING.match(question)
+    if not asked:
+        return False
+    term = stems(asked["term"] or asked["other"])
+    opening = re.compile(r"\W*(?:(?:a|an|the)\s+)?(?P<term>[^,.:;?!]+?)\s+(?:is|are|means|refers\s+to)\b", re.I)
+    found = statements(passage)[1]
+    given = [(set(stems(heading)), set(stems(sentence)))
+             for heading, text, _ in found for sentence in re.split(r"(?<=[.!?])\s+", text)
+             if (start := opening.match(sentence)) and term and stems(start["term"]) == term]
+    if len(given) != 1:
+        return False
+    heading, words = given[0]
+    lead = set(stems(question[:max(asked.start("term"), asked.start("other"))].rpartition(",")[0]))
+    named = lead & {w for other, _, _ in found for w in stems(other)}
+    return named <= heading and words <= set(stems(claim)) <= words | set(stems(question))
+
+
+def crossed(claim, question, passage):
+    """True if the answer comes from a statement set beside the one that was asked about: the
+    definition of one term given for another.
+
+    The other statement must match all of the question that the answer's statements match, and
+    more, and be laid out like one of them: under a heading of its own as they are, or sharing
+    two words with it. Plain prose that goes on without naming its subject again is let through.
+    """
+    title, found = statements(passage)
+    title = set(stems(title))
+    headings = [set(stems(heading)) for heading, _, _ in found]
+    units = [title | heading | set(stems(text)) for heading, (_, text, _) in zip(headings, found)]
+    everywhere = set().union(*units)
+    said = set(stems(claim))
+    # In "is it wrong that ...?" these words are only asked. Elsewhere they are part of what is
+    # asked about, but only an answer taken from one statement is trusted to be judged so.
+    one = (not YES_OR_NO.match(question)
+           and any(said <= unit | set(stems(question)) for unit in units))
+    asked = {w for w in stems(question) if one or w[:4] not in UNASSERTED} & everywhere
+    wanted = (said - set(stems(question)) or said) & everywhere
+    mark = ORDER.search(question) or NEXT.search(question)
+    step = 0 if not mark else -1 if mark[0].lower() == "before" else 1
+    # What is asked about ahead of the order word: "the review" in "... the review do after ...".
+    ahead = set(stems(question[:mark.start()])) if mark else set()
+    used, matched = [], set()
+    while wanted and asked:
+        best = max(range(len(units)), key=lambda i: (len(wanted & units[i]), len(asked & units[i])))
+        used.append(best)
+        matched |= asked & units[best]
+        wanted -= units[best]
+    for u in used:
+        anchor = u - step  # the list item an order question names, if this answers from beside it
+        if (step and 0 <= anchor < len(units) and found[u][2] and found[anchor][2]
+                and asked & units[anchor]
+                # That item is what was asked about, not where the order is counted from.
+                and not ahead & units[anchor] - units[u] - title):
+            continue
+        for i, unit in enumerate(units):
+            if i in used:
+                continue
+            own, other = headings[u], headings[i]
+            # "Functional requirement" was asked about, "Non-functional requirement" answered.
+            if other and other < own and other <= set(stems(question)) and not own - other <= set(stems(question)):
+                return True
+            parallel = (own and other and own != other or found[u][2] and found[i][2]
+                        or len((units[u] & unit) - title) >= 2)
+            if parallel and asked & unit > matched:
+                return True
+    return False
+
+
+# A clause opening with one of these can move to the other end of its sentence.
+MOVABLE = re.compile(r"\b(?:when|whenever|if|because|since|once|unless|although|until)\b", re.I)
+PASSIVE = re.compile(r"\bby\b|\b(?:is|are|was|were|be|been|being)\s+(?:\w+ly\s+)?"
+                     r"(?:\w+(?:ed|en|wn)|made|sent|built|held|kept|found|put|set|done)\b", re.I)
+
+
+def swapped(claim, passage):
+    """True if the answer puts the two sides of a word the other way round from every
+    statement that has them: "testing comes before design" for "design comes before testing".
+
+    Only a statement worded like the answer can show this. One that lacks a word of the
+    answer, is passive where the answer is not (or the reverse), or has a clause that may be
+    moved, says nothing about order.
+    """
+    def sides(words, at):
+        before, after = set(words[:at]), set(words[at + 1:])
+        return before - after, after - before
+
+    if re.search(r"\bby\b", claim, re.I) or MOVABLE.search(claim):
+        return False
+    said = stems(claim)
+    turned = agreed = 0  # most claim words held by a statement either way
+    for _, text, _ in statements(passage)[1]:
+        words = stems(text)
+        comparable = (set(said) <= set(words) and not MOVABLE.search(text)
+                      and not re.search(r"\bby\b", text, re.I)
+                      and bool(PASSIVE.search(text)) == bool(PASSIVE.search(claim)))
+        same = reverse = False
+        for at, pivot in enumerate(said):
+            if said.count(pivot) != 1 or words.count(pivot) != 1:
+                continue
+            left, right = sides(said, at)
+            source_left, source_right = sides(words, words.index(pivot))
+            if left & source_left:
+                same = True
+            elif left & source_right and right & source_left:
+                reverse = True
+        if reverse and comparable:
+            turned = max(turned, len(set(said) & set(words)))
+        elif same:
+            agreed = max(agreed, len(set(said) & set(words)))
+    return turned > agreed  # no statement holding as much has them the way the claim does
+
+
+ROW_WORDS = 8  # a line this short, holding a number, is taken for a table row or a labelled value
+FREQUENCY = re.compile(r"\d[ \t\u00a0]*[kMG]?Hz\b")
+
+
+def wrong_row(claim, question, passage):
+    """True if the answer's number is on a short row that has less of the question than
+    another row with a number: the final's 50% given for the project."""
+    rows, label = [], False  # label: the last row may still be waiting for its value
+    for line in re.split(r"\n|,\s+(?=[^,;:\n]{1,30}:\s*\d)", printed({"text": passage})):
+        line = BULLET.sub("", line.strip())
+        if not line:
+            continue
+        value = line[0].isdigit()
+        if value and label:
+            rows[-1] += " " + line  # the value set under its label
+        else:
+            rows.append(line)
+        label = not value and not re.search(r"[:%.|]", line)
+    given = figures(claim) - figures(question)
+    def words(text):  # "L1" is too short for stems(), and can be all that tells two rows apart
+        return {w[:4] for w in stems(text)} | set(re.findall(r"\b[a-z]\d\b", text.casefold()))
+    asked = words(question) - UNASSERTED
+    holding = [row for row in rows if given & figures(row)]
+    if not given or not holding or any(len(row.split()) > ROW_WORDS for row in holding):
+        return False
+    def score(row):
+        return len(asked & words(row))
+    best = max(map(score, holding))
+    others = [row for row in rows if score(row) > best and figures(row) and len(row.split()) <= ROW_WORDS]
+    # The one exception: "How big is RAM?" is not answered by the speed of the RAM.
+    if re.search(r"\bhow (big|large)\b", question, re.I) and not any(map(FREQUENCY.search, holding)):
+        others = [row for row in others if not FREQUENCY.search(row)]
+    return bool(others)
+
+
+def misnamed(line, passage):
+    """True if a line that opens with one term goes on with what the passage says of another,
+    in a statement that does not name the first: a study guide line has no question for
+    crossed() to go by."""
+    title, found = statements(passage)
+    said = stems(line)
+    openings = [[stems(heading), stems(text)] for heading, text, _ in found]
+    # What each statement itself opens with: "Push" in "Push adds ...", nothing in "The client ...".
+    terms = [set(stems(text.split()[0])) for _, text, _ in found]
+    def shared(words):
+        n = 0
+        while n < min(len(words), len(said)) and words[n] == said[n]:
+            n += 1
+        return n
+    size = max((shared(words) for pair in openings for words in pair), default=0)
+    name, rest = set(said[:size]), set(said[size:])
+    if not size or not rest:
+        return False
+    own, other = 0, 0
+    opens = [any(shared(words) == size for words in pair) for pair in openings]
+    mine = {heading for (heading, _, _), own_term in zip(found, opens) if own_term}
+    # A statement is also the line's own when the line names what it opens with, under the
+    # same heading: "A stack adds an item with push" from "Push adds an item."
+    named = [bool(term) and term <= rest and heading in mine
+             for (heading, _, _), term in zip(found, terms)]
+    # The name only says which statement is meant, so it is not counted as what is said of it:
+    # "A stack adds an item with pop" goes on with what "Push" adds.
+    told = rest - set().union(*(term for term, is_named in zip(terms, named) if is_named))
+    for (heading, _, _), pair, own_term, is_named in zip(found, openings, opens, named):
+        unit = set(pair[0]) | set(pair[1])
+        if own_term or is_named:
+            own = max(own, len(told & unit))
+        elif not name <= unit or name < set(pair[0]):
+            other = max(other, len(told & unit))
+    return other > own and other >= 2
+
+
+def _rows(passage, said):
+    """The priorities of the table rows that name what the claim speaks of, or None. A row is
+    short, so statements() runs rows together; here each is read alone. The rows with the
+    longest name found in the claim are the ones it is about."""
+    best, found = 0, None
+    for line in passage.split("\n"):
+        line = line.strip()
+        if not line.startswith("|") or len(priorities(line)) != 1:
+            continue
+        names = [set(stems(cell)) for cell in line.strip("|").split("|") if not priorities(cell)]
+        size = max((len(name) for name in names if name and name <= said), default=0)
+        if size > best:
+            best, found = size, priorities(line)
+        elif size and size == best:
+            found = found | priorities(line)
+    return found
+
+
+def misfiled(claim, passage):
+    """True if the claim gives one priority to what the passage lists under another:
+    "dark mode is a Should Have" where dark mode stands under "Could Have"."""
+    named = priorities(claim)
+    rest = claim
+    for start, end, _ in reversed(_priorities(claim)):
+        rest = rest[:start] + " " + rest[end:]
+    if len(named) != 1 or NEGATION.search(rest):
+        return False  # several priorities, or "not a Should Have": no one filing to check
+    said = set(stems(rest)) - {"have", "haves"}
+    rows = _rows(passage, said)
+    if rows is not None:
+        return not named <= rows
+    filed = [(len(said & set(stems(f"{heading} {text}"))), priorities(f"{heading}\n{text}"))
+             for heading, text, _ in statements(passage)[1]]
+    best = max((score for score, labels in filed if labels), default=0)
+    # Words shared with a statement that names no priority say more than a weaker filed one.
+    if best < 2 or any(score > best for score, labels in filed if not labels):
+        return False
+    return not any(named <= labels for score, labels in filed if score == best)
+
+
+JOINT = re.compile(r",?\s+\b(?:and|but)\s+")
+OWN_SUBJECT = re.compile(r"(?:the|a|an)\s", re.I)
+
+
+def clauses(passage):
+    """The passage's statements, cut again where "and" or "but" starts a second thing said,
+    each with the words of the headings it stands under. A second thing is one with its own
+    "the" or "a", or worded like the first: "arteries carry blood away from the heart and
+    veins carry blood back to the heart"."""
+    title, found = statements(passage)
+    for heading, text, _ in found:
+        parts = []
+        for part in JOINT.split(text):
+            if parts and not (len(set(stems(part))) >= 3 and len(set(stems(parts[-1]))) >= 3
+                              and (OWN_SUBJECT.match(part)
+                                   or len(set(stems(part)) & set(stems(parts[-1]))) >= 2)):
+                parts[-1] += " and " + part
+            else:
+                parts.append(part)
+        for part in parts:
+            yield set(stems(f"{title} {heading}")), set(stems(part))
+
+
+def restated(claim, question, asked, best, passage):
+    """True if the answer gives, whole and with its own subject, the sentence that follows one
+    holding the most of the question in the same line: a topic is named, then answered.
+    "They make proteins" does not say who does, so it is not let through this way.
+
+    Not where the two share a word, as a pair does ("Supervised learning ...", "Unsupervised
+    learning ..."), or the second brings its own "the" or "a" ("The railway ..."). A pair
+    with no shared word still gets through, but the answer then names what it is about.
+    """
+    said = set(stems(claim))
+    for line in passage.split("\n"):
+        sentences = re.split(r"(?<=[.!?])\s+", BULLET.sub("", line.strip()))
+        for topic, after in zip(sentences, sentences[1:]):
+            words = set(stems(after))
+            if (len(words) >= 3 and words <= said <= words | set(stems(question))
+                    and re.search(r"[.!?]$", after)
+                    and not (OWN_SUBJECT.match(after) or re.match(r"(?i:and|but)\b", after))
+                    and not words & set(stems(topic))
+                    and len({w[:4] for w in stems(topic)} & asked) == best):
+                return True
+    return False
+
+
+def stray(claim, question, passage):
+    """True if nothing the answer adds to the question stands in any clause that holds the
+    most of the question, though one of them says something: "It forwards packets." to "What
+    does a switch do?" is what the passage says of a router.
+
+    Not for questions of order or of why, whose answer stands beside what is asked about, nor
+    for an answer drawn from clauses that between them hold as much of the question. Nor for
+    Chinese, Japanese or Korean, which may answer an English question.
+    """
+    if (ORDER.search(question) or NEXT.search(question) or re.match(r"\W*why\b", question, re.I)
+            or re.search(rf"[{CJK}]", claim)):
+        return False
+    asked = {w[:4] for w in stems(question)} - UNASSERTED
+    found = [({w[:4] for w in headings | words}, len(words))
+             for headings, words in clauses(passage)]
+    everywhere = set().union(*(words for words, _ in found))
+    new = ({w[:4] for w in stems(claim)} - asked - UNASSERTED) & everywhere
+    # A clause of one or two words is a label, not something said.
+    held = [words & asked for words, size in found if size >= 3]
+    best = max(map(len, held), default=0)
+    best_held = [words for words in held if len(words) == best]
+    if not best or not new or any(new & words for words, size in found
+                                  if size >= 3 and len(words & asked) == best):
+        return False
+    together, left = set(), set(new)
+    while left:
+        words, _ = max(found, key=lambda f: (len(left & f[0]), len(asked & f[0])))
+        together |= words & asked
+        left -= words
+    return (not any(words <= together for words in best_held)
+            and not restated(claim, question, asked, best, passage))
+
+
+DOES = re.compile(r"^\W*what\s+(?:do|does)\s+(?:(?:a|an|the)\s+)?(.+?)\s+do\s*\?*\s*$", re.I)
+ARTICLE = re.compile(r"^(?:a|an|the)\s+", re.I)
+PRONOUN = re.compile(r"\b(?:it|they)\b", re.I)
+FOLLOWS = re.compile(r"(?:(?:and|but|so|then|next|finally|afterwards?|after that|later|also)\b,?\s*)+"
+                     r"|(?:it|they)\b", re.I)
+
+
+# Words that may stand between a subject and its verb. Where one does, the verb is not known.
+BEFORE_VERB = {"first", "then", "often", "always", "never", "just", "now", "still", "even", "again",
+               "sometimes", "too", "both", "either", "instead", "not", "does", "do"}
+
+
+def other_doer(claim, question, passage):
+    """True if "What does X do?" is answered with what the passage says of something else and
+    not of X: "It forwards packets." of a switch, where the router does that.
+
+    Only an answer opening "It", "They" or X, then its verb: in "Conversion of code." or "It
+    mainly splits" the verb cannot be told. X must be the subject of something the passage
+    says, or head it, and never have that verb, and one other statement must hold the whole
+    of the answer. Anything less may be a rewording, and says nothing either way.
+    """
+    asked = DOES.match(question)
+    if not asked or re.search(rf"[{CJK}]", claim):
+        return False
+    name = stems(asked[1])
+    words = re.findall(r"[^\W\d_]+", ARTICLE.sub("", claim.strip()))
+    if name and stems(" ".join(words))[:len(name)] == name:  # the answer names X again
+        words = words[len(asked[1].split()):]
+    elif words and words[0].lower() in ("it", "they"):
+        words = words[1:]
+    else:
+        return False
+    while words and words[0].lower() in ("also", "can", "will", "may"):
+        words = words[1:]
+    if not words or words[0].lower() in BEFORE_VERB or words[0].lower().endswith("ly"):
+        return False
+    verb, predicate = set(stems(words[0])), set(stems(" ".join(words)))
+    if not name or not verb:
+        return False
+    own, others, before_own = set(), [], False
+    for heading, text, _ in statements(passage)[1]:
+        parts = []
+        for part in JOINT.split(text):
+            if parts and not OWN_SUBJECT.match(part):
+                parts[-1] += " and " + part
+            else:
+                parts.append(part)
+        for part in parts:
+            said_here = stems(ARTICLE.sub("", part))
+            # X as subject or heading, named ahead of the verb ("When full, the cache
+            # evicts"), or carried on from the last clause ("Then it swaps").
+            at = next((i for i, w in enumerate(said_here) if w in verb), len(said_here))
+            before_own = (stems(heading) == name or set(name) <= set(said_here[:at])
+                          or before_own and bool(FOLLOWS.match(part)
+                                                 or PRONOUN.search(" ".join(part.split()[:4]))))
+            if before_own:
+                own.update(said_here)
+            else:
+                others.append(set(said_here))
+    return bool(own) and not verb & own and any(predicate <= held for held in others)
+
+
+_PLACE = r"(last|final|" + "|".join(ORDINALS) + r")"
+_STEP = r"(?:step|stage|phase)"
+# "What is the third step?", "Which step comes third?" and "What is step 3?".
+PLACE = re.compile(rf"^\W*(?:what(?:['\u2019]s|\s+is|\s+comes)\s+(?:the\s+)?{_PLACE}(?:\s+{_STEP})?"
+                   rf"|which\s+{_STEP}\s+(?:is|comes)\s+{_PLACE}"
+                   rf"|what(?:['\u2019]s|\s+is|\s+happens\s+in)\s+{_STEP}\s+(\d+))\s*\?*\s*$", re.I)
+# "The third step is to ..." in an answer only repeats the question.
+PLACED = re.compile(rf"^\W*(?:the\s+{_PLACE}(?:\s+{_STEP})?|{_STEP}\s+\d+)\s+is\s+(?:to\s+)?", re.I)
+
+
+def wrong_step(claim, question, passage):
+    """True if "What is the third step?" is answered with another item of the numbered list.
+
+    Only where the passage has one list numbered from 1 and the question names nothing else.
+    """
+    asked = PLACE.match(question)
+    numbered = re.findall(r"(?m)^\s*(\d+)[.)]\s+(.+)$", passage)
+    if not asked or [int(n) for n, _ in numbered] != list(range(1, len(numbered) + 1)):
+        return False
+    word = (asked[1] or asked[2] or "").lower()
+    if asked[3]:
+        place = int(asked[3]) - 1
+    else:
+        place = len(numbered) - 1 if word in ("last", "final") else ORDINALS.index(word)
+    said = set(stems(PLACED.sub("", claim)))
+    held = [i for i, (_, text) in enumerate(numbered) if said <= set(stems(text))]
+    return bool(said) and len(held) == 1 and held[0] != place
+
+
+COMPARED = re.compile(r"\b(?!(?:other|rather)\b)((?:more|less)\s+\w+|\w{3,}er)\s+than\b", re.I)
+OPPOSED = dict(pair.split("/") for pair in (
+    "faster/slower bigger/smaller larger/smaller higher/lower longer/shorter older/newer "
+    "older/younger stronger/weaker easier/harder greater/smaller").split())
+
+
+def _opposed(one, other):
+    """True for "faster" and "slower", or "more reliable" and "less reliable"."""
+    first, second = one.split(), other.split()
+    if len(first) == 2 and len(second) == 2:
+        return {first[0], second[0]} == {"more", "less"} and first[1] == second[1]
+    return OPPOSED.get(one) == other or OPPOSED.get(other) == one
+
+
+def turned_comparison(claim, passage):
+    """True if the answer says "B is faster than A" or "A is slower than B" where the passage
+    says A is faster than B and nowhere the answer's way round."""
+    said = COMPARED.search(claim)
+    if not said or NEGATION.search(claim):
+        return False
+    first, second = set(stems(claim[:said.start()])), set(stems(claim[said.end():]))
+    first, second = first - second, second - first
+    if not first or not second:
+        return False
+    turned = False
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n", passage):
+        found = COMPARED.search(sentence)
+        if not found or NEGATION.search(sentence):
+            continue
+        before, after = set(stems(sentence[:found.start()])), set(stems(sentence[found.end():]))
+        if _opposed(found[1].lower(), said[1].lower()):
+            before, after = after, before
+        elif found[1].lower() != said[1].lower():
+            continue
+        if first <= before and second <= after:
+            return False
+        turned = turned or (first <= after and second <= before)
+    return turned
+
+
+def mislabelled(claim, question, passage):
+    """True if the answer only names terms, and names one that is not the term whose "Term: ..."
+    description holds the question's words: "Fast and Cheap" for the line "Fast & Small: ..."
+    where "Cheap" heads another line. One description must hold two more of them than the next.
+    """
+    described = {}
+    for heading, text, _ in statements(passage)[1]:
+        if heading and text.startswith(f"{heading}:"):
+            described[heading] = set()
+    for heading, text, _ in statements(passage)[1]:
+        if heading in described:
+            described[heading] |= {w[:4] for w in stems(text.removeprefix(f"{heading}:"))}
+    if len(described) < 2:
+        return False
+    asked = {w[:4] for w in stems(question)} - UNASSERTED
+    ranked = sorted(described, key=lambda h: len(asked & described[h]), reverse=True)
+    if len(asked & described[ranked[0]]) < len(asked & described[ranked[1]]) + 2:
+        return False
+    names = {h: {w[:4] for w in stems(h)} for h in described}
+    said = {w[:4] for w in stems(claim)} - asked
+    return (said <= set().union(*names.values())
+            and bool(said - names[ranked[0]]))
+
+
+# "What kind of line ...?" cannot be answered from a page that speaks of no line or arrow.
+DRAWN = re.compile(r"\b(?:what|which)\s+(?:kind|type|sort|style)\s+of\s+(?:line|arrow)\b", re.I)
+
+
+def undrawn(question, passage):
+    return bool(DRAWN.search(question)) and not re.search(r"\b(?:lines?|arrows?|solid|dashed|dotted)\b",
+                                                          passage, re.I)
+
+
+def mixed(claim, question, passage, beside=True):
+    """True if the claim is built from true words of the passage put together wrongly, in
+    one of the two ways that can be seen without knowing what the words mean.
+
+    beside=False leaves out crossed() and stray(). They only see that the answer stands beside
+    what was asked about, as answers in notes often do, so a model's reading may overrule them
+    (answer.generate). The others see something definite and are never overruled."""
+    claim = re.sub(r"^\s*yes\b[,.]?", "", claim, flags=re.I)
+    if misfiled(claim, passage) or mislabelled(claim, question, passage) or undrawn(question, passage):
+        return True
+    claim = _marked(claim)
+    asked = _marked(WHERE.sub(" ", question))
+    passage = _marked(passage)
+    # A term's own definition is not beside the point, however the question opens.
+    defined = defines(claim, question, passage)
+    return (beside and not defined and (crossed(claim, asked, passage) or stray(claim, asked, passage))
+            or swapped(claim, passage) or wrong_row(claim, asked, passage)
+            or other_doer(claim, asked, passage) or wrong_step(claim, asked, passage)
+            or turned_comparison(claim, passage))
+
+
+# "How do I check whether a loaf counts as proved?", "What decides if it is considered proved?"
+HOW_TELL = re.compile(r"(?:\bhow\s+(?:do|does|can|could|would|should|will)\s+(?:i|you|we|one|they)\s+"
+                      r"(?:check|tell|know|decide|test|judge|determine|verify)\b"
+                      r"|\b(?:what|which)\b(?:\s+\w+)??\s+"
+                      r"(?:(?:(?:is|are|can\s+be|may\s+be|should\s+be)\s+used|"
+                      r"(?:do|can|should)\s+(?:i|you|we|one|they)\s+use)\s+to\s+)?(?:determines?|decides?|shows?|tells?(?:\s+(?:us|you|me))?)"
+                      r"(?=\s+(?:whether|if)\b))"
+                      r".*?\b(?:whether|if|that|when)\b.*?"
+                      r"\b(?:(?:is|are)(?:\s+(?:considered|deemed|counted\s+as|regarded\s+as))?|counts?\s+as"
+                      r"|qualifies\s+as)\s+(?:(?:a|an|the)\s+)?(?P<property>[^\W\d_]{4,})\W*$",
+                      re.I)
+CONDITION = re.compile(r"\b(?:if|when|by|because|once)\b", re.I)
+# "... If not, it is not proved." closes a real test, so it is not the answer's condition.
+FALLBACK = re.compile(r"(?<=[.;,?])\s*(?:(?:and|but)\s+)?(?:otherwise|if\s+not|if\s+(?:it|they)\s+"
+                      r"(?:cannot|can\s+not|can't|does\s+not|doesn't|do\s+not|don't|is\s+not|isn't|"
+                      r"are\s+not|aren't))\b.*", re.I | re.S)
+# What may follow the name alone at the start of an answer: "Proved by feel." names it again,
+# "Proved loaves spring back." goes on to say something of it.
+NAME_ALONE = re.compile(r"[^\w.!?]*(?:(?:in|on|at|for|as)\b|[.!?]?\W*$)", re.I)
+
+
+def circular(claim, question):
+    """True if "How do I check whether X is Y?" is answered with Y again: "it is hardy if
+    it shows hardiness". That gives no way to tell, whatever page holds the words."""
+    asked = HOW_TELL.search(question)
+    if not asked:
+        return False
+    sought = stems(asked["property"])
+    if not sought:
+        return False
+    claim = FALLBACK.sub("", claim)
+    first = next((w for w in re.finditer(r"[^\W\d_]+", claim) if stems(w[0])), None)
+    if not first:
+        return False
+    if stems(first[0])[0] == sought[0] and NAME_ALONE.match(claim, first.end()):
+        return True
+    parts = CONDITION.split(claim)
+    if len(parts) < 2:
+        return False
+    condition = parts[-1]
+    # "If it is old, it is stale": a condition that opens a sentence ends at its comma.
+    if re.search(r"(?:^|[.!?;])\W*$", CONDITION.split(claim)[-2]):
+        condition = condition.split(",")[0]
+    return sought[0] in stems(condition)
+
+
+# "Whose needs", "which three routes": more than one thing is surely asked for. "Which
+# roles write code?" and "What are the inputs?" may be answered in full by one.
+SEVERAL = re.compile(r"\b(?:whose|(?:which|what)\s+(?:are\s+(?:the\s+)?)?(?:two|three|four|five|six))"
+                     r"\s+[^\W\d_]{3,}(?<![siu])s\b", re.I)
+ONE_OF_THEM = re.compile(r"\b(?:one|an example|any|first|second|third|last|main|most|best)\b", re.I)
+BRACKETED = re.compile(r"\(([^()]*,[^()]*)\)")
+# "a runner, a dog owner and a birdwatcher": the items between commas are short.
+_ITEM = r"[\w'\u2019-]+(?:[ \t]+[\w'\u2019-]+){0,2}"
+SERIES = re.compile(rf"(?:{_ITEM},[ \t]+)+{_ITEM},?[ \t]+(?:and|or)[ \t]+{_ITEM}")
+
+
+def _series(passage):
+    """The passage's lists of three or more short items, each item as its stems."""
+    for found in BRACKETED.finditer(passage):
+        yield [set(stems(item)) for item in re.split(r",|\band\b|\bor\b|&", found[1])]
+    for found in SERIES.finditer(passage):
+        items = re.split(r",|\band\b|\bor\b", found[0])
+        items = [item.split() for item in items if item.strip()]
+        # Only the last word of the first item is surely part of the list.
+        items[0] = items[0][-1:]
+        yield [set(stems(" ".join(item))) for item in items]
+
+
+def short_list(claim, question, passage):
+    """True if several things are asked for and the answer is only some of a list: "the
+    runner" to "whose needs" where the page says "(runner, dog owner, birdwatcher)".
+
+    Only an answer that adds nothing but items of the list: one that says more may be
+    answering something else, which is not for this check to judge.
+    """
+    if not SEVERAL.search(question) or ONE_OF_THEM.search(question):
+        return False
+    asked = set(stems(question))
+    new = set(stems(claim)) - asked
+    for items in _series(passage):
+        items = [item for item in items if item]
+        if (len(items) >= 3 and new and new <= set().union(*items)
+                and any(not item & (new | asked) for item in items)):
+            return True
+    return False
+
+
+def _blank(found):
+    """Spaces in place of a match, so that what follows it stays where it was."""
+    return re.sub(r"[^\n]", " ", found[0])
+
+
+def _claim(answer):
+    """The answer with page references and list numbers blanked out."""
+    claim = re.sub(r"\(?\bpage \d+\)?", _blank, answer, flags=re.I)
+    return re.sub(r"(?m)^\s*\d+[.)]\s", _blank, claim)  # list numbering is not a claim
+
+
+def _compare(answer, question, results, typed):
+    """What support() and unbacked() both look at: the claim, with page references and list
+    numbers blanked out, its new words, the words a rewrite brought in that it must keep,
+    whether it has a number found nowhere, the passage it is checked against, and the numbers
+    for which only a picture reader vouches."""
+    claim = _claim(answer)
+    said = set(stems(question))
+    added = said - set(stems(typed)) if typed is not None else set()
+    new = set(stems(claim)) - said  # repeating the student's words proves nothing
+    needed = added & set(stems(claim))
+    everything = set(stems(" ".join(p["text"] for _, p in results)))
+    # "30ms" is one word to stems(), so numbers are also compared without their units.
+    stated = figures(" ".join([question, *(p["text"] for _, p in results)]))
+    made_up = {word for word in new if word.isdigit() and word not in everything | stated}
+    # The numbers the answer states. "Yes" states whatever numbers the question does.
+    counted = figures(claim)
+    if AGREES.match(claim):
+        counted |= figures(WHERE.sub(" ", _claim(question)))
+    made_up |= {_number(n) for n in JOINED.findall(plain(claim))} - stated
+    places = ordinals(" ".join([question, *(p["text"] for _, p in results)]))
+    for found in re.finditer(r"\b(\d+)(?:st|nd|rd|th)\b", claim, re.I):
+        n = int(found[1])
+        if (ORDINALS[n - 1] if 0 < n <= len(ORDINALS) else found[0].lower()) not in places:
+            made_up.add(found[0])
+    if not new:  # only repeats the question, so all of it must be in the notes
+        new = set(stems(claim))
+    # On a tie, the passage that also holds the question's words is the one the answer came from.
+    # Four letters, so "retried" in a question finds "Retry" in a table row.
+    asked = {w[:4] for w in stems(question)}
+    def score(passage):
+        words = set(stems(passage["text"]))
+        return (needed <= words, not lacking(claim, passage["text"]),
+                priorities(claim) <= priorities(passage["text"]),
+                counted <= figures(passage["text"]),
+                not pictured(claim, question, passage, results),
+                len(new & words) / len(new),
+                len(asked & {w[:4] for w in words}))
+
+    passage = max((p for _, p in results), key=score)
+    # A number with a unit must have that unit in this passage: the question or another
+    # passage saying "30 ms" or "30 min" proves nothing about it.
+    made_up |= {number for _, _, (number, _unit_name) in lacking(claim, passage["text"])}
+    # The cited page itself must hold them: a number copied from the question proves nothing.
+    page = "\n".join(p["text"] for _, p in results
+                     if (p.get("source"), p.get("page")) == (passage.get("source"), passage.get("page")))
+    made_up |= counted - figures(page)
+    # "Could-Haves" is not backed by a page that names only "Should-Haves".
+    renamed = priorities(claim) - priorities(page)
+    return claim, new, needed, made_up, passage, pictured(claim, question, passage, results), renamed
+
+
+def _share(new, needed, passage):
+    """(whether the passage holds every word it must, share of the new words it holds)."""
+    words = set(stems(passage["text"]))
+    return needed <= words, len(new & words) / len(new)
+
+
+def support(answer, question, results, typed=None, beside=True):
+    """Return (share of new words found together in one passage, that passage).
+
+    typed is what the student wrote, where question is a rewrite of it using earlier answers.
+    beside: see mixed().
+
+    Words the rewrite brought in may come from outside what was searched, so the passage
+    must also hold every one the answer uses. That is a check of its own: they are left out
+    of the share, or finding them would hide other words that the passage lacks.
+    """
+    if bare(_claim(answer)):
+        source = named(_claim(answer), question, results)
+        return (1.0, source) if source else (0.0, None)
+    claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed)
+    if made_up:
+        return 0.0, None  # a number that appears nowhere was made up
+    if seen:
+        return 0.0, None  # a number only a picture reader saw may be its guess
+    complete, share = _share(new, needed, passage)
+    if not complete or renamed:
+        return 0.0, passage
+    if (negated(claim, question, passage["text"]) or misplaced_number(claim, question, passage["text"])
+            or unconfirmed(claim, question, passage["text"])
+            or circular(claim, question) or short_list(claim, question, passage["text"])
+            or mixed(claim, question, passage["text"], beside)):
+        return 0.0, passage
+    return share, passage
+
+
+def correction_used(reply, question, results, marked=lambda p: p.get("corrected")):
+    """What to say when an answer rests on the student's own correction of a page: "cited"
+    (the cited page is corrected), "used" (the answer has a word or number that the cited
+    page lacks and a corrected page searched holds), "searched" (no one page is cited).
+    marked picks out the passages to tell of, such as those of a machine transcript."""
+    corrected = [p for _, p in results if marked(p)]
+    if not corrected or reply.get("status") == "not found":
+        return None
+    if reply.get("status") == "unverified":
+        return "searched"
+    cited = (reply["source"], reply["page"])
+    if any((p["source"], p["page"]) == cited for p in corrected):
+        return "cited"
+    held = {w for _, p in results if (p["source"], p["page"]) == cited for w in stems(p["text"])}
+    said = set(stems(question))
+    # "Yes" says nothing new: then it is the question's own words that the notes must hold.
+    claimed = set(stems(reply["text"])) - said or said
+    # A word an uncorrected page also holds is not known to come from a correction.
+    theirs = ({w for p in corrected for w in stems(p["text"])}
+              - {w for _, p in results if not marked(p) for w in stems(p["text"])})
+    return "used" if (claimed - held) & theirs else None
+
+
+def _words(text):
+    """(start, end, stems) for each word; for Chinese, Japanese and Korean, each pair."""
+    for found in re.finditer(rf"[{CJK}]+|\d{{1,3}}(?:,\d{{3}})+|\d+\.0+(?![\d.])(?:(?![{CJK}])[^\W_])*"
+                             rf"|(?:(?![{CJK}])[^\W_])+", text):
+        start, end = found.span()
+        if re.match(rf"[{CJK}]", found[0]):
+            for i in range(start, max(end - 1, start + 1)):
+                yield i, min(i + 2, end), stems(text[i:min(i + 2, end)])
+        else:
+            yield start, end, stems(found[0])
+
+
+def unbacked(answer, question, results, typed=None):
+    """Why support() did not back an answer: {"spans": [[start, end]], "reasons": [code]}.
+
+    The spans are the answer's words that the passage checked does not hold, and numbers found
+    in none of the passages. An unmarked word is not proven. Reasons: "words", "number",
+    "picture" (a number that only text read from a picture vouches for), "priority" (a priority such as "Could Have" that the page does not name), "bare" (a yes or no, or too short to check), "carried" (a word brought in from an earlier answer is missing), and, when the words are
+    there, "not" (one says "not" and the other does not) or "pairing" (a number is put with
+    a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
+    question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
+    different statements, or the other way round).
+    """
+    if bare(_claim(answer)):
+        return {"spans": [], "reasons": ["bare"]}
+    claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed)
+    held = set(stems(passage["text"]))
+    wrong = lacking(claim, passage["text"])
+    spans = []
+    for start, end, found in _words(claim):
+        if (not set(found) - held and not figures(claim[start:end]) & seen
+                and not any(s < end and start < e for s, e, _ in wrong)):
+            continue
+        if spans and (start <= spans[-1][1] or not claim[spans[-1][1]:start].strip()):
+            spans[-1][1] = max(spans[-1][1], end)
+        else:
+            spans.append([start, end])
+    # The priority's name is not one of the words above, so it is marked here.
+    spans = sorted(spans + [[start, end] for start, end, name in _priorities(claim)
+                            if name in renamed and not any(s < end and start < e for s, e in spans)])
+    complete, share = _share(new, needed, passage)
+    # A marked picture number is not a missing word.
+    missing = any(set(stems(claim[start:end])) - held for start, end in spans) or bool(wrong)
+    reasons = ["words"] if spans and (missing or not seen and not renamed) else []
+    if renamed:
+        reasons.append("priority")
+    if seen:
+        reasons.append("picture")
+    if made_up:
+        reasons.append("number")
+    if not complete:
+        reasons.append("carried")
+    if complete and not made_up and not seen and not renamed and share >= MIN_SUPPORT:
+        if negated(claim, question, passage["text"]):
+            reasons.append("not")
+        if misplaced_number(claim, question, passage["text"]):
+            reasons.append("pairing")
+        if unconfirmed(claim, question, passage["text"]):
+            reasons.append("premise")
+        if circular(claim, question):
+            reasons.append("circular")
+        if short_list(claim, question, passage["text"]):
+            reasons.append("partial")
+        if mixed(claim, question, passage["text"]):
+            reasons.append("mixed")
+    return {"spans": spans, "reasons": reasons}
+
+
+def best_lines(answer, passage, question="", size=3):
+    """The few neighbouring lines of a passage that share the most words with the answer
+    (on a tie, with the question: "3" alone fits "three priorities" and "Retry limit: 3")."""
+    lines = [line.strip() for line in passage["text"].splitlines() if line.strip()]
+    wanted, asked = set(stems(answer)), {w[:4] for w in stems(question)}
+    windows = [lines[i:i + n] for n in range(1, size + 1) for i in range(len(lines) - n + 1)]
+    return "\n".join(max(windows, key=lambda w: (len(wanted & set(stems(" ".join(w)))), -len(w),
+                                                  len(asked & {s[:4] for s in stems(" ".join(w))}))))
