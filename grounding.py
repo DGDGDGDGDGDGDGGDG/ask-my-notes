@@ -841,22 +841,37 @@ _STEP = r"(?:step|stage|phase)"
 PLACE = re.compile(rf"^\W*(?:what(?:['\u2019]s|\s+is|\s+comes)\s+(?:the\s+)?{_PLACE}(?:\s+{_STEP})?"
                    rf"|which\s+{_STEP}\s+(?:is|comes)\s+{_PLACE}"
                    rf"|what(?:['\u2019]s|\s+is|\s+happens\s+in)\s+{_STEP}\s+(\d+))\s*\?*\s*$", re.I)
+# "What is the seventh feature?", "What is the second rule of tidy code?", "Which item is third?"
+ITEM = re.compile(rf"^\W*(?:what(?:['\u2019]s|\s+is)\s+the\s+{_PLACE}\s+(?P<noun>[\w-]+)"
+                  rf"(?:\s+(?:of|in|on|for)\s+(?P<rest>[^,?]+?))?"
+                  rf"|which\s+(?P<which>[\w-]+)\s+(?:is|comes)\s+(?:listed\s+)?{_PLACE})\s*\?*\s*$", re.I)
 # "The third step is to ..." in an answer only repeats the question.
-PLACED = re.compile(rf"^\W*(?:the\s+{_PLACE}(?:\s+{_STEP})?|{_STEP}\s+\d+)\s+is\s+(?:to\s+)?", re.I)
+PLACED = re.compile(rf"^\W*(?:the\s+{_PLACE}(?:\s+[\w-]+)?|{_STEP}\s+\d+)\s+is\s+(?:to\s+)?", re.I)
 
 
 def wrong_step(claim, question, passage):
     """True if "What is the third step?" is answered with another item of the numbered list.
 
-    Only where the passage has one list numbered from 1 and the question names nothing else.
+    Only where the passage has one list numbered from 1 and the question names nothing else,
+    or ("the seventh feature") nothing that the passage lacks.
     """
-    asked = PLACE.match(question)
+    asked, place_word, number = PLACE.match(question), "", None
+    if asked:
+        place_word, number = asked[1] or asked[2] or "", asked[3]
+    else:
+        asked = ITEM.match(question)
+        if not asked:
+            return False
+        named_words = f"{asked['noun'] or asked['which']} {asked['rest'] or ''}"
+        if not set(stems(named_words)) <= set(stems(passage)):
+            return False
+        place_word = asked[1] or asked[5]
     numbered = re.findall(r"(?m)^\s*(\d+)[.)]\s+(.+)$", passage)
-    if not asked or [int(n) for n, _ in numbered] != list(range(1, len(numbered) + 1)):
+    if [int(n) for n, _ in numbered] != list(range(1, len(numbered) + 1)):
         return False
-    word = (asked[1] or asked[2] or "").lower()
-    if asked[3]:
-        place = int(asked[3]) - 1
+    word = place_word.lower()
+    if number:
+        place = int(number) - 1
     else:
         place = len(numbered) - 1 if word in ("last", "final") else ORDINALS.index(word)
     said = set(stems(PLACED.sub("", claim)))
@@ -937,6 +952,20 @@ def undrawn(question, passage):
                                                           passage, re.I)
 
 
+# "Definition of Ready", "Bill of Materials": a name, written with capitals.
+NAME_OF = re.compile(r"\b(?!(?:Which|What|One|Each|Some|All|Any|Most|Many|Both|Name|List|Part|Type|Kind)\b)"
+                     r"([A-Z][a-z]+) of ([A-Z][a-z]+)\b")
+
+
+def unheld_name(question, passage):
+    """True if the question asks about a name such as "Definition of Ready" and the passage
+    lacks one of its words: an answer built from "Is it ready?" is about something else."""
+    held = set(stems(passage))
+    return any(not set(stems(f"{first} {last}")) <= held
+               and not re.search(rf"\b{first[0]}o{last[0]}\b", passage)
+               for first, last in NAME_OF.findall(question))
+
+
 def mixed(claim, question, passage, beside=True):
     """True if the claim is built from true words of the passage put together wrongly, in
     one of the two ways that can be seen without knowing what the words mean.
@@ -945,7 +974,8 @@ def mixed(claim, question, passage, beside=True):
     what was asked about, as answers in notes often do, so a model's reading may overrule them
     (answer.generate). The others see something definite and are never overruled."""
     claim = re.sub(r"^\s*yes\b[,.]?", "", claim, flags=re.I)
-    if misfiled(claim, passage) or mislabelled(claim, question, passage) or undrawn(question, passage):
+    if (misfiled(claim, passage) or mislabelled(claim, question, passage) or undrawn(question, passage)
+            or unheld_name(question, passage)):
         return True
     claim = _marked(claim)
     asked = _marked(WHERE.sub(" ", question))
