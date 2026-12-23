@@ -977,6 +977,56 @@ def wrong_step(claim, question, passage):
     return False
 
 
+# "What goes after When?": asks what is written after a word that opens a part of a pattern.
+# "What comes after ...?" asks for the next item instead, which is not judged here.
+SLOT = re.compile(r"^\W*what\s+(?:(?:should\s+|must\s+)?(?:go(?:es)?|be\s+(?:written|put))|is\s+(?:written|put)"
+                  r"|(?:do|should|must)\s+(?:i|you|we)\s+(?:write|put))\s+(?:right\s+|straight\s+|directly\s+)?"
+                  r"after\s+(?:the\s+)?(?:(?:key)?word\s+)?[\"'\u2018\u201c]?(?P<word>[\w-]+"
+                  r"(?:\s+(?!(?:line|part|clause|keyword|in|of|on)\b)[\w-]+)?)[\"'\u2019\u201d]?"
+                  r"(?:\s+(?:line|part|clause|keyword))?(?:\s+(?:in|of|on)\s+[^?]+)?\s*\?*\s*$", re.I)
+SCENARIO = ("given", "when", "then")  # may follow one another on a line with nothing between them
+
+
+def _parts(word, passage):
+    """What the passage writes after this word where it opens a part, and its other parts."""
+    breaks = r"[,;.]\s*(?=[A-Z<\[])"
+    if word.lower() in SCENARIO:
+        breaks += r"|[\s,;|-]+(?=(?:Given|When|Then)\b)"
+    own, other, waiting = [], [], False
+    for line in passage.splitlines():
+        line = re.sub(r"^[\s|*#]+", "", BULLET.sub("", line)).replace("**", "")
+        parts = [part for part in re.split(breaks, line) if part.strip()]
+        if parts and re.match(r"(?:Given|When|Then)\b", parts[0]):
+            waiting = False
+        for part in parts:
+            found = re.match(rf"{re.escape(word)}\b", part, re.I)
+            words = set(stems(part[found.end():] if found else part))
+            if found or waiting and words:
+                own.append(words)  # a word alone on its line opens the line below
+            elif words:
+                other.append(words)
+            waiting = len(parts) == 1 and not words and (bool(found) or waiting)
+    return [words for words in own if words], other
+
+
+def wrong_slot(claim, question, passage):
+    """True if "What goes after When?" is answered with what the passage writes after "Then"."""
+    asked = SLOT.match(question)
+    if not asked:
+        return False
+    word = asked["word"]
+    if word.lower() not in SCENARIO and any(
+            text.lower().startswith(word.lower()) for items in _lists(passage)[0] for _, text in items):
+        return False  # an item of a numbered list: the next one may be meant
+    own, other = _parts(word, passage)
+    said = set(stems(claim)) - set(stems(question))
+    if not own or not said:
+        return False
+    def best(parts):
+        return max((len(said & words) / len(said) for words in parts), default=0)
+    return best(other) >= MIN_SUPPORT and best(own) < best(other)
+
+
 COMPARED = re.compile(r"\b(?!(?:other|rather)\b)((?:more|less)\s+\w+|\w{3,}er)\s+than\b", re.I)
 OPPOSED = dict(pair.split("/") for pair in (
     "faster/slower bigger/smaller larger/smaller higher/lower longer/shorter older/newer "
@@ -1114,6 +1164,7 @@ def mixed(claim, question, passage, beside=True):
     return (beside and not defined and (crossed(claim, asked, passage) or stray(claim, asked, passage))
             or swapped(claim, passage) or wrong_row(claim, asked, passage)
             or other_doer(claim, asked, passage) or wrong_step(claim, asked, passage)
+            or wrong_slot(claim, question, passage)
             or turned_comparison(claim, passage))
 
 
