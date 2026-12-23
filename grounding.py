@@ -835,51 +835,146 @@ def other_doer(claim, question, passage):
     return bool(own) and not verb & own and any(predicate <= held for held in others)
 
 
-_PLACE = r"(last|final|" + "|".join(ORDINALS) + r")"
+_ORDINAL = (r"(?:\d{1,4}(?:st|nd|rd|th)|penultimate|(?:second|next)[\s-]+(?:to[\s-]+)?last|last|final|"
+            + "|".join(ORDINALS) + r")")
 _STEP = r"(?:step|stage|phase)"
 # "What is the third step?", "Which step comes third?" and "What is step 3?".
-PLACE = re.compile(rf"^\W*(?:what(?:['\u2019]s|\s+is|\s+comes)\s+(?:the\s+)?{_PLACE}(?:\s+{_STEP})?"
-                   rf"|which\s+{_STEP}\s+(?:is|comes)\s+{_PLACE}"
-                   rf"|what(?:['\u2019]s|\s+is|\s+happens\s+in)\s+{_STEP}\s+(\d+))\s*\?*\s*$", re.I)
-# "What is the seventh feature?", "What is the second rule of tidy code?", "Which item is third?"
-ITEM = re.compile(rf"^\W*(?:what(?:['\u2019]s|\s+is)\s+the\s+{_PLACE}\s+(?P<noun>[\w-]+)"
-                  rf"(?:\s+(?:of|in|on|for)\s+(?P<rest>[^,?]+?))?"
-                  rf"|which\s+(?P<which>[\w-]+)\s+(?:is|comes)\s+(?:listed\s+)?{_PLACE})\s*\?*\s*$", re.I)
+PLACE = re.compile(rf"^\W*(?:what(?:['\u2019]s|\s+is|\s+comes)\s+(?:the\s+)?(?P<first>{_ORDINAL})(?:\s+{_STEP})?"
+                   rf"|which\s+{_STEP}\s+(?:is|comes)\s+(?P<second>{_ORDINAL})"
+                   rf"|what(?:['\u2019]s|\s+is|\s+happens\s+in)\s+{_STEP}\s+(?P<number>\d{{1,4}}))\s*\?*\s*$", re.I)
+_ASKING = (r"(?:(?:what|which)(?:['\u2019]s|\s+is|\s+are)|(?:name|state|give|identify|list)(?:\s+me)?)"
+           r"\s+the")
+# "What is the seventh feature?", "Name the 2nd key rule of tidy code.", "Which item is third?"
+ITEM = re.compile(rf"^\W*(?:{_ASKING}\s+(?P<place>{_ORDINAL})(?:\s+and\s+(?P<also>{_ORDINAL}))?"
+                  rf"\s+(?P<noun>(?:[\w-]+\s+){{0,2}}?[\w-]+)"
+                  rf"(?:\s+(?:of|in|on|for)\s+(?P<rest>(?:[^,?.]|\.(?=\d))+?))?"
+                  rf"|which\s+(?P<which>[\w-]+)\s+(?:is|comes)\s+(?:listed\s+)?(?P<after>{_ORDINAL}))"
+                  rf"\s*[?.]*\s*$", re.I)
+# "What is feature 3?"
+NUMBERED = re.compile(r"^\W*(?:what(?:['\u2019]s|\s+is))\s+(?P<noun>feature|item|point|rule|principle|"
+                      r"benefit|reason)\s+(?:number\s+)?(?P<number>\d{1,4})\s*\?*\s*$", re.I)
+# Words for an entry of any list, which the list itself need not use.
+ANY_LIST = "item items point points entry element thing characteristic characteristics list key main"
+# Where the question says it is asking about, without narrowing what is asked.
+AS_LISTED = re.compile(r"\s+(?:listed|mentioned|(?:according\s+to|in|on)\s+(?:the\s+)?"
+                       r"(?:notes|page|slides?|list))(?=\s*[?.]*\s*$)", re.I)
 # "The third step is to ..." in an answer only repeats the question.
-PLACED = re.compile(rf"^\W*(?:the\s+{_PLACE}(?:\s+[\w-]+)?|{_STEP}\s+\d+)\s+is\s+(?:to\s+)?", re.I)
+PLACED = re.compile(rf"^\W*(?:the\s+{_ORDINAL}(?:\s+[\w-]+){{0,3}}?(?:\s+(?:of|in|on|for)\s+[^,.]+?)?"
+                    rf"|(?:{_STEP}|feature|item|point|rule)\s+\d+)\s+is\s+(?:that\s+|to\s+)?", re.I)
+# Bullets are often in no order. They are counted only where the question asks for one of
+# these, under a heading that names it, or for an entry of any list.
+ORDERED = "feature step stage phase rule principle benefit reason"
+LIST_LINE = re.compile(r"(\s*)(?:(\d+)[.)]|([-*\u2022\u2023\u25aa\u25cf\u2013]))\s+(.+)$")
+
+
+def _lists(passage):
+    """The passage's numbered lists and its bulleted ones. An item is (its first line, the
+    whole of it), and a bulleted list comes with the line above it."""
+    numbered, bulleted, run, last, above = [], [], None, None, ""
+    for line in passage.splitlines():
+        found = LIST_LINE.match(line)
+        if found and found[2]:
+            if int(found[2]) == 1:
+                numbered.append([])
+            run = None
+            last = None
+            if numbered and int(found[2]) == len(numbered[-1]) + 1:
+                numbered[-1].append((found[4], found[4]))
+                last = numbered[-1]
+        elif found and not (last is not None and (run is None or found[1] > run[0] or found[3] != run[1])):
+            if run is None:
+                run = (found[1], found[3])
+                bulleted.append((above, []))
+                last = bulleted[-1][1]
+            last.append((found[4], found[4]))
+        elif last is not None and line.strip() and (found or line[:1].isspace() or line[:1].islower()):
+            last[-1] = (last[-1][0], f"{last[-1][1]} {line.strip()}")  # runs on, or has items of its own
+        elif line.strip():
+            run, last, above = None, None, line
+    return ([items for items in numbered if len(items) > 1],
+            [(heading, items) for heading, items in bulleted if len(items) > 1])
+
+
+def _position(word, length):
+    """Where "third", "3rd" or "second to last" falls in a list of this length, from 0."""
+    word = re.sub(r"[\s-]+", " ", word.lower())
+    if word in ("last", "final"):
+        return length - 1
+    if word in ("penultimate", "second last", "second to last", "next to last"):
+        return length - 2
+    if word[0].isdigit():
+        return int(re.match(r"\d+", word)[0]) - 1
+    return ORDINALS.index(word)
+
+
+def _asked_places(question, passage):
+    """The places in a list that the question asks for, as words or numbers, or none, and
+    whether the passage says "second law" somewhere, which a bulleted list may not overrule."""
+    question = AS_LISTED.sub("", question)
+    asked = PLACE.match(question)
+    if asked:
+        number = asked["number"]
+        return [number + "th" if number else asked["first"] or asked["second"]], "step", False
+    asked = NUMBERED.match(question)
+    if asked:
+        # "Rule 3" written on the page is that rule's own name.
+        named_so = re.search(rf"\b{asked['noun']}\s+{asked['number']}\b", passage, re.I)
+        if named_so or not set(stems(asked["noun"])) <= set(stems(passage)):
+            return [], "", False
+        return [asked["number"] + "th"], asked["noun"], False
+    asked = ITEM.match(question)
+    if not asked:
+        return [], "", False
+    noun = asked["noun"] or asked["which"]
+    if any(not stems(word) for word in noun.split()) or noun.split()[0].lower() in NUMBERS:
+        return [], "", False  # "the last thing to do": more than a name for the entries
+    named_words = f"{noun} {asked['rest'] or ''}"
+    if not set(stems(named_words)) - set(stems(ANY_LIST)) <= set(stems(passage)):
+        return [], "", False
+    places = [word for word in (asked["place"] or asked["after"], asked["also"]) if word]
+    # "Second law" may be the third item's own name, after "Zeroth law" and "First law".
+    # But "opens in one second" elsewhere on the page says nothing of the features.
+    named_so = rf"{places[0]}\s+{noun.split()[-1][:5]}"
+    if re.search(rf"(?im)^\s*(?:\d+[.)]|[-*\u2022])\s+(?:the\s+)?{named_so}|\bthe\s+{named_so}", passage):
+        return [], "", False
+    return places, noun.split()[-1], bool(re.search(rf"\b{named_so}", passage, re.I))
 
 
 def wrong_step(claim, question, passage):
-    """True if "What is the third step?" is answered with another item of the numbered list.
+    """True if "What is the third step?" is answered with another item of a list.
 
-    Only where the passage has one list numbered from 1 and the question names nothing else,
-    or ("the seventh feature") nothing that the passage lacks.
+    Only where the question names nothing else, or ("the seventh feature") nothing that the
+    passage lacks, and the answer is one item of one list, or whole items of one.
     """
-    asked, place_word, number = PLACE.match(question), "", None
-    if asked:
-        place_word, number = asked[1] or asked[2] or "", asked[3]
-    else:
-        asked = ITEM.match(question)
-        if not asked:
-            return False
-        named_words = f"{asked['noun'] or asked['which']} {asked['rest'] or ''}"
-        if not set(stems(named_words)) <= set(stems(passage)):
-            return False
-        place_word = asked[1] or asked[5]
-        # "Second law" may be the third item's own name, after "Zeroth law" and "First law".
-        if re.search(rf"\b{place_word}\s+{(asked['noun'] or asked['which'])[:5]}", passage, re.I):
-            return False
-    numbered = re.findall(r"(?m)^\s*(\d+)[.)]\s+(.+)$", passage)
-    if [int(n) for n, _ in numbered] != list(range(1, len(numbered) + 1)):
+    claim = " ".join(claim.split())
+    places, noun, named = _asked_places(question, passage)
+    if not places:
         return False
-    word = place_word.lower()
-    if number:
-        place = int(number) - 1
-    else:
-        place = len(numbered) - 1 if word in ("last", "final") else ORDINALS.index(word)
     said = set(stems(PLACED.sub("", claim)))
-    held = [i for i, (_, text) in enumerate(numbered) if said <= set(stems(text))]
-    return bool(said) and len(held) == 1 and held[0] != place
+    if not said:
+        return False
+    numbered, bulleted = _lists(passage)
+    counted = set(stems(noun))
+    of_any = counted <= set(stems(ANY_LIST))
+    listed = [] if named else [
+        items for heading, items in bulleted
+        if (of_any or counted <= set(stems(ORDERED)) and counted <= set(stems(heading)))
+        # "Was the last one added" says an item's place itself.
+        and not any(re.search(r"(?i)\b(?:first|last|final)\b", text) for _, text in items)]
+    # Numbered lists are judged first, and an item's own line before what runs on from it.
+    for lists, part in ((numbered, 0), (numbered, 1), (listed, 0), (listed, 1)):
+        held = [(items, i) for items in lists for i, item in enumerate(items)
+                if said <= set(stems(item[part]))]
+        if held:
+            return not any(i in [_position(word, len(items)) for word in places]
+                           for items, i in held)
+    # "Quick to pitch and sheds heavy rain" for the third feature: whole items, one not asked for.
+    for items in numbered + listed:
+        parts = [set(stems(text)) for text, _ in items]
+        whole = [i for i, part in enumerate(parts) if part and part <= said]
+        if len(whole) > 1 and said - set(stems(question)) <= set().union(*(parts[i] for i in whole)):
+            return not set(whole) <= {_position(word, len(items)) for word in places}
+    return False
 
 
 COMPARED = re.compile(r"\b(?!(?:other|rather)\b)((?:more|less)\s+\w+|\w{3,}er)\s+than\b", re.I)
@@ -958,29 +1053,45 @@ def undrawn(question, passage):
 # "Definition of Ready", "Bill of Materials": a name, written with capitals.
 NAME_OF = re.compile(r"\b(?!(?:Which|What|One|Each|Some|All|Any|Most|Many|Both|Name|List|Part|Type|Kind)\b)"
                      r"([A-Z][a-z]+) of ([A-Z][a-z]+)\b")
+# Written small it is a name too: "the definition of done".
+DEFINITION_OF = re.compile(r"\b(?i:definition\s+of\s+(ready|done))\b(?![\s-]*(?:made|for|to)\b)")
+# "What is the Function of Heart?" asks about the heart. It names nothing called that.
+ASKS_ABOUT = set("Advantage Benefit Cause Deadline Effect Function Importance Origin Percentage "
+                 "Process Purpose Role".split())
 
 
 def unheld_name(question, passage):
     """True if the question asks about a name such as "Definition of Ready" and the passage
     lacks one of its words: an answer built from "Is it ready?" is about something else."""
     held = set(stems(passage))
-    return any(not set(stems(f"{first} {last}")) <= held
+    names = NAME_OF.findall(question) + [("Definition", word.capitalize())
+                                         for word in DEFINITION_OF.findall(question)]
+    # "Work done is defined as ..." holds no definition of done: "defined" is not the name.
+    worded = bool(re.search(r"(?i)\bdefinitions?\b", passage))
+    return any(not (set(stems(last if first in ASKS_ABOUT else f"{first} {last}")) <= held and (worded or first != "Definition"))
                and not re.search(rf"\b{first[0]}[oO]{last[0]}\b", passage)  # "BoM", "BOM"
-               # "Done means ..." is the Definition of Done without saying so.
+               # "Done means ..." is the Definition of Done without saying so, but "well done
+               # means" and "work done is defined as" speak of something else.
                and not (first == "Definition" and re.search(
-                   rf"(?im)\b{last}\s+(?:means|is defined|refers to)\b|^\W*{last}\s*:", passage))
-               for first, last in NAME_OF.findall(question))
+                   rf"(?im)(?<!well )(?<!well-)(?<!work )\b{last}[\"\u201d'\u2019]?"
+                   rf"(?:\s+(?:means|is defined|refers to)\b|\s*=)|^\W*(?:\w+:\s*)?{last}\s*:"
+                   rf"|\bdefines?\s+{last}\s+as\b", passage))
+               for first, last in names)
 
 
 # "How much memory?" is not answered by counting what is stored: "5 items".
-HOW_BIG = re.compile(r"\bhow\s+much\s+(?:memory|storage|disk\s+space|RAM)\b", re.I)
-COUNTED = re.compile(rf"\b(?:\d+|one|{'|'.join(NUMBERS)})\s+(?:items?|entry|entries|elements?|records?|objects?|keys?)\b",
+HOW_BIG = re.compile(r"\bhow\s+(?:much\s+(?:memory|(?:disk\s+|storage\s+)?space|storage|RAM)|many\s+bytes)\b"
+                     r"|\bwhat\s+is\s+the\s+memory\s+(?:use|usage|footprint)\b", re.I)
+_COUNT = "|".join([r"\d+", "one", *NUMBERS, "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+                   "eighty", "ninety", "hundred", "thousand", "million"])
+COUNTED = re.compile(rf"\b(?:{_COUNT})\s+(?:items?|entry|entries|elements?|records?|objects?|keys?)\b",
                      re.I)
 SIZE = re.compile(r"\d[\s-]*(?:(?:[KMGTP]i?)?B\b|(?:(?:kilo|mega|giga|tera)?bytes?|bits?)\b)", re.I)
 
 
 def unsized(claim, question):
     """True if the question asks how much memory and the answer only counts things."""
+    claim = re.sub(r"(?i)\b(?:space|room)\s+for\s+\w+", "", claim)  # that is an amount
     return bool(HOW_BIG.search(question) and COUNTED.search(claim) and not SIZE.search(claim))
 
 
