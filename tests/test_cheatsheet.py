@@ -136,3 +136,10 @@ class Served(Notes):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_the_label_put_before_speaker_notes_is_not_a_term():
+    text = ("Hedges\n\n[Links and notes]\nspeaker notes: Say more about hedges next time.\n"
+            "comment: A hedge is a row of shrubs planted close together.")
+    found = cheatsheet.items([{"source": "a.pptx", "page": 1, "needs_check": False, "text": text}])
+    assert [i["text"] for i in found] == ["A hedge is a row of shrubs planted close together."]

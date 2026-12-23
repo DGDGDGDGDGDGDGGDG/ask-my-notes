@@ -22,6 +22,8 @@ VERB = re.compile(r"^(?:(?:an?|the)\s+)?(?P<term>[^,:;.!?|=]{2,60}?)\s+"
                   r"(?:(?:is|are)\s+(?:defined\s+as|called|known\s+as|an?|the)|refers?\s+to|means)\s+\S",
                   re.I)
 FORMULA = re.compile(r"[\w)\]\u00b2\u00b3|]\s*(?:=|\u2248|\u221d)\s*[-\u2212\w(\[\u221a\u2211\u222b|]")
+# Put by the app before what a file says off the page; it is not a term being defined.
+LABEL = re.compile(r"^(?:speaker notes|comment):\s*")
 LONGEST = 300  # characters: a longer line is a paragraph, not a definition
 LEAD_WORDS = 14  # a longer line above a list is prose unless it ends with a colon
 WRAPPED = 40  # characters
@@ -55,6 +57,10 @@ def _joined(lines):
     made = []
     for _, line, kind in lines:
         if not line or MARK.match(line) or kind == "table":
+            made.append(None)
+            continue
+        line = LABEL.sub("", line)
+        if not line:
             made.append(None)
             continue
         picture = kind == "picture"
