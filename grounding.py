@@ -866,6 +866,9 @@ def wrong_step(claim, question, passage):
         if not set(stems(named_words)) <= set(stems(passage)):
             return False
         place_word = asked[1] or asked[5]
+        # "Second law" may be the third item's own name, after "Zeroth law" and "First law".
+        if re.search(rf"\b{place_word}\b", passage, re.I):
+            return False
     numbered = re.findall(r"(?m)^\s*(\d+)[.)]\s+(.+)$", passage)
     if [int(n) for n, _ in numbered] != list(range(1, len(numbered) + 1)):
         return False
@@ -962,8 +965,22 @@ def unheld_name(question, passage):
     lacks one of its words: an answer built from "Is it ready?" is about something else."""
     held = set(stems(passage))
     return any(not set(stems(f"{first} {last}")) <= held
-               and not re.search(rf"\b{first[0]}o{last[0]}\b", passage)
+               and not re.search(rf"\b{first[0]}[oO]{last[0]}\b", passage)  # "BoM", "BOM"
+               # "Done means ..." is the Definition of Done without saying so.
+               and not (first == "Definition" and re.search(
+                   rf"(?im)\b{last}\s+(?:means|is defined|refers to)\b|^\W*{last}\s*:", passage))
                for first, last in NAME_OF.findall(question))
+
+
+# "How much memory?" is answered with a size: "5 items" counts something else.
+HOW_BIG = re.compile(r"\bhow\s+much\s+(?:memory|storage|disk\s+space|RAM)\b", re.I)
+SIZE = re.compile(r"\d\s*(?:%|(?:[KMGTP]i?)?B\b|(?:(?:kilo|mega|giga|tera)?bytes?|bits?|words?|pages?|frames?|blocks?)\b)",
+                  re.I)
+
+
+def unsized(claim, question):
+    """True if the question asks how much memory and the answer's number is no size."""
+    return bool(HOW_BIG.search(question) and re.search(r"\d", claim) and not SIZE.search(claim))
 
 
 def mixed(claim, question, passage, beside=True):
@@ -975,7 +992,7 @@ def mixed(claim, question, passage, beside=True):
     (answer.generate). The others see something definite and are never overruled."""
     claim = re.sub(r"^\s*yes\b[,.]?", "", claim, flags=re.I)
     if (misfiled(claim, passage) or mislabelled(claim, question, passage) or undrawn(question, passage)
-            or unheld_name(question, passage)):
+            or unheld_name(question, passage) or unsized(claim, question)):
         return True
     claim = _marked(claim)
     asked = _marked(WHERE.sub(" ", question))

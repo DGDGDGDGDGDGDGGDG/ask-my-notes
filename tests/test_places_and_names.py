@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from agreement import arrows  # noqa: E402
 from grounding import MIN_SUPPORT, support  # noqa: E402
 
 TENT = """Features of a good tent
@@ -37,6 +38,33 @@ class Names(unittest.TestCase):
         self.assertFalse(supported(answer, "What is the Definition of Ready?", PICNIC))
         self.assertTrue(supported(answer, "What is the Definition of Ready?",
                                   "Definition of Ready\n" + answer))
+
+    def test_a_definition_given_by_what_the_word_means(self):
+        self.assertTrue(supported("Done means the basket is packed.", "What is the Definition of Done?",
+                                  "Done means the basket is packed."))
+
+    def test_initials_in_capitals(self):
+        self.assertTrue(supported("The BOM lists every peg.", "What is the Bill of Materials?",
+                                  "The BOM lists every peg."))
+
+
+class OrdinalNames(unittest.TestCase):
+    def test_an_item_named_by_its_own_place(self):
+        laws = "Camp laws\n1. Zeroth law of camping\n2. First law of camping\n3. Second law of camping"
+        self.assertTrue(supported("Second law of camping.", "What is the second law?", laws))
+
+
+class Sizes(unittest.TestCase):
+    def test_a_count_is_not_an_amount_of_memory(self):
+        text = "The pantry cache serves 5 items and takes 8 MB."
+        question = "How much memory does the pantry cache take?"
+        self.assertFalse(supported("The pantry cache serves 5 items.", question, text))
+        self.assertTrue(supported("The pantry cache takes 8 MB.", question, text))
+
+
+class LatexSigns(unittest.TestCase):
+    def test_not_equal_is_not_read_as_a_line_break(self):
+        self.assertEqual(arrows("x \\neq 0\nTall\\ntent \\notin S")[0], "x ≠ 0\nTall tent \\notin S")
 
 
 if __name__ == "__main__":
