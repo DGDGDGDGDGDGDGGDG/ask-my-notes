@@ -867,7 +867,7 @@ def wrong_step(claim, question, passage):
             return False
         place_word = asked[1] or asked[5]
         # "Second law" may be the third item's own name, after "Zeroth law" and "First law".
-        if re.search(rf"\b{place_word}\b", passage, re.I):
+        if re.search(rf"\b{place_word}\s+{(asked['noun'] or asked['which'])[:5]}", passage, re.I):
             return False
     numbered = re.findall(r"(?m)^\s*(\d+)[.)]\s+(.+)$", passage)
     if [int(n) for n, _ in numbered] != list(range(1, len(numbered) + 1)):
@@ -972,15 +972,16 @@ def unheld_name(question, passage):
                for first, last in NAME_OF.findall(question))
 
 
-# "How much memory?" is answered with a size: "5 items" counts something else.
+# "How much memory?" is not answered by counting what is stored: "5 items".
 HOW_BIG = re.compile(r"\bhow\s+much\s+(?:memory|storage|disk\s+space|RAM)\b", re.I)
-SIZE = re.compile(r"\d\s*(?:%|(?:[KMGTP]i?)?B\b|(?:(?:kilo|mega|giga|tera)?bytes?|bits?|words?|pages?|frames?|blocks?)\b)",
-                  re.I)
+COUNTED = re.compile(rf"\b(?:\d+|one|{'|'.join(NUMBERS)})\s+(?:items?|entry|entries|elements?|records?|objects?|keys?)\b",
+                     re.I)
+SIZE = re.compile(r"\d[\s-]*(?:(?:[KMGTP]i?)?B\b|(?:(?:kilo|mega|giga|tera)?bytes?|bits?)\b)", re.I)
 
 
 def unsized(claim, question):
-    """True if the question asks how much memory and the answer's number is no size."""
-    return bool(HOW_BIG.search(question) and re.search(r"\d", claim) and not SIZE.search(claim))
+    """True if the question asks how much memory and the answer only counts things."""
+    return bool(HOW_BIG.search(question) and COUNTED.search(claim) and not SIZE.search(claim))
 
 
 def mixed(claim, question, passage, beside=True):
