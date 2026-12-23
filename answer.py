@@ -84,12 +84,20 @@ def chat(instructions, message):
         ],
     }).encode()
     request = urllib.request.Request(CHAT_URL, body, {"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=300) as response:
-            return json.load(response)["message"]["content"].strip()
-    except urllib.error.URLError as error:
-        switch.require()  # switched off meanwhile, which stopped Ollama
-        sys.exit(f"Could not get an answer from Ollama ({error.reason}). Is {MODEL} installed?")
+    for attempt in (1, 2):
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                return json.load(response)["message"]["content"].strip()
+        except urllib.error.URLError as error:
+            switch.require()  # switched off meanwhile, which stopped Ollama
+            failed = getattr(error, "code", None) == 500
+            # After running out of graphics memory Ollama unloads the models, so one more try
+            # usually works.
+            if failed and attempt == 1:
+                continue
+            why = ("It may have run out of graphics memory; try again." if failed
+                   else f"Is {MODEL} installed?")
+            sys.exit(f"Could not get an answer from Ollama ({error.reason}). {why}")
 
 
 def draft(question, results, instructions):
