@@ -409,6 +409,7 @@ mark.unbacked {
 .note-foot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .note-foot button { font-size: 0.8125rem; padding: 0.2rem 0.6rem; }
 .note-foot button.icon { margin-inline-start: auto; }
+.report { margin-top: 0.4rem; }
 .report button { font-size: 0.8125rem; padding: 0.2rem 0.6rem; }
 .report-form { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .report-form input { flex: 1; min-width: 12rem; }

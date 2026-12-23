@@ -135,3 +135,7 @@ class Guide(Notes):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_copied_speaker_notes_label_is_not_shown():
+    assert list(guide.drafted("- speaker notes: Water the hedge in spring.")) == ["Water the hedge in spring."]

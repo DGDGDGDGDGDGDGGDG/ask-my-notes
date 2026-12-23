@@ -78,6 +78,7 @@ def drafted(reply):
     """The sentences in the model's reply, without list marks, headings or "SKIP"."""
     for line in reply.splitlines():
         line = re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s+", "", line).replace("**", "").strip()
+        line = re.sub(r"^(?:speaker notes|comment):\s*", "", line, flags=re.I)
         if line and line.strip(".").upper() != "SKIP" and not line.startswith("#") and not line.endswith(":"):
             yield line
 
