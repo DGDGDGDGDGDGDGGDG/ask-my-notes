@@ -36,7 +36,9 @@ def tokens(text):
 def arrows(text):
     """Split text into (lines that are not arrows, set of arrows). An arrow is (from, to, directed)."""
     # Mermaid diagrams name each box once, as A[Label], then refer to it as A.
-    text = re.sub(r"\\n|<br\s*/?>", " ", text)  # line breaks written inside a label
+    text = re.sub(r"\\neq?(?![a-zA-Z])", "≠", text)  # LaTeX, not a line break followed by "eq"
+    # Line breaks written inside a label; \nabla, \notin and the like are LaTeX.
+    text = re.sub(r"\\n(?!(?:abla|ot|otin|u|i|eg|mid|leq|geq|exists|subseteq)(?![a-zA-Z]))|<br\s*/?>", " ", text)
     labels ={node: label for node, label in MERMAID_NODE.findall(text) if label.strip()}
     rest, found = [], set()
     for line in text.splitlines():
