@@ -268,7 +268,16 @@ class LimitsAndScalesThatStillHold(unittest.TestCase):
                 ("Can I use a 20 feet hose?", "Yes, hoses may be up to 20 metres long.",
                  "Hoses may be up to 20 metres long."),
                 ("Are beans sown before the last frost?", "Yes, beans are sown after the last frost.",
-                 "Beans are sown after the last frost.")):
+                 "Beans are sown after the last frost."),
+                ("What happens if I am 5 minutes late?", "You are not let in.",
+                 "Anyone over 10 minutes late is not let in."),
+                ("What happens after day 3?", "The seeds sprout.", "Water daily. The seeds sprout after day 8."),
+                ("What happens if I am 5 minutes late?", "You lose a mark.",
+                 "If you are more than 10 minutes late you lose a mark unless you have a note."),
+                ("What happens if I am 5 minutes late?", "You are not let in.",
+                 "You are let in unless you are more than 10 minutes late, in which case you are not let in."),
+                ("What happens if I am 15 minutes late?", "You are let in.",
+                 "You are let in unless you are more than 10 minutes late.")):
             self.assertLess(self.label(question, answer, text), MIN_SUPPORT, question)
 
     def test_a_rule_that_covers_what_is_asked(self):
@@ -278,7 +287,14 @@ class LimitsAndScalesThatStillHold(unittest.TestCase):
                 ("What happens above 5 kg?", "A fee applies.", "A fee applies above 5 kg (11 lb)."),
                 ("What happens after week 10?", "The project is due.", "The project is due after week 9."),
                 ("What happens if I am 15 minutes late?", "You are not let in.",
-                 "If you are more than 10 minutes late you are not let in.")):
+                 "If you are more than 10 minutes late you are not let in."),
+                ("What happens if I am 5 minutes late?", "You are let in.",
+                 "You are let in unless you are more than 10 minutes late."),
+                ("What happens if I am 15 minutes late?", "You lose a mark.",
+                 "You are let in unless you are more than 10 minutes late, in which case you lose a mark."),
+                ("What is due before week 4?", "The proposal is due.", "The proposal is due before week 2."),
+                ("Do we eat before the talk?", "Yes, we eat before the talk and again after the talk.",
+                 "We eat before the talk and again after the talk.")):
             self.assertGreaterEqual(self.label(question, answer, text), MIN_SUPPORT, question)
 
 
