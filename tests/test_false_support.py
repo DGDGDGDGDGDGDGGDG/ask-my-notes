@@ -338,6 +338,28 @@ class LimitsAndScalesThatStillHold(unittest.TestCase):
             question = f"What happens if my report is {days} day{'s' if days > 1 else ''} late?"
             self.assertLess(self.label(question, answer, text), MIN_SUPPORT, question)
 
+    def test_a_question_that_repeats_the_rule_s_more_than(self):
+        barred = "Students more than 10 minutes late will not be admitted."
+        over = "Anyone over 10 minutes late will not be admitted."
+        zero = "Assignments more than 3 days late receive zero."
+        unless = "Students may enter the lab unless they are more than 10 minutes late."
+        for question, answer, text in (
+                ("What happens if I am more than 10 minutes late?", "You will not be admitted.", barred),
+                ("What happens if I am over 10 minutes late?", "You will not be admitted.", barred),
+                ("What happens if I am more than 10 minutes late?", "You will not be admitted.", over),
+                ("What happens to students more than 10 minutes late?", "They will not be admitted.", barred),
+                ("Can I get in if I am over 10 minutes late?", "No, you will not be admitted.", barred),
+                ("What happens if my assignment is more than 3 days late?", "It receives zero.", zero),
+                ("What mark do assignments more than 3 days late get?", "They receive zero.", zero)):
+            self.assertGreaterEqual(self.label(question, answer, text), MIN_SUPPORT, question)
+        for question, answer, text in (
+                ("What happens if I am more than 10 minutes late?", "Students may enter the lab.", unless),
+                ("What happens if I am more than 5 minutes late?", "You will not be admitted.", barred),
+                ("What happens if I am at least 10 minutes late?", "You will not be admitted.", barred),
+                ("What happens if I am not more than 10 minutes late?", "You will not be admitted.", barred),
+                ("What happens if I am no more than 10 minutes late?", "You will not be admitted.", barred)):
+            self.assertLess(self.label(question, answer, text), MIN_SUPPORT, question)
+
 
 if __name__ == "__main__":
     unittest.main()
