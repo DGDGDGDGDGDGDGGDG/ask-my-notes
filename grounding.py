@@ -1357,7 +1357,14 @@ def _turned(claim, passage):
 def _reworded(claim, question, passage):
     """The claim with blanks for wording that says nothing more than the passage does:
     "but rather" (see _turned), and "people" in "6-7 people" where how big the groups are
-    is asked and the page's one word on it is the line "Form groups of 6-7."."""
+    is asked and the page's one word on it is the line "Form groups of 6-7."; "lasts" and "takes"
+    before a number where "how long" is asked; and
+    "minutes" where the passage writes the same number with "mins". Numbers are still checked."""
+    if re.match(r"(?i)\W*how long\b", question):
+        claim = re.sub(r"(?i)\b(?:lasts|takes)\b(?= +\d)", _blank, claim)
+    for number in set(re.findall(r"(?<![\d.,])(\d+) +minutes\b", claim)):
+        if re.search(rf"(?<![\d.,]){number} *mins\b", passage):
+            claim = re.sub(rf"(?<![\d.,])({number} +)minutes\b", r"\1mins   ", claim)
     if turn := _turned(claim, passage):
         claim = claim[:turn[0]] + " " * (turn[1] - turn[0]) + claim[turn[1]:]
     formed = re.findall(r"(?im)^\W*(?:form|get into|work in) groups of (\d+(?:\s*[-\u2013]\s*\d+)?)\s*\.?$",
