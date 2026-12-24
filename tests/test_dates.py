@@ -49,6 +49,9 @@ class Written(unittest.TestCase):
         read = dates.dates_in("Due Friday, the 2nd April 2027.")
         self.assertEqual([d["written"] for d in read], ["Friday, the 2nd April 2027"])
         self.assertEqual(dates.dates_in("You may the 2 of you submit."), [])
+        self.assertEqual(dates.dates_in("In May the 1st group presents."), [])
+        for line in ("April the 2nd-5th 2027", "April the 2nd and the 5th 2027"):
+            self.assertEqual([d["written"] for d in dates.dates_in(line)], [line])
 
     def test_range_is_one_date(self):
         self.assertEqual(read("Exams 3–7 March 2026"), [("3–7 March 2026", "2026-03-03")])

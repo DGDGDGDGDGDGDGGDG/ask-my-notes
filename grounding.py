@@ -1373,18 +1373,91 @@ def not_a_length(claim, question, passage):
 
 
 # "Above 70": a limit, with the side of it that is meant.
-THRESHOLD = re.compile(r"\b(?:(above|over|beyond|more than|higher than)|below|under|less than|lower than)"
-                       r"\s+(\d[\d,.]*\d|\d)", re.IGNORECASE)
+_ABOVE = (r"above|over|beyond|past|more than|greater than|higher than|hotter than|longer than|"
+          r"exceed(?:s|ed|ing)?|at least|no less than|not less than|not under|>=|>|\u2265")
+_BELOW = (r"below|under|less than|lower than|fewer than|colder than|shorter than|up to|at most|"
+          r"no more than|not more than|<=|<|\u2264")
+_AMOUNT = r"(?<![\w.,])-?\d+(?:[.,]\d+)*"
+_AFTER_NUMBER = r"(?:\s*(?P<unit>\u00b0\s?[CF]|%|[A-Za-z]+))?"
+LIMIT_BEFORE = re.compile(rf"(?<![A-Za-z])(?:(?P<below>{_BELOW})|{_ABOVE}|(?P<when>after|(?P<early>before)))"
+                          rf"\s*(?P<number>{_AMOUNT}){_AFTER_NUMBER}", re.IGNORECASE)
+# "70 degrees or more".
+LIMIT_AFTER = re.compile(rf"(?P<number>{_AMOUNT}){_AFTER_NUMBER}\s+(?:or|and)\s+"
+                         r"(?:more|higher|above|over|greater|(?P<below>less|lower|below|under|fewer))\b",
+                         re.IGNORECASE)
+_TEENS = ("thirteen fourteen fifteen sixteen seventeen eighteen nineteen").split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+_ONES = "one two three four five six seven eight nine".split()
+_SPOKEN = {**NUMBERS, "one": "1", **{w: str(13 + n) for n, w in enumerate(_TEENS)}}
+NUMBER_WORDS = re.compile(rf"\b(?:(?P<tens>{'|'.join(_TENS)})(?:[\s-](?P<ones>{'|'.join(_ONES)}))?"
+                          rf"|(?P<small>{'|'.join(_SPOKEN)}))\b(?P<hundred>\s+hundred\b)?", re.IGNORECASE)
 
 
-def other_limit(question, passage):
-    """Whether the question asks about one limit and the passage speaks only of others on that
-    side: "What happens above 60 degrees?" beside "Above 70 degrees it scalds"."""
-    held = {}
-    for above, number in THRESHOLD.findall(plain(passage)):
-        held.setdefault(bool(above), set()).add(_number(number))
-    return any(held.get(bool(above)) and _number(number) not in held[bool(above)]
-               for above, number in THRESHOLD.findall(plain(question)))
+def _in_digits(text):
+    """Number words up to the hundreds as digits, as captions often spell them."""
+    def digits(found):
+        if found["tens"]:
+            value = 20 + 10 * _TENS.index(found["tens"].lower())
+            value += _ONES.index(found["ones"].lower()) + 1 if found["ones"] else 0
+        else:
+            value = int(_SPOKEN[found["small"].lower()])
+        return str(value * (100 if found["hundred"] else 1))
+    return NUMBER_WORDS.sub(digits, text)
+
+
+def _measure(word):
+    """The unit a word after a number names, if it is one that is known."""
+    if not word:
+        return None
+    if word.startswith("\u00b0") or word.lower() in ("degree", "degrees"):
+        return "degree"
+    unit = _unit(word)
+    return unit if unit in SYMBOLS.values() or unit in SPELLED.values() else None
+
+
+def limits(text):
+    """(side, number, unit) for each limit a text gives: side 1 is above it, -1 below."""
+    text = _in_digits(plain(text))
+    found = []
+    for pattern in (LIMIT_BEFORE, LIMIT_AFTER):
+        for limit in pattern.finditer(text):
+            unit = _measure(limit["unit"])
+            when = limit.groupdict().get("when")
+            if when and unit not in TIMES:
+                continue  # "after 3 retries" is a count of things, not a limit
+            below = limit["below"] or limit.groupdict().get("early")
+            found.append((-1 if below else 1, float(_number(limit["number"].replace(",", ""))), unit))
+    return found
+
+
+def _same_measure(unit, other):
+    return unit is None or other is None or unit == other
+
+
+def other_limit(claim, question, passage):
+    """Whether the question asks about one limit and the sentence the answer comes from gives
+    another: "What happens above 60 degrees?" answered from "Above 70 degrees it scalds". A
+    limit inside the one the page gives will do ("above 80" from "Above 70"), unless the page
+    gives a number in between."""
+    asked = limits(question)
+    if not asked:
+        return False
+    said = set(stems(claim))
+    sentences = [f"{heading}. {text}" for heading, text, _ in statements(passage)[1]]
+    held = [len(said & set(stems(sentence))) for sentence in sentences]
+    best = [s for s, shared in zip(sentences, held) if shared and shared == max(held)]
+    numbers = [float(_number(n.replace(",", ""))) for n in re.findall(_AMOUNT, _in_digits(plain(passage)))]
+
+    def given(sentence, side, number, unit):
+        found = [limit for limit in limits(sentence) if _same_measure(unit, limit[2])]
+        if not found:
+            return True  # nothing here to compare
+        return any(s == side and (other == number or side * (number - other) > 0
+                                  and not any(0 < side * (n - other) <= side * (number - other)
+                                              for n in numbers))
+                   for s, other, _ in found)
+
+    return bool(best) and not any(all(given(sentence, *limit) for limit in asked) for sentence in best)
 
 
 def _turned(claim, passage):
@@ -1515,7 +1588,7 @@ def support(answer, question, results, typed=None, beside=True):
     if (negated(claim, question, passage["text"])
             or not summed and misplaced_number(claim, question, passage["text"])
             or not_a_length(_claim(answer), question, passage["text"])
-            or other_limit(question, passage["text"])
+            or other_limit(claim, question, passage["text"])
             or unconfirmed(claim, question, passage["text"])
             or circular(claim, question) or short_list(claim, question, passage["text"])
             or mixed(claim, question, passage["text"], beside)):
@@ -1603,7 +1676,7 @@ def unbacked(answer, question, results, typed=None):
             reasons.append("not")
         if (misplaced_number(claim, question, passage["text"])
                 or not_a_length(_claim(answer), question, passage["text"])
-                or other_limit(question, passage["text"])):
+                or other_limit(claim, question, passage["text"])):
             reasons.append("pairing")
         if unconfirmed(claim, question, passage["text"]):
             reasons.append("premise")
