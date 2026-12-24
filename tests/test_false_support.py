@@ -277,7 +277,19 @@ class LimitsAndScalesThatStillHold(unittest.TestCase):
                 ("What happens if I am 5 minutes late?", "You are not let in.",
                  "You are let in unless you are more than 10 minutes late, in which case you are not let in."),
                 ("What happens if I am 15 minutes late?", "You are let in.",
-                 "You are let in unless you are more than 10 minutes late.")):
+                 "You are let in unless you are more than 10 minutes late."),
+                ("What happens if my book is 2 days overdue?", "You are fined.",
+                 "You are not fined unless your book is more than 7 days overdue."),
+                ("What happens if my book is 9 days overdue?", "You are not fined.",
+                 "You are not fined unless your book is more than 7 days overdue."),
+                ("What happens if I am 5 minutes late?", "You are refused entry.",
+                 "You are let in unless you are more than 10 minutes late, when you are refused entry."),
+                ("What happens if I am 5 minutes late?", "You lose a mark.",
+                 "You are let in unless you are more than 10 minutes late, and then you lose a mark."),
+                ("What is due before week 4?", "The project is due.",
+                 "The project is due before week 9."),
+                ("Do we eat before the talk?", "Yes, we eat after the talk and then leave.",
+                 "We eat after the talk and then leave.")):
             self.assertLess(self.label(question, answer, text), MIN_SUPPORT, question)
 
     def test_a_rule_that_covers_what_is_asked(self):
@@ -294,7 +306,15 @@ class LimitsAndScalesThatStillHold(unittest.TestCase):
                  "You are let in unless you are more than 10 minutes late, in which case you lose a mark."),
                 ("What is due before week 4?", "The proposal is due.", "The proposal is due before week 2."),
                 ("Do we eat before the talk?", "Yes, we eat before the talk and again after the talk.",
-                 "We eat before the talk and again after the talk.")):
+                 "We eat before the talk and again after the talk."),
+                ("What happens if my book is 9 days overdue?", "You are fined.",
+                 "You are not fined unless your book is more than 7 days overdue."),
+                ("What happens if my book is 2 days overdue?", "You are not fined.",
+                 "You are not fined unless your book is more than 7 days overdue."),
+                ("What happens if I am 15 minutes late?", "You are refused entry.",
+                 "You are let in unless you are more than 10 minutes late, when you are refused entry."),
+                ("What happens if I am 15 minutes late?", "You must wait outside.",
+                 "Unless you have a note, if you are more than 10 minutes late you must wait outside.")):
             self.assertGreaterEqual(self.label(question, answer, text), MIN_SUPPORT, question)
 
 

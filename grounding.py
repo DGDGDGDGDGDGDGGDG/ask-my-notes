@@ -1524,26 +1524,41 @@ def swapped_order(claim, question):
         return False
     then = r"(?i)\b(before|after)\s+((?:\w+\s+){0,2}\w+)"
     asked, said = ({(w.lower(), _said(what)) for w, what in re.findall(then, text)} for text in (question, claim))
-    return any((("after" if word == "before" else "before"), what) in said
-               and not any(w == word and (s == what or f"{s} ".startswith((f"{what} and ", f"{what} but ")))
-                           for w, s in said)
+    # "the talk and" is still "the talk": the words after it are the next part of the sentence.
+    gives = lambda order, what: any(w == order and (s == what or f"{s} ".startswith((f"{what} and ", f"{what} but ")))
+                                    for w, s in said)
+    return any(gives("after" if word == "before" else "before", what) and not gives(word, what)
                for word, what in asked)
 
 
-def _past_the_exception(n, rule, sentence, said):
-    """Whether n is over the sentence's "unless more than m", with m left unsaid by the claim."""
-    found = re.search(rf"(?i)\bunless\b[^.;]*?{rule}", sentence)
-    return bool(found and int(found["m"]) < n and not ELSE.search(sentence)
-                and "in which case" not in sentence.lower()
-                and not re.search(rf"(?<![\d.,]){found['m']}(?!\d)", said))
+def _excepted(n, rule, sentence, said, condition):
+    """For a sentence that reads "X unless more than m ..., Y": whether what is said is what
+    holds at n. None for any other sentence. The answer must use only the words of X or of Y,
+    and X holds up to m, Y beyond it; with the "not" the other way round, the reverse. An
+    answer in other words is not judged to hold. A comma between "unless" and the limit
+    starts another clause, so that "unless" is about something else."""
+    found = re.search(rf"(?i)\bunless\b[^.;,:]*?{rule}(?P<rest>[^.]*)", sentence)
+    if not found:
+        return None
+    before, after = re.split(r"[.;:]", sentence[:found.start()])[-1], found["rest"]
+    if not before.strip():  # "Unless more than m, X."
+        before, after = after, ""
+    words = lambda text: set(stems(NEGATION.sub(" ", text)))
+    answer = re.sub(r"(?i)^\W*(?:yes|no)\b", "", said)
+    denied = bool(NEGATION.search(answer) or not words(answer) and re.match(r"(?i)\W*no\b", said))
+    claimed = words(answer) - set(stems(condition))
+    over = n > int(found["m"])
+    return any(clause.strip() and claimed <= words(clause)
+               and (over == beyond) == (denied == bool(NEGATION.search(clause)))
+               for clause, beyond in ((before, False), (after, True)))
 
 
 def other_point(claim, question, passage):
     """Whether the answer takes a rule for something the question does not ask about: 5 kg
     answered from a rule for 5 lb; "after week 4" from what happens after week 9; "5 minutes
     late" from what happens when more than, or over, 10 minutes late, though not from what
-    happens unless that late, nor "15 minutes late" from what
-    holds unless more than 10. "Before week 2" is before week 4 too, so it is left alone. An answer that states the page's
+    happens unless that late (see _excepted for "unless").
+    "Before week 9" is not before week 4, but "before week 2" is. An answer that states the page's
     own figure is left alone, as the student sees it, unless a yes or no rests on it."""
     asked, page, said = (_in_digits(plain(text)) for text in (question, passage, claim))
     verdict = re.match(r"(?i)\W*(yes|no)\b", said)
@@ -1555,38 +1570,36 @@ def other_point(claim, question, passage):
                 n = found[1]
                 if _measured(n, rival, page) and not _measured(n, unit, page) and (verdict or not _measured(n, rival, said)):
                     return True
-    # (what is asked, the same as the page's rule would put it, the side of the number it is on)
-    points = [(int(f["n"]), rf"\bafter\s+{f['what']}\s+(?P<m>\d+)", rf"\bafter\s+{f['what']}\s+{f['n']}(?!\d)")
-              for f in re.finditer(r"(?i)\bafter\s+(?P<what>week|day|chapter|lecture|step)\s+(?P<n>\d+)\b", asked)]
+    # (what is asked, the same as the page's rule would put it, the side of the number it is
+    # on, the words that only say what is asked)
+    points = [(int(f["n"]), rf"\b{f['side']}\s+{f['what']}\s+(?P<m>\d+)",
+               rf"\b{f['side']}\s+{f['what']}\s+{f['n']}(?!\d)", f[0])
+              for f in re.finditer(r"(?i)\b(?P<side>after|before)\s+(?P<what>week|day|chapter|lecture|step)\s+(?P<n>\d+)\b",
+                                   asked)]
     points += [(int(f["n"]), rf"(?<!\bnot )(?<!\bno )\b(?:more than|over)\s+(?P<m>\d+)\s+{f['unit']}s?\s+{f['how']}\b",
-                rf"(?<![\d.,]){f['n']}[\s-]+{f['unit']}")
+                rf"(?<![\d.,]){f['n']}[\s-]+{f['unit']}", f[0])
                for f in re.finditer(r"(?i)\b(?P<n>\d+)\s+(?P<unit>minute|hour|day|week)s?\s+(?P<how>late|overdue|early)\b", asked)]
     if not points:
         return False
     best = _sources(claim, passage)
-    for n, rule, own in points:
+    for n, rule, own, condition in points:
         # "More than n" leaves n itself out; "after week n" does not reach the rule for week n.
         over = "more than" in rule
         # The page says something of the number asked, or says what happens otherwise.
         if not best or re.search(rf"(?i){own}", page):
             continue
-        # 15 minutes late is past "unless more than 10", so what holds otherwise does not.
-        if over and not NEGATION.search(said) and all(_past_the_exception(n, rule, _in_digits(plain(sentence)), said)
-                                                      for sentence in best):
-            return True
-        others = []
         for sentence in best:
             sentence = _in_digits(plain(sentence))
-            found = re.search(rf"(?i){rule}", sentence)
             # "Let in unless more than 10 minutes late" is the rule for 5 minutes, too.
-            excepted = over and not refused and re.search(rf"(?i)\bunless\b[^.;]*?{rule}", sentence)
-            if not found or excepted and "in which case" not in sentence.lower() or ELSE.search(sentence):
+            holds = _excepted(n, rule, sentence, said, condition) if over else None
+            found = re.search(rf"(?i){rule}", sentence)
+            if not found or ELSE.search(sentence) or holds:
                 break
-            others.append(found["m"])
+            stated = not refused and re.search(rf"(?<![\d.,]){found['m']}(?!\d)", said)
+            if stated or holds is None and int(found["m"]) - n < (0 if over else 1):
+                break
         else:
-            if all(int(m) - n >= (0 if over else 1)
-                   and (refused or not re.search(rf"(?<![\d.,]){m}(?![\d])", said)) for m in others):
-                return True
+            return True
     return False
 
 
