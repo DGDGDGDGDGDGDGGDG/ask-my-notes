@@ -110,6 +110,13 @@ class CutQuotes(unittest.TestCase):
         self.assertEqual([cut for _, cut in made], [True])
 
 
+class SplitFractions(unittest.TestCase):
+    def test_half_a_fraction_is_left_out(self):
+        for text in ("P(B) = 2/4 = 1\n2.", "P(B|A) = 1 12.", "P(B|A) = 1 12"):
+            self.assertEqual(cheatsheet.items([passage(text)]), [], text)
+        self.assertEqual(len(cheatsheet.items([passage("x = 12\nThe next line says something else.")])), 1)
+
+
 class Served(Notes):
     def setUp(self):
         super().setUp()

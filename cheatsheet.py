@@ -24,6 +24,8 @@ VERB = re.compile(r"^(?:(?:an?|the)\s+)?(?P<term>[^,:;.!?|=]{2,60}?)\s+"
 FORMULA = re.compile(r"[\w)\]\u00b2\u00b3|]\s*(?:=|\u2248|\u221d)\s*[-\u2212\w(\[\u221a\u2211\u222b|]")
 # Put by the app before what a file says off the page; it is not a term being defined.
 LABEL = re.compile(r"^(?:speaker notes|comment):\s*")
+# A fraction at the end of a line, taken apart by the text layer: "= 1 12." or "= 1" with "2." under it.
+SPLIT = re.compile(r"=\s*\d{1,2}(?:\s+\d{1,2})?\.?$")
 LONGEST = 300  # characters: a longer line is a paragraph, not a definition
 LEAD_WORDS = 14  # a longer line above a list is prose unless it ends with a colon
 WRAPPED = 40  # characters
@@ -163,7 +165,13 @@ def found_in(lines):
                    any(item[2] for item in held[n:end]), midway or cut)
             n = end
             continue
-        cut = _runs_on(line, held[n + 1] if n + 1 < len(held) else None)
+        after = held[n + 1] if n + 1 < len(held) else None
+        cut = _runs_on(line, after)
+        split = SPLIT.search(line)
+        if split and (re.search(r"\d\s+\d+\.?$", split[0])
+                      or after and re.fullmatch(r"\d{1,2}\.?", after[0])):
+            n += 1  # half a fraction reads as a whole number: better left out
+            continue
         if formula(line):
             yield "formula", BULLET.sub("", line), picture, midway or cut
         else:

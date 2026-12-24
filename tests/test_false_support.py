@@ -179,5 +179,15 @@ class GapsFromTheFourthReview(GapsFromTheThirdReview.__base__):
                          "What is the last step in the lab?"):
             self.assertFalse(unnamed(question), question)
 
+class OtherLimits(unittest.TestCase):
+    PAGE = {"source": "a.pdf", "page": 1, "needs_check": False,
+            "text": "Heat the syrup to 60 degrees. Above 70 degrees it turns brown."}
+
+    def test_a_limit_the_page_does_not_give(self):
+        claim = "It turns brown."
+        self.assertEqual(share(claim, self.PAGE, "What happens above 60 degrees?"), 0.0)
+        self.assertGreaterEqual(share(claim, self.PAGE, "What happens above 70 degrees?"), MIN_SUPPORT)
+
+
 if __name__ == "__main__":
     unittest.main()

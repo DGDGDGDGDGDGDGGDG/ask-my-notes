@@ -18,6 +18,8 @@ _MONTH = (r"(?:\b|(?<=\d))(?:(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)(?
           + "(?:" + "|".join(MONTHS) + r")(?![a-z]))")
 _DAY = r"(?<![\d.:/])(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?(?![\d:/]|\.\d)"
 # Four digits that are a clock time, as in "2000hrs" or "1900-2100", are not a year.
+# "April the 2nd": "the" is only read before a day with its ending.
+_THE = r"(?:the\s+(?=\d\d?(?:st|nd|rd|th)\b))?"
 _CLOCK = r"(?!\s*(?:h|hrs?|hours?)\b|\s*(?:-|–|—|\bto\b)\s*(?:[01]\d|2[0-3])[0-5]\d(?!\d))"
 _YEAR = rf"(?:[,.]?[\s-]*(?P<year>(?:19|20)\d\d(?!\d){_CLOCK}|['’]\d\d(?!\d)))?"
 _TO = r"\s*(?:-|–|—|\bto\b|&|\band\b)\s*"
@@ -57,7 +59,7 @@ FORMS = [(kind, _compile(pattern)) for kind, pattern in (
     ("date", rf"(?P<day>{_DAY}){_TO}(?:{_WEEKDAY},?\s*)?(?P<last>{_DAY}){_GAP}(?P<month>{_MONTH}){_YEAR}"),
     ("date", rf"(?P<month>{_MONTH})[\s-]*(?P<day>{_DAY})\s*[-–—]\s*(?P<last>{_DAY}){_YEAR}"),
     ("date", rf"(?P<day>{_DAY}){_GAP}(?P<month>{_MONTH}){_YEAR}"),
-    ("date", rf"(?P<month>{_MONTH})[\s-]*(?P<day>{_DAY}){_YEAR}"),
+    ("date", rf"(?P<month>{_MONTH})[\s-]*{_THE}(?P<day>{_DAY}){_YEAR}"),
     ("date", r"(?<![\d/.-])(?P<year>(?:19|20)\d\d)([-/])(?P<monthn>\d\d?)\2(?P<day>\d\d?)(?![\d/]|-\d)"),
     ("numeric", r"(?<![\d/.-])(?P<a>\d\d?)([/.-])(?P<b>\d\d?)\2(?P<year>(?:19|20)\d\d)(?![\d/]|\.\d)"),
     ("numeric", r"(?<![\d/.-])(?P<a>\d\d?)/(?P<b>\d\d?)/(?P<year>\d\d)(?![\d/])"),
@@ -311,7 +313,7 @@ def dates_in(line):
         if date["kind"] not in ("date", "numeric"):
             continue
         a, b = date["span"]
-        before = re.search(rf"({_WEEKDAY}),?\s*\(?$", line[:a], re.IGNORECASE)
+        before = re.search(rf"({_WEEKDAY}),?\s*\(?(?:the\s+)?$", line[:a], re.IGNORECASE)
         after = re.match(rf"\s*[,(]\s*({_WEEKDAY})", line[b:], re.IGNORECASE)
         named = before or after
         if not named:
