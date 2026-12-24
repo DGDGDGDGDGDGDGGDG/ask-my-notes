@@ -22,6 +22,25 @@ class CarrierWords(unittest.TestCase):
         self.assertFalse(held(question, "Sketching alone takes 20 minutes."))
         self.assertFalse(held(question, "Sketching alone takes 5 hours."))
 
+    def test_start_time_is_not_a_length(self):
+        for line, number in (("The break starts after 15 mins.", "15 minutes"),
+                             ("The break is in 15 mins.", "15 minutes"),
+                             ("The break is 20 mins late.", "20 minutes"),
+                             ("The break is in 2 hours.", "2 hours"),
+                             ("Arrive 30 mins before the break.", "30 minutes")):
+            page = "Seminar\n" + line
+            self.assertFalse(held("How long is the break?", f"The break lasts {number}.", page), line)
+            self.assertFalse(held("How long is the break?", f"{number}.", page), line)
+
+    def test_lengths_are_still_lengths(self):
+        for line in ("The break lasts 15 mins.", "Stretch for 15 mins after the break.",
+                     "The break is in 15 mins blocks.", "The break starts after 15 mins.\nIt is 15 mins long.",
+                     "The break ends after 15 mins."):
+            self.assertTrue(held("How long is the break?", "The break lasts 15 minutes.", "Seminar\n" + line), line)
+        page = "Seminar\nThe break starts after 15 mins."
+        self.assertTrue(held("How long until the break?", "15 minutes.", page))
+        self.assertTrue(held("How long is it before the break?", "The break starts after 15 mins.", page))
+
 
 if __name__ == "__main__":
     unittest.main()
