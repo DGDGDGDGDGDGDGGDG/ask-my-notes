@@ -38,7 +38,10 @@ class WrongSlot(unittest.TestCase):
         text, right, wrong = LAYOUTS["lines"]
         for question in ("In the scenario format, what goes after When?",
                          "For a scenario what do you write after When?",
-                         "According to the notes, what is written after When?"):
+                         "According to the notes, what is written after When?",
+                         "With the format, what goes after When?", "Following the format what goes after When?",
+                         "As a tester, what goes after When?", "So what goes after When?",
+                         "Which part goes after When?"):
             with self.subTest(question=question):
                 self.assertTrue(backed(text, question, right))
                 self.assertFalse(backed(text, question, wrong))
