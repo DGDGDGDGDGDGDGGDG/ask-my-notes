@@ -43,6 +43,13 @@ class Written(unittest.TestCase):
         self.assertIn("weekday does not fit", flags("Due Monday, 12 March 2026"))
         self.assertNotIn("weekday", flags("Due Thursday, 12 March 2026"))
 
+    def test_the_before_the_day(self):
+        read = dates.dates_in("Due April the 2nd, 2027.")
+        self.assertEqual([(d["written"], str(d["start"])) for d in read], [("April the 2nd, 2027", "2027-04-02")])
+        read = dates.dates_in("Due Friday, the 2nd April 2027.")
+        self.assertEqual([d["written"] for d in read], ["Friday, the 2nd April 2027"])
+        self.assertEqual(dates.dates_in("You may the 2 of you submit."), [])
+
     def test_range_is_one_date(self):
         self.assertEqual(read("Exams 3–7 March 2026"), [("3–7 March 2026", "2026-03-03")])
         self.assertEqual(read("Exams March 3-7, 2026"), [("March 3-7, 2026", "2026-03-03")])

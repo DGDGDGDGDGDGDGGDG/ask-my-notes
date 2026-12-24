@@ -1372,6 +1372,21 @@ def not_a_length(claim, question, passage):
                for start, end, quantity in quantities(claim))
 
 
+# "Above 70": a limit, with the side of it that is meant.
+THRESHOLD = re.compile(r"\b(?:(above|over|beyond|more than|higher than)|below|under|less than|lower than)"
+                       r"\s+(\d[\d,.]*\d|\d)", re.IGNORECASE)
+
+
+def other_limit(question, passage):
+    """Whether the question asks about one limit and the passage speaks only of others on that
+    side: "What happens above 60 degrees?" beside "Above 70 degrees it scalds"."""
+    held = {}
+    for above, number in THRESHOLD.findall(plain(passage)):
+        held.setdefault(bool(above), set()).add(_number(number))
+    return any(held.get(bool(above)) and _number(number) not in held[bool(above)]
+               for above, number in THRESHOLD.findall(plain(question)))
+
+
 def _turned(claim, passage):
     """Where "but rather" stands in "S is not X but rather Y", if the passage says of S, in
     two sentences running, "It is not X. It is Y." Otherwise None."""
@@ -1500,6 +1515,7 @@ def support(answer, question, results, typed=None, beside=True):
     if (negated(claim, question, passage["text"])
             or not summed and misplaced_number(claim, question, passage["text"])
             or not_a_length(_claim(answer), question, passage["text"])
+            or other_limit(question, passage["text"])
             or unconfirmed(claim, question, passage["text"])
             or circular(claim, question) or short_list(claim, question, passage["text"])
             or mixed(claim, question, passage["text"], beside)):
@@ -1586,7 +1602,8 @@ def unbacked(answer, question, results, typed=None):
         if negated(claim, question, passage["text"]):
             reasons.append("not")
         if (misplaced_number(claim, question, passage["text"])
-                or not_a_length(_claim(answer), question, passage["text"])):
+                or not_a_length(_claim(answer), question, passage["text"])
+                or other_limit(question, passage["text"])):
             reasons.append("pairing")
         if unconfirmed(claim, question, passage["text"]):
             reasons.append("premise")
