@@ -188,6 +188,38 @@ class OtherLimits(unittest.TestCase):
         self.assertEqual(share(claim, self.PAGE, "What happens above 60 degrees?"), 0.0)
         self.assertGreaterEqual(share(claim, self.PAGE, "What happens above 70 degrees?"), MIN_SUPPORT)
 
+    def test_limits_worded_other_ways(self):
+        for question, page in (
+                ("What happens above 60 degrees?", "Heat to 60. Above seventy degrees it turns brown."),
+                ("What happens below 60 degrees?", "Heat to 60. Above 60 degrees it turns brown."),
+                ("What happens to scores under 50?", "Pass mark is 50. Toast up to 40 and it turns brown."),
+                ("What happens above -5 degrees?", "Keep it at -5 degrees. Above 5 degrees it turns brown."),
+                ("What happens after 60 minutes?", "Leave it 60 minutes. After 90 minutes it turns brown."),
+                ("What happens above 80 degrees?", "Above 70 it turns brown. At 80 degrees it burns.")):
+            self.assertIn("pairing", unbacked("It turns brown.", question,
+                                              [(1, {**self.PAGE, "text": page})])["reasons"], page)
+
+    def test_a_limit_that_the_page_covers(self):
+        for question, page in (
+                ("What happens above 80 degrees?", "Above 70 degrees it turns brown."),
+                ("What happens above 70 degrees?", "Past 70 degrees it turns brown. Never go above 90 degrees."),
+                ("What happens above 70 degrees?", "At 70 degrees or more it turns brown. Never go over 90."),
+                ("What happens above 70 degrees?", "Above seventy degrees it turns brown. Not above 90.")):
+            self.assertGreaterEqual(share("It turns brown.", {**self.PAGE, "text": page}, question),
+                                    MIN_SUPPORT, page)
+
+
+class Extremes(unittest.TestCase):
+    PAGE = {"source": "a.pdf", "page": 1, "needs_check": False,
+            "text": "Sandy soil drains fastest. Clay soil holds the most water and warms slowly."}
+
+    def test_the_other_end_of_a_scale(self):
+        for claim in ("Clay soil drains slowest.", "Clay soil holds the least water.",
+                      "Sandy soil warms quickly."):
+            self.assertLess(share(claim, self.PAGE, "Which soil?"), MIN_SUPPORT, claim)
+        for claim in ("Sandy soil drains fastest.", "Clay soil holds the most water."):
+            self.assertGreaterEqual(share(claim, self.PAGE, "Which soil?"), MIN_SUPPORT, claim)
+
 
 if __name__ == "__main__":
     unittest.main()

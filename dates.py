@@ -19,7 +19,9 @@ _MONTH = (r"(?:\b|(?<=\d))(?:(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)(?
 _DAY = r"(?<![\d.:/])(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?(?![\d:/]|\.\d)"
 # Four digits that are a clock time, as in "2000hrs" or "1900-2100", are not a year.
 # "April the 2nd": "the" is only read before a day with its ending.
-_THE = r"(?:the\s+(?=\d\d?(?:st|nd|rd|th)\b))?"
+# "In May the 1st group presents" counts a group, not a day.
+_COUNTED = r"(?:group|lab|team|assignment|tutorial|lecture|quiz|test|class|session|draft|part|cohort|batch)s?"
+_THE = rf"(?:the\s+(?=\d\d?(?:st|nd|rd|th)\b(?!\s+{_COUNTED}\b)))?"
 _CLOCK = r"(?!\s*(?:h|hrs?|hours?)\b|\s*(?:-|–|—|\bto\b)\s*(?:[01]\d|2[0-3])[0-5]\d(?!\d))"
 _YEAR = rf"(?:[,.]?[\s-]*(?P<year>(?:19|20)\d\d(?!\d){_CLOCK}|['’]\d\d(?!\d)))?"
 _TO = r"\s*(?:-|–|—|\bto\b|&|\band\b)\s*"
@@ -53,11 +55,11 @@ FORMS = [(kind, _compile(pattern)) for kind, pattern in (
              rf"(?P<lastmonth>{_MONTH})[\s-]*(?P<last>{_DAY}){_YEAR}"),
     ("several", rf"(?P<day>{_DAY})"
                 rf"(?:\s*,\s*{_DAY})+(?:\s*,?\s*(?:and\b|&)\s*{_DAY})?{_GAP}(?P<month>{_MONTH}){_YEAR}"),
-    ("several", rf"(?P<month>{_MONTH})[\s-]*(?P<day>{_DAY})"
-                rf"(?:(?:\s*,\s*{_MORE})+(?:\s*,?\s*(?:and\b|&)\s*{_MORE})?"
-                rf"|\s*,?\s*(?:and\b|&)\s*{_MORE}(?!{_GAP}{_MONTH})){_YEAR}"),
+    ("several", rf"(?P<month>{_MONTH})[\s-]*{_THE}(?P<day>{_DAY})"
+                rf"(?:(?:\s*,\s*{_THE}{_MORE})+(?:\s*,?\s*(?:and\b|&)\s*{_THE}{_MORE})?"
+                rf"|\s*,?\s*(?:and\b|&)\s*{_THE}{_MORE}(?!{_GAP}{_MONTH})){_YEAR}"),
     ("date", rf"(?P<day>{_DAY}){_TO}(?:{_WEEKDAY},?\s*)?(?P<last>{_DAY}){_GAP}(?P<month>{_MONTH}){_YEAR}"),
-    ("date", rf"(?P<month>{_MONTH})[\s-]*(?P<day>{_DAY})\s*[-–—]\s*(?P<last>{_DAY}){_YEAR}"),
+    ("date", rf"(?P<month>{_MONTH})[\s-]*{_THE}(?P<day>{_DAY})\s*[-–—]\s*{_THE}(?P<last>{_DAY}){_YEAR}"),
     ("date", rf"(?P<day>{_DAY}){_GAP}(?P<month>{_MONTH}){_YEAR}"),
     ("date", rf"(?P<month>{_MONTH})[\s-]*{_THE}(?P<day>{_DAY}){_YEAR}"),
     ("date", r"(?<![\d/.-])(?P<year>(?:19|20)\d\d)([-/])(?P<monthn>\d\d?)\2(?P<day>\d\d?)(?![\d/]|-\d)"),

@@ -25,7 +25,8 @@ FORMULA = re.compile(r"[\w)\]\u00b2\u00b3|]\s*(?:=|\u2248|\u221d)\s*[-\u2212\w(\
 # Put by the app before what a file says off the page; it is not a term being defined.
 LABEL = re.compile(r"^(?:speaker notes|comment):\s*")
 # A fraction at the end of a line, taken apart by the text layer: "= 1 12." or "= 1" with "2." under it.
-SPLIT = re.compile(r"=\s*\d{1,2}(?:\s+\d{1,2})?\.?$")
+SPLIT = re.compile(r"[=\u2248](?:[^=\u2248]*[+\-\u2212*/\u00d7\u00f7]|[^=\u2248]*\sx)?\s*"
+                   r"(?:\d{1,2}(?:\s+\d{1,3})?\.?|(?<=\d)\s*/|(?<=\d /))$")
 LONGEST = 300  # characters: a longer line is a paragraph, not a definition
 LEAD_WORDS = 14  # a longer line above a list is prose unless it ends with a colon
 WRAPPED = 40  # characters
@@ -168,8 +169,9 @@ def found_in(lines):
         after = held[n + 1] if n + 1 < len(held) else None
         cut = _runs_on(line, after)
         split = SPLIT.search(line)
+        below = next((item for item in held[n + 1:n + 3] if item), None)  # past one blank line
         if split and (re.search(r"\d\s+\d+\.?$", split[0])
-                      or after and re.fullmatch(r"\d{1,2}\.?", after[0])):
+                      or below and re.fullmatch(r"\d{1,3}\.?", below[0])):
             n += 1  # half a fraction reads as a whole number: better left out
             continue
         if formula(line):
