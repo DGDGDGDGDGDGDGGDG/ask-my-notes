@@ -1544,11 +1544,12 @@ def _excepted(n, rule, sentence, said, condition):
     if not before.strip():  # "Unless more than m, X."
         before, after = after, ""
     words = lambda text: set(stems(NEGATION.sub(" ", text)))
-    answer = re.sub(r"(?i)^\W*(?:yes|no)\b", "", said)
+    answer = re.sub(r"(?i)^\W*(?:yes|no)\b(?=\s*(?:[,.;:!]|$))", "", said)
     denied = bool(NEGATION.search(answer) or not words(answer) and re.match(r"(?i)\W*no\b", said))
     claimed = words(answer) - set(stems(condition))
     over = n > int(found["m"])
-    return any(clause.strip() and claimed <= words(clause)
+    first, tail = words(before), words(after)
+    return any(clause.strip() and (claimed <= words(clause) or beyond and claimed & (tail - first) and claimed <= first | tail)
                and (over == beyond) == (denied == bool(NEGATION.search(clause)))
                for clause, beyond in ((before, False), (after, True)))
 
@@ -1577,7 +1578,7 @@ def other_point(claim, question, passage):
               for f in re.finditer(r"(?i)\b(?P<side>after|before)\s+(?P<what>week|day|chapter|lecture|step)\s+(?P<n>\d+)\b",
                                    asked)]
     points += [(int(f["n"]), rf"(?<!\bnot )(?<!\bno )\b(?:more than|over)\s+(?P<m>\d+)\s+{f['unit']}s?\s+{f['how']}\b",
-                rf"(?<![\d.,]){f['n']}[\s-]+{f['unit']}", f[0])
+                rf"(?<![\d.,])(?<!more than )(?<!over ){f['n']}[\s-]+{f['unit']}", f[0])
                for f in re.finditer(r"(?i)\b(?P<n>\d+)\s+(?P<unit>minute|hour|day|week)s?\s+(?P<how>late|overdue|early)\b", asked)]
     if not points:
         return False
@@ -1593,7 +1594,8 @@ def other_point(claim, question, passage):
             # "Let in unless more than 10 minutes late" is the rule for 5 minutes, too.
             holds = _excepted(n, rule, sentence, said, condition) if over else None
             found = re.search(rf"(?i){rule}", sentence)
-            if not found or ELSE.search(sentence) or holds:
+            # An "unless" rule that was read and does not hold stays so, whatever follows it.
+            if not found or holds or holds is None and ELSE.search(sentence):
                 break
             stated = not refused and re.search(rf"(?<![\d.,]){found['m']}(?!\d)", said)
             if stated or holds is None and int(found["m"]) - n < (0 if over else 1):

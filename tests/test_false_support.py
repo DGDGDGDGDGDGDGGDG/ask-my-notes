@@ -317,6 +317,27 @@ class LimitsAndScalesThatStillHold(unittest.TestCase):
                  "Unless you have a note, if you are more than 10 minutes late you must wait outside.")):
             self.assertGreaterEqual(self.label(question, answer, text), MIN_SUPPORT, question)
 
+    def test_an_answer_that_opens_with_no_and_a_rule_with_two_halves(self):
+        fined = "No penalty applies unless the assignment is more than 5 days late."
+        late = ("Late submissions are accepted unless they are more than 3 days late, "
+                "in which case they receive zero.")
+        for days, answer, text in ((2, "No penalty applies.", fined),
+                                   (5, "Late submissions receive zero.", late)):
+            question = f"What happens if my assignment is {days} days late?"
+            self.assertGreaterEqual(self.label(question, answer, text), MIN_SUPPORT, question)
+        question = "What happens if my assignment is 6 days late?"
+        self.assertLess(self.label(question, "No penalty applies.", fined), MIN_SUPPORT)
+
+    def test_a_rule_at_its_own_limit_or_followed_by_after_which(self):
+        deducted = "No penalty is applied unless the report is more than 3 days late, after which 20% is deducted."
+        for days, answer, text in (
+                (5, "No penalty is applied.", deducted),
+                (1, "20% is deducted.", deducted),
+                (1, "Submissions lose 10%.", "Submissions are not penalised unless they are more than "
+                                             "1 day late, in which case they lose 10%.")):
+            question = f"What happens if my report is {days} day{'s' if days > 1 else ''} late?"
+            self.assertLess(self.label(question, answer, text), MIN_SUPPORT, question)
+
 
 if __name__ == "__main__":
     unittest.main()
