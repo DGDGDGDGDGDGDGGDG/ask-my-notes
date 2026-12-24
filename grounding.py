@@ -1076,17 +1076,33 @@ _EXTREMES = [pair.split("/") for pair in (
     "longest/shortest best/worst hottest/coldest warmest/coolest oldest/newest oldest/youngest "
     "strongest/weakest easiest/hardest heaviest/lightest earliest/latest widest/narrowest "
     "thickest/thinnest cheapest/costliest most/least most/fewest maximum/minimum quickly/slowly "
-    "rapidly/slowly quick/slow").split()]
+    "rapidly/slowly quick/slow driest/wettest finest/coarsest softest/hardest furthest/nearest "
+    "farthest/nearest").split()]
 
 
 def turned_extreme(claim, passage):
     """True if the answer has "slowest", "quickly" and the like where the passage has only the
-    opposite: an end of a scale that the page does not speak of."""
+    opposite, and no statement free of that opposite says the rest of the answer: "Clay soil
+    drains slowest" from a page on which only the sandy soil is said to drain. The opposite
+    may well be about something else ("maximum 4 hours" from "up to 4 hours" beside "minimum
+    1 hour"), so a statement that holds the answer's other words, or its numbers, will do."""
     def words(text):
         return set(tokens(re.sub(r"(?i)\bat\s+(?:least|most)\b", " ", text)))
     said, held = words(claim), words(passage)
-    return any(one in said and one not in held and other in held
-               for pair in _EXTREMES for one, other in (pair, pair[::-1]))
+    opposites = {other for pair in _EXTREMES for one, other in (pair, pair[::-1])
+                 if one in said and one not in held and other in held}
+    if not opposites:
+        return False
+    rest = set(stems(claim)) - set(stems(" ".join(word for pair in _EXTREMES for word in pair)))
+    numbers = figures(claim)
+    for heading, text, _ in statements(passage)[1]:
+        statement = f"{heading}. {text}"
+        if words(statement) & opposites:
+            continue
+        found = set(stems(statement))
+        if rest and rest <= found or numbers and numbers <= figures(statement) and (rest - numbers) & found:
+            return False
+    return True
 
 
 def mislabelled(claim, question, passage):
@@ -1395,7 +1411,7 @@ def not_a_length(claim, question, passage):
 _ABOVE = (r"above|over|beyond|past|more than|greater than|higher than|hotter than|longer than|"
           r"exceed(?:s|ed|ing)?|at least|no less than|not less than|not under|>=|>|\u2265")
 _BELOW = (r"below|under|less than|lower than|fewer than|colder than|shorter than|up to|at most|"
-          r"no more than|not more than|<=|<|\u2264")
+          r"no more than|not more than|within|<=|<|\u2264")
 _AMOUNT = r"(?<![\w.,])-?\d+(?:[.,]\d+)*"
 _AFTER_NUMBER = r"(?:\s*(?P<unit>\u00b0\s?[CF]|%|[A-Za-z]+))?"
 LIMIT_BEFORE = re.compile(rf"(?<![A-Za-z])(?:(?P<below>{_BELOW})|{_ABOVE}|(?P<when>after|(?P<early>before)))"
@@ -1453,11 +1469,40 @@ def _same_measure(unit, other):
     return unit is None or other is None or unit == other
 
 
+# "At least 5 must sign up or the class is cancelled" also says what happens to fewer.
+ELSE = re.compile(r"(?i)\b(?:otherwise|after\s+which|or\s+(?:else|the|you|your|it|they))\b")
+# A number that only says where something is.
+REFERENCE = re.compile(r"(?i)\b(?:page|slide|chapter|section|step|week|lecture)\s*$")
+
+
+def _between(passage, unit):
+    """The passage's numbers that could be another limit on the scale counted in unit."""
+    text = _in_digits(plain(passage))
+    found = []
+    for number in re.finditer(rf"(?P<number>{_AMOUNT}){_AFTER_NUMBER}", text):
+        if not REFERENCE.search(text[:number.start()]) and _same_measure(unit, _measure(number["unit"])):
+            found.append(float(_number(number["number"].replace(",", ""))))
+    return found
+
+
+def _next_whole(sentence, side, number):
+    """Whether "more than 4" meets the sentence's "5 or more" or "at least 5"."""
+    if number != int(number):
+        return False
+    after = int(number) + side
+    words = r"more|higher|above|over|greater" if side > 0 else r"less|fewer|lower|below|under"
+    lead = r"at least" if side > 0 else r"at most|up to|no more than"
+    return re.search(rf"(?i)(?<![\d.,]){after}(?![\d.,]\d)(?:\s+[a-z]+)?\s+or\s+(?:{words})\b"
+                     rf"|\b(?:{lead})\s+{after}(?![\d.,]\d)", _in_digits(plain(sentence))) is not None
+
+
 def other_limit(claim, question, passage):
     """Whether the question asks about one limit and the sentence the answer comes from gives
-    another: "What happens above 60 degrees?" answered from "Above 70 degrees it scalds". A
-    limit inside the one the page gives will do ("above 80" from "Above 70"), unless the page
-    gives a number in between."""
+    another: "What happens above 60 degrees?" answered from "Above 70 degrees it scalds". These
+    will do: an answer that itself states the sentence's limit, so the student sees it; a limit
+    inside the one the page gives ("above 80" from "Above 70") with no number of that scale in
+    between; the other side of the same number where the sentence says what happens otherwise;
+    and "more than 4" for "5 or more"."""
     asked = limits(question)
     if not asked:
         return False
@@ -1465,18 +1510,43 @@ def other_limit(claim, question, passage):
     sentences = [f"{heading}. {text}" for heading, text, _ in statements(passage)[1]]
     held = [len(said & set(stems(sentence))) for sentence in sentences]
     best = [s for s, shared in zip(sentences, held) if shared and shared == max(held)]
-    numbers = [float(_number(n.replace(",", ""))) for n in re.findall(_AMOUNT, _in_digits(plain(passage)))]
+    stated = set(limits(claim))
 
     def given(sentence, side, number, unit):
         found = [limit for limit in limits(sentence) if _same_measure(unit, limit[2])]
-        if not found:
-            return True  # nothing here to compare
-        return any(s == side and (other == number or side * (number - other) > 0
-                                  and not any(0 < side * (n - other) <= side * (number - other)
-                                              for n in numbers))
-                   for s, other, _ in found)
+        if not found or stated & set(found):
+            return True
+        numbers = _between(passage, unit or found[0][2])
+        return (_next_whole(sentence, side, number)
+                or any(other == number if s == side and other == number else
+                       s == side and side * (number - other) > 0
+                       and not any(0 < side * (n - other) <= side * (number - other) for n in numbers)
+                       or s != side and other == number and ELSE.search(sentence) is not None
+                       for s, other, _ in found))
 
     return bool(best) and not any(all(given(sentence, *limit) for limit in asked) for sentence in best)
+
+
+# "Above 10", which leaves 10 itself out.
+STRICTLY = (r"(?:above|over|beyond|past|more than|greater than|higher than|longer than|exceed(?:s|ed|ing)?|"
+            r"below|under|less than|lower than|fewer than|shorter than)")
+
+
+def at_the_edge(claim, question, passage):
+    """Whether "yes" is said of the very number that the page's limit leaves out: "Is it blocked
+    at 10 dollars?" where it is blocked once fines exceed 10 dollars."""
+    if not YES_OR_NO.match(question) or not AGREES.match(claim):
+        return False
+    asked, page = _in_digits(plain(question)), _in_digits(plain(passage))
+    for found in re.finditer(rf"(?i)\b(?:at|for|with|on)\s+(?:exactly\s+)?[$\u00a3\u20ac]?(?P<n>{_AMOUNT})(?![\d])", asked):
+        n = re.escape(found["n"])
+        end = r"(?![\d]|[.,]\d)"
+        if (re.search(rf"(?i)\b{STRICTLY}\s+[$\u00a3\u20ac]?{n}{end}", page)
+                and not re.search(rf"(?i)\b(?:at least|at most|up to|from|no (?:more|less|fewer) than)\s+{n}{end}"
+                                  rf"|(?<![\d.,]){n}{end}(?:\s+[a-z]+)?\s+(?:or|and)\s+(?:more|less|above|over|below|under|higher|lower|fewer)\b"
+                                  rf"|\bnot\s+{STRICTLY}\s+{n}{end}", page)):
+            return True
+    return False
 
 
 def _turned(claim, passage):
@@ -1608,6 +1678,7 @@ def support(answer, question, results, typed=None, beside=True):
             or not summed and misplaced_number(claim, question, passage["text"])
             or not_a_length(_claim(answer), question, passage["text"])
             or other_limit(claim, question, passage["text"])
+            or at_the_edge(claim, question, passage["text"])
             or turned_extreme(claim, passage["text"])
             or unconfirmed(claim, question, passage["text"])
             or circular(claim, question) or short_list(claim, question, passage["text"])
@@ -1696,7 +1767,8 @@ def unbacked(answer, question, results, typed=None):
             reasons.append("not")
         if (misplaced_number(claim, question, passage["text"])
                 or not_a_length(_claim(answer), question, passage["text"])
-                or other_limit(claim, question, passage["text"])):
+                or other_limit(claim, question, passage["text"])
+                or at_the_edge(claim, question, passage["text"])):
             reasons.append("pairing")
         if unconfirmed(claim, question, passage["text"]):
             reasons.append("premise")
