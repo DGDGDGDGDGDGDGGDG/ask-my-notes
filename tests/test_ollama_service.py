@@ -22,6 +22,9 @@ class Simulated(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
+        pid = mock.patch.object(os, "getpid", return_value=3000)  # a real one could be a made-up one
+        pid.start()
+        self.addCleanup(pid.stop)
         self.processes = {os.getpid(): 1}  # process id -> creation time
         self.running = False
         self.killed, self.launched = [], []
