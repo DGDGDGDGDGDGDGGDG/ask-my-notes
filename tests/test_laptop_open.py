@@ -75,5 +75,20 @@ class ThinPages(unittest.TestCase):
         self.assertEqual([n.get("quoted") for n in lines], [None])
 
 
+class NamedAgain(unittest.TestCase):
+    ASKED = "How do I check whether a loaf counts as proved?"
+
+    def test_the_name_said_again_after_the_subject(self):
+        for said in ("A loaf is PROVED in minutes and in hours.", "The loaf is proved.",
+                     "The loaf can be proved in a warm room."):
+            self.assertTrue(circular(said, self.ASKED), said)
+
+    def test_an_answer_that_says_how(self):
+        for said in ("A loaf is proved when it springs back.", "A loaf is proved if a dent fills slowly.",
+                     "A loaf is proved in that a dent fills slowly.", "A loaf is proved in size once it doubles.",
+                     "A loaf is proved with a finger test.", "A dent that fills slowly is proof."):
+            self.assertFalse(circular(said, self.ASKED), said)
+
+
 if __name__ == "__main__":
     unittest.main()
