@@ -20,7 +20,8 @@ from grounding import MIN_SUPPORT, support
 from ollama_service import ollama
 
 SETS = [ROOT / "tests/fixtures" / name for name in (
-    "label_cases.json", "heldout_cases.json", "heldout_right_cases.json", "review_cases.json")]
+    "label_cases.json", "heldout_cases.json", "heldout_right_cases.json", "review_cases.json",
+    "restated_cases.json")]
 
 
 def cases(path):

@@ -1283,9 +1283,14 @@ def _claim(answer):
     return re.sub(r"(?m)^\s*\d+[.)]\s", _blank, claim)  # list numbering is not a claim
 
 
-# "Release 1.1 = All Must-Haves + some Should-Haves": a line that sets a name equal to a sum.
-FORMULA = re.compile(r"(?m)^\W*([A-Za-z][\w .-]*?)\s+=\s+([A-Za-z][^=\n]*?(?:\s\+\s[^=+\n]+)*?)\s*\.?$")
+# "Spring bed = All early seeds + some herbs": a line setting a name equal to a sum. Words
+# only, so that a line with any other sign is not read as a sum.
+_TERM = r"[A-Za-z]\w*(?:[.'\u2019-]\w+)*(?: \w+(?:[.'\u2019-]\w+)*)*"
+FORMULA = re.compile(rf"({_TERM}) = ({_TERM}(?: \+ {_TERM})*)\.?")
 IS_MADE_OF = r"(?:includes|equals|is|is\s+made(?:\s+up)?\s+of|consists\s+of)"
+# A page with any of these may be showing a sum in order to say it is not so.
+DOUBTED = re.compile(r"\b(?:wrong|mistakes?|incorrect|false|myths?|avoid|bad|old|previous|"
+                     r"former|outdated|draft)\b", re.I)
 
 
 def _said(text):
@@ -1293,36 +1298,78 @@ def _said(text):
     return " ".join(re.findall(r"\w+(?:[.'\u2019-]\w+)*", text.replace("+", " plus ").casefold()))
 
 
+def _sums(passage):
+    """{name: parts} for the formula lines that can be trusted: whole on their line, the
+    name set once, on a page that neither denies nor doubts anything."""
+    if NEGATION.search(passage) or DOUBTED.search(passage):
+        return {}
+    lines = [BULLET.sub("", line.strip()) for line in passage.split("\n") if line.strip()]
+    found = {}
+    for i, line in enumerate(lines):
+        if not (sum_ := FORMULA.fullmatch(line)):
+            continue
+        # What follows must be another such line or a sentence, not the rest of this one.
+        after = lines[i + 1] if i + 1 < len(lines) else ""
+        if not after or FORMULA.fullmatch(after) or (after[0].isupper() and after[-1] in ".!?"):
+            found[_said(sum_[1])] = _said(sum_[2])
+    return found
+
+
 def formula(claim, question, passage):
-    """True if the answer is one formula line of the passage put into words and nothing else,
-    to a question that asks what that line's left side is made of, or which name equals its
-    right side. The slide's "=" and "+" are then not words that the answer made up."""
+    """True if the answer is one sum from the passage put into words and nothing else, to a
+    question that asks what its name is made of, or which name equals the whole of it. The
+    slide's "=" and "+" are then not words that the answer made up. The question may open
+    only with "After" another name the page sets: any other opening may ask about something
+    else."""
     asked, told = _said(question), _said(claim)
-    for name, parts in FORMULA.findall(passage):
-        name, parts = re.escape(_said(name)), re.escape(_said(parts))
-        made_of = (rf"\bwhat (?:goes into|is in|is|does) (?:the )?{name}"
-                   rf"(?: (?:made (?:up )?of|include|consist of|equal))?$")
-        which = rf"\bwhich \w+ {IS_MADE_OF} {parts}$"
-        if ((re.search(made_of, asked) or re.search(which, asked))
-                and re.fullmatch(rf"{name} {IS_MADE_OF} {parts}", told)):
+    sums = _sums(passage)
+    every = [_said(line.partition("=")[0]) for line in passage.split("\n") if "=" in line]
+    for name, parts in sums.items():
+        if every.count(name) != 1 or " plus " not in parts:
+            continue
+        opening = "".join(rf"|after (?:the )?{re.escape(other)} " for other in every if other != name)
+        made_of = (rf"(?:{opening[1:] or '(?!)'})?what (?:goes into|is in|is|does) (?:the )?{re.escape(name)}"
+                   rf"(?: (?:made (?:up )?of|include|consist of|equal))?")
+        which = rf"which \w+ {IS_MADE_OF} {re.escape(parts)}"
+        if ((re.fullmatch(made_of, asked) or re.fullmatch(which, asked))
+                and re.fullmatch(rf"{re.escape(name)} {IS_MADE_OF} {re.escape(parts)}", told)):
             return True
     return False
 
 
-def _reworded(claim, passage):
+def _turned(claim, passage):
+    """Where "but rather" stands in "S is not X but rather Y", if the passage says of S, in
+    two sentences running, "It is not X. It is Y." Otherwise None."""
+    said = re.fullmatch(r"\W*(?P<s>.+?) is not (?P<x>.+?) (?P<turn>but (?:rather|instead)) "
+                        r"(?P<y>.+?)\W*", claim, re.I)
+    if not said:
+        return None
+    s, x, y = (_said(said[name]) for name in "sxy")
+    sentences = re.split(r"(?<=[.!?])\s+", passage)
+    for before, denial, told in zip(sentences, sentences[1:], sentences[2:]):
+        # "It" is S only when the sentence before the denial is about S.
+        about = any(_said(line).startswith(f"{s} is ") for line in before.split("\n"))
+        if about and _said(denial) == f"it is not {x}" and _said(told) == f"it is {y}":
+            return said.span("turn")
+    return None
+
+
+def _reworded(claim, question, passage):
     """The claim with blanks for wording that says nothing more than the passage does:
-    "not X but rather Y" where the passage denies that same X, and "3-4 people" where it
-    says "groups of 3-4"."""
-    denied = set(re.findall(rf"(?:\bnot\b|n['\u2019]t\b){SET_ASIDE}", passage.casefold()))
-    turn = re.search(r"\bbut\s+(?:rather|instead)\b", claim, re.I)
-    if turn:
-        before = set(re.findall(rf"(?:\bnot\b|n['\u2019]t\b){SET_ASIDE}", claim[:turn.start()].casefold()))
-        after = set(re.findall(r"\w+", claim[turn.end():].casefold()))
-        if before and before <= denied and not after & denied:
-            claim = claim[:turn.start()] + _blank(turn) + claim[turn.end():]
-    for size in re.findall(r"(?i)\bgroups\s+of\s+(\d+(?:\s*[-\u2013]\s*\d+)?)(?=\s*(?:[.,;:)]|$))", passage, re.M):
-        claim = re.sub(rf"(?i)(\bgroups\b[^.]*?(?<![\d.-]){re.escape(size)}\s+)(people)\b",
-                       lambda m: m[1] + " " * len(m[2]), claim)
+    "but rather" (see _turned), and "people" in "6-7 people" where how big the groups are
+    is asked and the page's one word on it is the line "Form groups of 6-7."."""
+    if turn := _turned(claim, passage):
+        claim = claim[:turn[0]] + " " * (turn[1] - turn[0]) + claim[turn[1]:]
+    formed = re.findall(r"(?im)^\W*(?:form|get into|work in) groups of (\d+(?:\s*[-\u2013]\s*\d+)?)\s*\.?$",
+                        passage)
+    numbered = [line for line in passage.split("\n") if re.search(r"(?i)\bgroups?\b", line) and re.search(r"\d", line)
+                and not re.match(r"(?i)\W*activity \d+\b", line)]
+    if (len(formed) == 1 and len(numbered) == 1
+            and re.match(r"(?i)\W*how (?:big|large) (?:should|must|are) (?:the )?groups\b", question)):
+        said = re.fullmatch(rf"(?i)(\W*(?:the )?groups (?:should be|must be|are) {re.escape(formed[0])} )"
+                            r"(people)(\W*)", claim)
+        if said:
+            claim = said[1] + " " * len(said[2]) + said[3]
     return claim
 
 
@@ -1365,7 +1412,7 @@ def _compare(answer, question, results, typed):
                 len(asked & {w[:4] for w in words}))
 
     passage = max((p for _, p in results), key=score)
-    claim = _reworded(claim, passage["text"])
+    claim = _reworded(claim, question, passage["text"])
     new = (new & set(stems(claim))) or new
     # A number with a unit must have that unit in this passage: the question or another
     # passage saying "30 ms" or "30 min" proves nothing about it.
@@ -1406,14 +1453,15 @@ def support(answer, question, results, typed=None, beside=True):
     complete, share = _share(new, needed, passage)
     if not complete or renamed:
         return 0.0, passage
-    if formula(claim, question, printed(passage)):
-        return 1.0, passage
-    if (negated(claim, question, passage["text"]) or misplaced_number(claim, question, passage["text"])
+    # A sum put into words excuses the words and numbers the signs stand for, and no more.
+    summed = formula(claim, question, printed(passage))
+    if (negated(claim, question, passage["text"])
+            or not summed and misplaced_number(claim, question, passage["text"])
             or unconfirmed(claim, question, passage["text"])
             or circular(claim, question) or short_list(claim, question, passage["text"])
             or mixed(claim, question, passage["text"], beside)):
         return 0.0, passage
-    return share, passage
+    return 1.0 if summed else share, passage
 
 
 def correction_used(reply, question, results, marked=lambda p: p.get("corrected")):
