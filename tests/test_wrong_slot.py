@@ -34,6 +34,15 @@ class WrongSlot(unittest.TestCase):
                     self.assertTrue(backed(text, question, right))
                     self.assertFalse(backed(text, question, wrong))
 
+    def test_a_phrase_before_the_question(self):
+        text, right, wrong = LAYOUTS["lines"]
+        for question in ("In the scenario format, what goes after When?",
+                         "For a scenario what do you write after When?",
+                         "According to the notes, what is written after When?"):
+            with self.subTest(question=question):
+                self.assertTrue(backed(text, question, right))
+                self.assertFalse(backed(text, question, wrong))
+
     def test_the_whole_pattern_is_not_rejected(self):
         self.assertTrue(backed(LAYOUTS["lines"][0], "What goes after When?",
                                "When the action is taken, then the expected outcome."))
