@@ -1496,6 +1496,80 @@ def _next_whole(sentence, side, number):
                      rf"|\b(?:{lead})\s+{after}(?![\d.,]\d)", _in_digits(plain(sentence))) is not None
 
 
+def _sources(claim, passage):
+    """The statements, each under its heading, that share the most words with the claim."""
+    said = set(stems(claim))
+    sentences = [f"{heading}. {text}" for heading, text, _ in statements(passage)[1]]
+    held = [len(said & set(stems(sentence))) for sentence in sentences]
+    return [s for s, shared in zip(sentences, held) if shared and shared == max(held)]
+
+
+# Units that are easily taken for each other, each written its usual ways.
+_RIVALS = ((r"(?:kg|kilos?|kilograms?)", r"(?:lbs?)"),
+           (r"(?:km|kilomet(?:er|re)s?)", r"(?:miles?)"),
+           (r"(?:m|met(?:er|re)s?)", r"(?:feet|foot|ft)"),
+           (r"(?:cm|centimet(?:er|re)s?)", r"(?:inch(?:es)?)"),
+           (r"(?:\u00b0\s?C|degrees\s+(?:C|Celsius))", r"(?:\u00b0\s?F|degrees\s+(?:F|Fahrenheit))"))
+
+
+def _measured(number, unit, text):
+    return re.search(rf"(?i)(?<![\d.,]){re.escape(number)}[\s-]*{unit}(?![a-z])", text) is not None
+
+
+def swapped_order(claim, question):
+    """Whether "yes" answers "before the last frost?" with "after the last frost", or the
+    other way round."""
+    if not YES_OR_NO.match(question) or not AGREES.match(claim):
+        return False
+    then = r"(?i)\b(before|after)\s+((?:\w+\s+){0,2}\w+)"
+    asked, said = ({(w.lower(), _said(what)) for w, what in re.findall(then, text)} for text in (question, claim))
+    return any((("after" if word == "before" else "before"), what) in said and (word, what) not in said
+               for word, what in asked)
+
+
+def other_point(claim, question, passage):
+    """Whether the answer takes a rule for something the question does not ask about: 5 kg
+    answered from a rule for 5 lb; "after week 4" from what happens after week 9; "5 minutes
+    late" from what happens when more than 10 minutes late. An answer that states the page's
+    own figure is left alone, as the student sees it, unless a yes or no rests on it."""
+    asked, page, said = (_in_digits(plain(text)) for text in (question, passage, claim))
+    verdict = re.match(r"(?i)\W*(yes|no)\b", said)
+    # "No, you cannot" to "Can I, 5 minutes late?" is wrong however well the rule is quoted.
+    refused = verdict and verdict[1].lower() == "no" and re.match(r"(?i)\W*(?:can|could|may)\b", asked)
+    for pair in _RIVALS:
+        for unit, rival in (pair, pair[::-1]):
+            for found in re.finditer(rf"(?i)(?<![\d.,])(\d+(?:\.\d+)?)[\s-]*{unit}(?![a-z])", asked):
+                n = found[1]
+                if _measured(n, rival, page) and not _measured(n, unit, page) and (verdict or not _measured(n, rival, said)):
+                    return True
+    # (what is asked, the same as the page's rule would put it, the side of the number it is on)
+    points = [(int(f["n"]), rf"\b{f['side']}\s+{f['what']}\s+(?P<m>\d+)", 1 if f["side"].lower() == "after" else -1,
+               rf"\b{f['side']}\s+{f['what']}\s+{f['n']}(?!\d)")
+              for f in re.finditer(r"(?i)\b(?P<side>after|before)\s+(?P<what>week|chapter|lecture|step)\s+(?P<n>\d+)\b", asked)]
+    points += [(int(f["n"]), rf"\bmore than\s+(?P<m>\d+)\s+{f['unit']}s?\s+{f['how']}\b", 1,
+                rf"(?<![\d.,]){f['n']}[\s-]+{f['unit']}")
+               for f in re.finditer(r"(?i)\b(?P<n>\d+)\s+(?P<unit>minute|hour|day|week)s?\s+(?P<how>late|overdue|early)\b", asked)]
+    if not points:
+        return False
+    best = _sources(claim, passage)
+    for n, rule, side, own in points:
+        # The page says something of the number asked, or says what happens otherwise.
+        if not best or re.search(rf"(?i){own}", page):
+            continue
+        others = []
+        for sentence in best:
+            sentence = _in_digits(plain(sentence))
+            found = re.search(rf"(?i){rule}", sentence)
+            if not found or ELSE.search(sentence):
+                break
+            others.append(found["m"])
+        else:
+            if all(side * (int(m) - n) >= (0 if "more than" in rule else 1)
+                   and (refused or not re.search(rf"(?<![\d.,]){m}(?![\d])", said)) for m in others):
+                return True
+    return False
+
+
 def other_limit(claim, question, passage):
     """Whether the question asks about one limit and the sentence the answer comes from gives
     another: "What happens above 60 degrees?" answered from "Above 70 degrees it scalds". These
@@ -1506,10 +1580,7 @@ def other_limit(claim, question, passage):
     asked = limits(question)
     if not asked:
         return False
-    said = set(stems(claim))
-    sentences = [f"{heading}. {text}" for heading, text, _ in statements(passage)[1]]
-    held = [len(said & set(stems(sentence))) for sentence in sentences]
-    best = [s for s, shared in zip(sentences, held) if shared and shared == max(held)]
+    best = _sources(claim, passage)
     stated = set(limits(claim))
 
     def given(sentence, side, number, unit):
@@ -1534,7 +1605,8 @@ STRICTLY = (r"(?:above|over|beyond|past|more than|greater than|higher than|longe
 
 def at_the_edge(claim, question, passage):
     """Whether "yes" is said of the very number that the page's limit leaves out: "Is it blocked
-    at 10 dollars?" where it is blocked once fines exceed 10 dollars."""
+    at 10 dollars?" where it is blocked once fines exceed 10 dollars. Not so where another
+    statement gives the number itself, with all that is asked and answered."""
     if not YES_OR_NO.match(question) or not AGREES.match(claim):
         return False
     asked, page = _in_digits(plain(question)), _in_digits(plain(passage))
@@ -1544,7 +1616,21 @@ def at_the_edge(claim, question, passage):
         if (re.search(rf"(?i)\b{STRICTLY}\s+[$\u00a3\u20ac]?{n}{end}", page)
                 and not re.search(rf"(?i)\b(?:at least|at most|up to|from|no (?:more|less|fewer) than)\s+{n}{end}"
                                   rf"|(?<![\d.,]){n}{end}(?:\s+[a-z]+)?\s+(?:or|and)\s+(?:more|less|above|over|below|under|higher|lower|fewer)\b"
-                                  rf"|\bnot\s+{STRICTLY}\s+{n}{end}", page)):
+                                  rf"|\bnot\s+{STRICTLY}\s+{n}{end}", page)
+                and not _stated_at(n + end, set(stems(question)) | set(stems(AGREES.sub("", claim))), passage)):
+            return True
+    return False
+
+
+def _stated_at(number, words, passage):
+    """Whether one statement gives the number, not as a limit that leaves it out, and holds
+    all the words: "Parking is free for 2 hours." beside "Stays over 2 hours cost 3 dollars." """
+    for heading, text, _ in statements(passage)[1]:
+        line = _in_digits(plain(f"{heading}. {text}"))
+        if (re.search(rf"(?<![\d.,]){number}", line)
+                and not re.search(rf"(?i)\b{STRICTLY}\s+[$\u00a3\u20ac]?{number}", line)
+                and not re.search(r"(?i)\b(?:not|no|never)\b|n't\b", line)
+                and words <= set(stems(line))):
             return True
     return False
 
@@ -1679,6 +1765,8 @@ def support(answer, question, results, typed=None, beside=True):
             or not_a_length(_claim(answer), question, passage["text"])
             or other_limit(claim, question, passage["text"])
             or at_the_edge(claim, question, passage["text"])
+            or other_point(claim, question, passage["text"])
+            or swapped_order(claim, question)
             or turned_extreme(claim, passage["text"])
             or unconfirmed(claim, question, passage["text"])
             or circular(claim, question) or short_list(claim, question, passage["text"])
@@ -1768,7 +1856,9 @@ def unbacked(answer, question, results, typed=None):
         if (misplaced_number(claim, question, passage["text"])
                 or not_a_length(_claim(answer), question, passage["text"])
                 or other_limit(claim, question, passage["text"])
-                or at_the_edge(claim, question, passage["text"])):
+                or at_the_edge(claim, question, passage["text"])
+                or other_point(claim, question, passage["text"])
+                or swapped_order(claim, question)):
             reasons.append("pairing")
         if unconfirmed(claim, question, passage["text"]):
             reasons.append("premise")

@@ -250,6 +250,37 @@ class LimitsAndScalesThatStillHold(unittest.TestCase):
                  "Sandy soil drains fastest. Clay soil holds water.")):
             self.assertLess(self.label(question, answer, text), MIN_SUPPORT, question)
 
+    def test_a_yes_where_the_page_states_the_number_itself(self):
+        self.assertGreaterEqual(self.label(
+            "Is parking free for 2 hours?", "Yes, parking is free for 2 hours.",
+            "Parking is free for 2 hours. Stays over 2 hours cost 3 dollars."), MIN_SUPPORT)
+
+    def test_a_rule_for_something_else(self):
+        for question, answer, text in (
+                ("What happens above 5 kg?", "A fee applies.", "A fee applies above 5 lb."),
+                ("What happens after week 4?", "The project is due.",
+                 "The quiz is in week 4. The project is due after week 9."),
+                ("What happens if I am 5 minutes late?", "You are not let in.",
+                 "If you are more than 10 minutes late you are not let in."),
+                ("Can I join if I am 5 minutes late?",
+                 "No, you cannot join because if you are more than 10 minutes late you cannot join.",
+                 "If you are more than 10 minutes late you cannot join."),
+                ("Can I use a 20 feet hose?", "Yes, hoses may be up to 20 metres long.",
+                 "Hoses may be up to 20 metres long."),
+                ("Are beans sown before the last frost?", "Yes, beans are sown after the last frost.",
+                 "Beans are sown after the last frost.")):
+            self.assertLess(self.label(question, answer, text), MIN_SUPPORT, question)
+
+    def test_a_rule_that_covers_what_is_asked(self):
+        for question, answer, text in (
+                ("Are beans sown after the last frost?", "Yes, beans are sown after the last frost.",
+                 "Beans are sown after the last frost."),
+                ("What happens above 5 kg?", "A fee applies.", "A fee applies above 5 kg (11 lb)."),
+                ("What happens after week 10?", "The project is due.", "The project is due after week 9."),
+                ("What happens if I am 15 minutes late?", "You are not let in.",
+                 "If you are more than 10 minutes late you are not let in.")):
+            self.assertGreaterEqual(self.label(question, answer, text), MIN_SUPPORT, question)
+
 
 if __name__ == "__main__":
     unittest.main()
