@@ -221,5 +221,35 @@ class Extremes(unittest.TestCase):
             self.assertGreaterEqual(share(claim, self.PAGE, "Which soil?"), MIN_SUPPORT, claim)
 
 
+class LimitsAndScalesThatStillHold(unittest.TestCase):
+    def label(self, question, answer, text):
+        return share(answer, {"source": "a.pdf", "page": 1, "needs_check": False, "text": text}, question)
+
+    def test_right_answers(self):
+        for question, answer, text in (
+                ("What happens if fewer than 5 sign up?", "The class is cancelled.",
+                 "At least 5 must sign up or the class is cancelled."),
+                ("Can I borrow more than one book?", "Yes, you can borrow up to 10 books.",
+                 "You can borrow up to 10 books."),
+                ("What do groups of more than 4 do?", "They book room B.", "Groups of 5 or more book room B."),
+                ("What is the maximum booking?", "The maximum booking is 4 hours.",
+                 "The minimum booking is 1 hour. You may book up to 4 hours."),
+                ("Which paint dries slowest?", "Oil paint dries slowest.",
+                 "Oil paint takes longer to dry than any other. Acrylic dries fastest.")):
+            self.assertGreaterEqual(self.label(question, answer, text), MIN_SUPPORT, question)
+
+    def test_wrong_answers(self):
+        for question, answer, text in (
+                ("Is borrowing blocked at 10 dollars?", "Yes, borrowing is blocked once fines exceed 10 dollars.",
+                 "Borrowing is blocked once fines exceed 10 dollars."),
+                ("What happens within 60 minutes?", "The clay cracks.",
+                 "Leave it 60 minutes. Within 90 minutes the clay cracks."),
+                ("Which grade is finest?", "Grade 40 is the finest.",
+                 "Grade 40 is the coarsest. Grade 400 is used last."),
+                ("Which soil drains slowest?", "Clay soil drains slowest.",
+                 "Sandy soil drains fastest. Clay soil holds water.")):
+            self.assertLess(self.label(question, answer, text), MIN_SUPPORT, question)
+
+
 if __name__ == "__main__":
     unittest.main()
