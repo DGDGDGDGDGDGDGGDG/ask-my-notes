@@ -1070,6 +1070,25 @@ def turned_comparison(claim, passage):
     return turned
 
 
+# "Drains slowest" is not said by a page that says which soil "drains fastest".
+_EXTREMES = [pair.split("/") for pair in (
+    "fastest/slowest quickest/slowest highest/lowest largest/smallest biggest/smallest "
+    "longest/shortest best/worst hottest/coldest warmest/coolest oldest/newest oldest/youngest "
+    "strongest/weakest easiest/hardest heaviest/lightest earliest/latest widest/narrowest "
+    "thickest/thinnest cheapest/costliest most/least most/fewest maximum/minimum quickly/slowly "
+    "rapidly/slowly quick/slow").split()]
+
+
+def turned_extreme(claim, passage):
+    """True if the answer has "slowest", "quickly" and the like where the passage has only the
+    opposite: an end of a scale that the page does not speak of."""
+    def words(text):
+        return set(tokens(re.sub(r"(?i)\bat\s+(?:least|most)\b", " ", text)))
+    said, held = words(claim), words(passage)
+    return any(one in said and one not in held and other in held
+               for pair in _EXTREMES for one, other in (pair, pair[::-1]))
+
+
 def mislabelled(claim, question, passage):
     """True if the answer only names terms, and names one that is not the term whose "Term: ..."
     description holds the question's words: "Fast and Cheap" for the line "Fast & Small: ..."
@@ -1589,6 +1608,7 @@ def support(answer, question, results, typed=None, beside=True):
             or not summed and misplaced_number(claim, question, passage["text"])
             or not_a_length(_claim(answer), question, passage["text"])
             or other_limit(claim, question, passage["text"])
+            or turned_extreme(claim, passage["text"])
             or unconfirmed(claim, question, passage["text"])
             or circular(claim, question) or short_list(claim, question, passage["text"])
             or mixed(claim, question, passage["text"], beside)):
@@ -1672,7 +1692,7 @@ def unbacked(answer, question, results, typed=None):
     if not complete:
         reasons.append("carried")
     if complete and not made_up and not seen and not renamed and share >= MIN_SUPPORT:
-        if negated(claim, question, passage["text"]):
+        if negated(claim, question, passage["text"]) or turned_extreme(claim, passage["text"]):
             reasons.append("not")
         if (misplaced_number(claim, question, passage["text"])
                 or not_a_length(_claim(answer), question, passage["text"])

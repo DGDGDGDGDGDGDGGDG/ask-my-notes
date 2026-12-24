@@ -209,5 +209,17 @@ class OtherLimits(unittest.TestCase):
                                     MIN_SUPPORT, page)
 
 
+class Extremes(unittest.TestCase):
+    PAGE = {"source": "a.pdf", "page": 1, "needs_check": False,
+            "text": "Sandy soil drains fastest. Clay soil holds the most water and warms slowly."}
+
+    def test_the_other_end_of_a_scale(self):
+        for claim in ("Clay soil drains slowest.", "Clay soil holds the least water.",
+                      "Sandy soil warms quickly."):
+            self.assertLess(share(claim, self.PAGE, "Which soil?"), MIN_SUPPORT, claim)
+        for claim in ("Sandy soil drains fastest.", "Clay soil holds the most water."):
+            self.assertGreaterEqual(share(claim, self.PAGE, "Which soil?"), MIN_SUPPORT, claim)
+
+
 if __name__ == "__main__":
     unittest.main()
