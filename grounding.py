@@ -1337,6 +1337,41 @@ def formula(claim, question, passage):
     return False
 
 
+TIMES = {"s", "min", "h", "day", "week", "month", "year"}
+# "starts after 15 mins", "is in 2 hours": when something happens.
+AHEAD = re.compile(r"(?i)\b(?:is|are|be|starts?|starting|begins?|beginning|opens?|resumes?|arrives?|due|comes?|happens?)"
+                   r"\s+(?:(?:only|about|around|roughly|approximately|another|the first|a further)\s+)?"
+                   r"(?:in|after)\s+(?:(?:only|about|around|roughly|approximately|another|the first|a further)\s+)?$")
+# "20 mins late", "30 mins before the quiz".
+BEHIND = re.compile(r"(?i)[ \t]*(?:(?P<from>before|after)|late|early|earlier|later|into|ago|from now)\b")
+# "for 20 mins after the talk", "spend 5 mins before the quiz": how long, all the same.
+LASTING = re.compile(r"(?i)\b(?:for|of|lasts?|takes?|spend|allow|give)\s+(?:(?:about|around|roughly|approximately)\s+)?$")
+SLOTS = re.compile(r"(?i)[ \t-]*(?:slot|block|part|segment|session|chunk|interval|increment)s?\b")
+
+
+def _when(text, start, end):
+    """Whether the number with a unit at start:end says when, not how long."""
+    before, after = text[:start], text[end:]
+    if AHEAD.search(before) and not SLOTS.match(after):
+        return True
+    behind = BEHIND.match(after)
+    return bool(behind) and not (behind["from"] and LASTING.search(before))
+
+
+def not_a_length(claim, question, passage):
+    """Whether "how long" is answered with a length of time that the passage gives only as a
+    start time or lateness: "lasts 15 minutes" from "starts after 15 mins"."""
+    if (not re.match(r"(?i)\W*how long\b", question)
+            or re.search(r"(?i)\b(?:until|till|before|after|wait|left|ago|late|early|have|has)\b", question)):
+        return False
+    held = {}
+    for start, end, quantity in quantities(passage):
+        held.setdefault(quantity, []).append(_when(passage, start, end))
+    return any(quantity[1] in TIMES and held.get(quantity) and all(held[quantity])
+               and not _when(claim, start, end)
+               for start, end, quantity in quantities(claim))
+
+
 def _turned(claim, passage):
     """Where "but rather" stands in "S is not X but rather Y", if the passage says of S, in
     two sentences running, "It is not X. It is Y." Otherwise None."""
@@ -1464,6 +1499,7 @@ def support(answer, question, results, typed=None, beside=True):
     summed = formula(claim, question, printed(passage))
     if (negated(claim, question, passage["text"])
             or not summed and misplaced_number(claim, question, passage["text"])
+            or not_a_length(_claim(answer), question, passage["text"])
             or unconfirmed(claim, question, passage["text"])
             or circular(claim, question) or short_list(claim, question, passage["text"])
             or mixed(claim, question, passage["text"], beside)):
@@ -1549,7 +1585,8 @@ def unbacked(answer, question, results, typed=None):
     if complete and not made_up and not seen and not renamed and share >= MIN_SUPPORT:
         if negated(claim, question, passage["text"]):
             reasons.append("not")
-        if misplaced_number(claim, question, passage["text"]):
+        if (misplaced_number(claim, question, passage["text"])
+                or not_a_length(_claim(answer), question, passage["text"])):
             reasons.append("pairing")
         if unconfirmed(claim, question, passage["text"]):
             reasons.append("premise")
