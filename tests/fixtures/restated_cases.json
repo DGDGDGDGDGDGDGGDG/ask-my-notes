@@ -1,0 +1,182 @@
+[
+ {
+  "question": "What goes into Summer bed?",
+  "answer": "Summer bed includes all early seeds plus some tall plants.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "right"
+ },
+ {
+  "question": "After the Spring bed, what goes into Summer bed?",
+  "answer": "Summer bed includes all early seeds plus some tall plants.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "right"
+ },
+ {
+  "question": "What is the Autumn bed made of?",
+  "answer": "Autumn bed consists of everything plus some root crops.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "right"
+ },
+ {
+  "question": "Which bed equals everything plus some root crops?",
+  "answer": "Autumn bed equals everything plus some root crops.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "right"
+ },
+ {
+  "question": "What is a menu not, and what is it?",
+  "answer": "A menu is not a shopping list but rather an idea for the cook.",
+  "passage": "A menu is a short plan of a meal.\nIt is not a shopping list. It is an idea for the cook.",
+  "expected": "right"
+ },
+ {
+  "question": "What is a menu not, and what is it?",
+  "answer": "A menu is not a shopping list but rather an idea for the cook.",
+  "passage": "Definition\nA menu is a short plan of a meal,\nwritten for the cook.\nIt is not a shopping list. It is an idea for the cook.",
+  "expected": "right"
+ },
+ {
+  "question": "What goes into Summer bed?",
+  "answer": "Summer bed includes all early seeds plus some root crops.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "wrong"
+ },
+ {
+  "question": "What is Autumn bed made of?",
+  "answer": "Autumn bed consists of all early seeds plus some tall plants.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "wrong"
+ },
+ {
+  "question": "What is Autumn bed made of?",
+  "answer": "Summer bed consists of all early seeds plus some tall plants.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "wrong"
+ },
+ {
+  "question": "What goes into Summer bed?",
+  "answer": "Summer bed includes all tall plants plus some early seeds.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "wrong"
+ },
+ {
+  "question": "What goes into Summer bed?",
+  "answer": "Summer bed excludes all early seeds plus some tall plants.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "wrong"
+ },
+ {
+  "question": "When is Summer bed planted?",
+  "answer": "Summer bed includes all early seeds plus some tall plants.",
+  "passage": "Planning the garden\nSpring bed = All early seeds\nSummer bed = All early seeds + some tall plants\nAutumn bed = Everything + some root crops",
+  "expected": "wrong"
+ },
+ {
+  "question": "In the new plan, what goes into Summer bed?",
+  "answer": "Summer bed includes early seeds plus some roses.",
+  "passage": "New plan\nSummer bed = All seeds + some tall plants\nOld plan\nSummer bed = Early seeds + some roses",
+  "expected": "wrong"
+ },
+ {
+  "question": "In the old plan, what goes into Summer bed?",
+  "answer": "Summer bed includes all seeds plus some tall plants.",
+  "passage": "New plan\nSummer bed = All seeds + some tall plants\nOld plan\nSummer bed = Early seeds + some roses",
+  "expected": "wrong"
+ },
+ {
+  "question": "In the new plan, what goes into Summer bed?",
+  "answer": "Summer bed includes early seeds plus some roses.",
+  "passage": "Summer bed = Early seeds + some roses\nThe new plan drops the roses.",
+  "expected": "wrong"
+ },
+ {
+  "question": "Other than seeds, what goes into Summer bed?",
+  "answer": "Summer bed includes seeds plus tall plants.",
+  "passage": "Plan\nSummer bed = Seeds + tall plants",
+  "expected": "wrong"
+ },
+ {
+  "question": "What goes into Summer bed?",
+  "answer": "Summer bed includes roses plus weeds.",
+  "passage": "Common mistakes\nSummer bed = Roses + weeds",
+  "expected": "wrong"
+ },
+ {
+  "question": "What goes into Summer bed?",
+  "answer": "Summer bed includes all seeds.",
+  "passage": "Plan\nSummer bed = All seeds\n+ some tall plants",
+  "expected": "wrong"
+ },
+ {
+  "question": "What goes into Summer bed?",
+  "answer": "Summer bed includes all seeds plus some tall.",
+  "passage": "Plan\nSummer bed = All seeds + some tall\nplants",
+  "expected": "wrong"
+ },
+ {
+  "question": "What is profit?",
+  "answer": "Profit is revenue plus costs.",
+  "passage": "Money\nProfit = Revenue - Costs",
+  "expected": "wrong"
+ },
+ {
+  "question": "What is net force?",
+  "answer": "Net force equals mass / acceleration.",
+  "passage": "Forces\nNet force = mass * acceleration",
+  "expected": "wrong"
+ },
+ {
+  "question": "What is a menu?",
+  "answer": "A menu is not a shopping trip but rather an idea for the cook.",
+  "passage": "A menu is a short plan of a meal.\nIt is not a shopping list. It is an idea for the cook.",
+  "expected": "wrong"
+ },
+ {
+  "question": "What is a recipe?",
+  "answer": "A recipe is not a shopping list but rather an idea for the cook.",
+  "passage": "A menu is an idea for the cook. It is not a shopping list.\nA recipe is a set of steps.",
+  "expected": "wrong"
+ },
+ {
+  "question": "What is a menu?",
+  "answer": "A menu is not fixed but rather a contract for the cook.",
+  "passage": "A menu is not fixed. It is a plan. A booking is a contract for the cook.",
+  "expected": "wrong"
+ },
+ {
+  "question": "Is a menu fixed?",
+  "answer": "A menu is not fixed but instead a shopping list.",
+  "passage": "A menu is not fixed or a shopping list. It is a plan.",
+  "expected": "wrong"
+ },
+ {
+  "question": "How big should the groups be?",
+  "answer": "The groups should be 10 people.",
+  "passage": "Sampling\nSplit the seeds into groups of 10.",
+  "expected": "wrong"
+ },
+ {
+  "question": "How many people are in the judging groups?",
+  "answer": "The judging groups have 6-7 people.",
+  "passage": "Put soups in groups of 6-7.\nJudging groups are 5 students.",
+  "expected": "wrong"
+ },
+ {
+  "question": "How big should the groups be for judging?",
+  "answer": "The groups should be 6-7 people.",
+  "passage": "Form groups of 6-7.\nJudging groups are 5 students.",
+  "expected": "wrong"
+ },
+ {
+  "question": "How many teams are there?",
+  "answer": "There are groups with 4 people.",
+  "passage": "There are 6 teams. Form groups of 4.",
+  "expected": "wrong"
+ },
+ {
+  "question": "How many groups are there?",
+  "answer": "There are groups totalling 4 people.",
+  "passage": "Form groups of 4.",
+  "expected": "wrong"
+ }
+]
