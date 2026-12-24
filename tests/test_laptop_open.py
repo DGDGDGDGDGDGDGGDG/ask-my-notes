@@ -86,7 +86,10 @@ class NamedAgain(unittest.TestCase):
     def test_an_answer_that_says_how(self):
         for said in ("A loaf is proved when it springs back.", "A loaf is proved if a dent fills slowly.",
                      "A loaf is proved in that a dent fills slowly.", "A loaf is proved in size once it doubles.",
-                     "A loaf is proved with a finger test.", "A dent that fills slowly is proof."):
+                     "A loaf is proved with a finger test.", "A loaf is proved at double its size.",
+                     "A loaf is proved as a dent fills slowly.", "A loaf is proved on the second rise.",
+                     "A loaf is proved in cases where a dent fills slowly.", "A loaf is proved in 2 hours.",
+                     "A loaf is proved in the tin after a dent fills slowly.","A dent that fills slowly is proof."):
             self.assertFalse(circular(said, self.ASKED), said)
 
 

@@ -979,9 +979,11 @@ def wrong_step(claim, question, passage):
 
 # "What goes after When?": asks what is written after a word that opens a part of a pattern.
 # "What comes after ...?" asks for the next item instead, which is not judged here.
-SLOT = re.compile(r"^\W*(?:(?:in|on|for|under|using|when|according\s+to)\b[^?]*?[\s,]+)?"
-                  r"what\s+(?:(?:should\s+|must\s+)?(?:go(?:es)?|be\s+(?:written|put))|is\s+(?:written|put)"
-                  r"|(?:do|should|must)\s+(?:i|you|we)\s+(?:write|put))\s+(?:right\s+|straight\s+|directly\s+)?"
+SLOT = re.compile(r"^\W*(?:[^?]*?,\s*|(?:in|on|for|under|using|when|with|within|following|as|according\s+to)\b[^?]*?\s)?"
+                  r"(?:(?:so|and|but|also|now|then|ok|okay)\b[\s,]*)*"
+                  r"(?:what|which(?:\s+(?:part|clause|line|text|thing|words?))?)\s+"
+                  r"(?:(?:(?:should\s+|must\s+)?(?:go(?:es)?|be\s+(?:written|put))|is\s+(?:written|put)"
+                  r"|(?:do|should|must)\s+(?:i|you|we)\s+(?:write|put))\s+(?:right\s+|straight\s+|directly\s+)?)"
                   r"after\s+(?:the\s+)?(?:(?:key)?word\s+)?[\"'\u2018\u201c]?(?P<word>[\w-]+"
                   r"(?:\s+(?!(?:line|part|clause|keyword|in|of|on)\b)[\w-]+)?)[\"'\u2019\u201d]?"
                   r"(?:\s+(?:line|part|clause|keyword))?(?:\s+(?:in|of|on)\s+[^?]+)?\s*\?*\s*$", re.I)
@@ -1190,8 +1192,12 @@ FALLBACK = re.compile(r"(?<=[.;,?])\s*(?:(?:and|but)\s+)?(?:otherwise|if\s+not|i
 NAME_ALONE = re.compile(r"[^\w.!?]*(?:(?:in|on|at|for|as)\b|[.!?]?\W*$)", re.I)
 # "A loaf is proved in ..." puts the name after what was asked about, and says it again.
 NAMED_AGAIN = re.compile(r"\W*(?P<subject>[^.!?,;:]*?)\b(?:is|are|can\s+be)\s+(?P<name>[^\W\d_]+)", re.I)
-# "... in that it springs back" goes on to say how to tell.
-EXPLAINS = re.compile(r"\b(?:in\s+that|in\s+the\s+sense|as\s+(?:long|soon)\s+as)\b", re.I)
+# Only "in ..." or nothing after the name is taken for saying it again: "at 38 degrees", "as its
+# sides are equal" and "on the second rise" are tests. So is "in ..." that holds a figure or a clause.
+EMPTY_REST = re.compile(r"[^\w.!?]*(?:in\b|[.!?]?\W*$)", re.I)
+TELLS = re.compile(r"\d|\b(?:where|after|before|until|then|that|which|as\s+(?:long|soon)|the\s+sense|is|are|"
+                   r"has|have|can|does|do|equals?|half|twice|double|one|two|three|four|five|six|seven|eight|"
+                   r"nine|ten)\b", re.I)
 
 
 def circular(claim, question):
@@ -1205,9 +1211,9 @@ def circular(claim, question):
         return False
     claim = FALLBACK.sub("", claim)
     again = NAMED_AGAIN.match(claim)
-    if (again and stems(again["name"])[:1] == sought[:1] and NAME_ALONE.match(claim, again.end())
+    if (again and stems(again["name"])[:1] == sought[:1] and EMPTY_REST.match(claim, again.end())
             and set(stems(again["subject"])) <= set(stems(question))
-            and not CONDITION.search(claim) and not EXPLAINS.search(claim)):
+            and not CONDITION.search(claim) and not TELLS.search(claim[again.end():])):
         return True
     first = next((w for w in re.finditer(r"[^\W\d_]+", claim) if stems(w[0])), None)
     if not first:
