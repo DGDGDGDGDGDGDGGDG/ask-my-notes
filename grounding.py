@@ -1577,9 +1577,9 @@ def other_point(claim, question, passage):
                rf"\b{f['side']}\s+{f['what']}\s+{f['n']}(?!\d)", f[0])
               for f in re.finditer(r"(?i)\b(?P<side>after|before)\s+(?P<what>week|day|chapter|lecture|step)\s+(?P<n>\d+)\b",
                                    asked)]
-    points += [(int(f["n"]), rf"(?<!\bnot )(?<!\bno )\b(?:more than|over)\s+(?P<m>\d+)\s+{f['unit']}s?\s+{f['how']}\b",
+    points += [(int(f["n"]) + bool(f["over"]), rf"(?<!\bnot )(?<!\bno )\b(?:more than|over)\s+(?P<m>\d+)\s+{f['unit']}s?\s+{f['how']}\b",
                 rf"(?<![\d.,])(?<!more than )(?<!over ){f['n']}[\s-]+{f['unit']}", f[0])
-               for f in re.finditer(r"(?i)\b(?P<n>\d+)\s+(?P<unit>minute|hour|day|week)s?\s+(?P<how>late|overdue|early)\b", asked)]
+               for f in re.finditer(r"(?i)(?P<over>(?<!not )(?<!no )\b(?:more than|over)\s+)?\b(?P<n>\d+)\s+(?P<unit>minute|hour|day|week)s?\s+(?P<how>late|overdue|early)\b", asked)]
     if not points:
         return False
     best = _sources(claim, passage)
