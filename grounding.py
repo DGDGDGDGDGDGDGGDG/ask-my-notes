@@ -1283,6 +1283,49 @@ def _claim(answer):
     return re.sub(r"(?m)^\s*\d+[.)]\s", _blank, claim)  # list numbering is not a claim
 
 
+# "Release 1.1 = All Must-Haves + some Should-Haves": a line that sets a name equal to a sum.
+FORMULA = re.compile(r"(?m)^\W*([A-Za-z][\w .-]*?)\s+=\s+([A-Za-z][^=\n]*?(?:\s\+\s[^=+\n]+)*?)\s*\.?$")
+IS_MADE_OF = r"(?:includes|equals|is|is\s+made(?:\s+up)?\s+of|consists\s+of)"
+
+
+def _said(text):
+    """The words of a text in order, with "+" read as "plus"."""
+    return " ".join(re.findall(r"\w+(?:[.'\u2019-]\w+)*", text.replace("+", " plus ").casefold()))
+
+
+def formula(claim, question, passage):
+    """True if the answer is one formula line of the passage put into words and nothing else,
+    to a question that asks what that line's left side is made of, or which name equals its
+    right side. The slide's "=" and "+" are then not words that the answer made up."""
+    asked, told = _said(question), _said(claim)
+    for name, parts in FORMULA.findall(passage):
+        name, parts = re.escape(_said(name)), re.escape(_said(parts))
+        made_of = (rf"\bwhat (?:goes into|is in|is|does) (?:the )?{name}"
+                   rf"(?: (?:made (?:up )?of|include|consist of|equal))?$")
+        which = rf"\bwhich \w+ {IS_MADE_OF} {parts}$"
+        if ((re.search(made_of, asked) or re.search(which, asked))
+                and re.fullmatch(rf"{name} {IS_MADE_OF} {parts}", told)):
+            return True
+    return False
+
+
+def _reworded(claim, passage):
+    """The claim with blanks for wording that says nothing more than the passage does:
+    "not X but rather Y" where the passage denies that same X, and "3-4 people" where it
+    says "groups of 3-4"."""
+    denied = set(re.findall(rf"(?:\bnot\b|n['\u2019]t\b){SET_ASIDE}", passage.casefold()))
+    turn = re.search(r"\bbut\s+(?:rather|instead)\b", claim, re.I)
+    if turn:
+        before = set(re.findall(rf"(?:\bnot\b|n['\u2019]t\b){SET_ASIDE}", claim[:turn.start()].casefold()))
+        after = set(re.findall(r"\w+", claim[turn.end():].casefold()))
+        if before and before <= denied and not after & denied:
+            claim = claim[:turn.start()] + _blank(turn) + claim[turn.end():]
+    for size in re.findall(r"(?i)\bgroups\s+of\s+(\d+(?:\s*[-\u2013]\s*\d+)?)(?=\s*(?:[.,;:)]|$))", passage, re.M):
+        claim = re.sub(rf"(?i)(\bgroups\b[^.]*?(?<![\d.-]){re.escape(size)}\s+)(people)\b",
+                       lambda m: m[1] + " " * len(m[2]), claim)
+    return claim
+
+
 def _compare(answer, question, results, typed):
     """What support() and unbacked() both look at: the claim, with page references and list
     numbers blanked out, its new words, the words a rewrite brought in that it must keep,
@@ -1322,6 +1365,8 @@ def _compare(answer, question, results, typed):
                 len(asked & {w[:4] for w in words}))
 
     passage = max((p for _, p in results), key=score)
+    claim = _reworded(claim, passage["text"])
+    new = (new & set(stems(claim))) or new
     # A number with a unit must have that unit in this passage: the question or another
     # passage saying "30 ms" or "30 min" proves nothing about it.
     made_up |= {number for _, _, (number, _unit_name) in lacking(claim, passage["text"])}
@@ -1361,6 +1406,8 @@ def support(answer, question, results, typed=None, beside=True):
     complete, share = _share(new, needed, passage)
     if not complete or renamed:
         return 0.0, passage
+    if formula(claim, question, printed(passage)):
+        return 1.0, passage
     if (negated(claim, question, passage["text"]) or misplaced_number(claim, question, passage["text"])
             or unconfirmed(claim, question, passage["text"])
             or circular(claim, question) or short_list(claim, question, passage["text"])
