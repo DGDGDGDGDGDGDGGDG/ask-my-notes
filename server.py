@@ -89,47 +89,53 @@ progress = {"step": None, "asking": None, "turn": None}  # turn: which question 
 windows = appwindow.Windows()  # the app's own windows; closing the last one quits
 
 
+def exam_view():
+    """GET /api/exam-mode. "loading": removing and putting back are refused until this ends."""
+    return dict(exam_job.view(), loading=loading.locked())
+
+
 def exam_mode_change(request):
     """POST /api/exam-mode. Listing what would be deleted holds nothing up. Removing and putting
     back hold busy until they end, so no question or file is worked on meanwhile, and the app
-    does not quit under them."""
+    does not quit under them. Neither is ever kept for later: while the models load they are
+    refused, so a REMOVE cannot outlive the window it was typed in."""
     action = request.get("action") if isinstance(request, dict) else None
     if action in ("remove", "check"):
         exam_job.start(action)
     elif action == "list":
-        if exam_job.held:  # closing the window must still be able to cancel
-            raise ValueError("Wait first, because the models are still loading.")
         exam_job.answer("list")
     elif action == "cancel":
         exam_job.answer("no")
     elif action in ("confirm", "reinstall"):
-        reason = "the models are still loading" if exam_job.held else unfinished()
-        # REMOVE counts only for the list it was typed under: closing that window says no.
-        run = request.get("run")
-        if action == "confirm" and not reason and not exam_job.asking(run):
-            raise ValueError("Exam mode is not waiting for an answer.")
+        reason = unfinished()
         if reason or not busy.acquire(blocking=False):
             raise ValueError(f"Wait first, because {reason or 'the app is busy'}.")
         try:
-            exam_job.held = (action, run) if loading.locked() else None
-            with loading:  # a model being loaded as the app opens ends first
-                exam_job.held = None
-                closed = action == "confirm" and not exam_job.asking(run)
-                if not closed:
+            if not loading.acquire(blocking=False):
+                raise ValueError("Wait first, because the models are still loading.")
+            try:
+                if action == "confirm":
+                    # From here the REMOVE cannot be cancelled, and the page is told so while
+                    # Ollama lets go of the models. It counts only for the list it was typed under.
+                    exam_job.claim(request.get("run"))
+                    try:
+                        sign_out()
+                        switch.unload([answer.MODEL, searching.EMBED_MODEL])
+                    except BaseException:
+                        exam_job.unclaim()  # nothing was removed: the list still waits
+                        raise
+                    exam_job.send("REMOVE", ended=busy.release)
+                else:
                     sign_out()
-            if closed:  # while the models were loading: nothing is removed
-                busy.release()
-            elif action == "confirm":
-                switch.unload([answer.MODEL, searching.EMBED_MODEL])
-                exam_job.answer("REMOVE", ended=busy.release, run=run)
-            else:
-                exam_job.start("reinstall", ended=busy.release)
+                    exam_job.start("reinstall", ended=busy.release)
+            finally:
+                loading.release()
         except BaseException:
             busy.release()
             raise
     else:
         raise ValueError("The request could not be read.")
-    return exam_job.view()
+    return exam_view()
 
 
 def unfinished():
@@ -249,7 +255,7 @@ def load_models():
 
     busy is not held, so nothing waits for this or is refused because of it. Instead this stops
     before its next step once busy is taken: that work loads what it needs. What must not run
-    beside a load (exam mode, switching off, quitting) waits for loading."""
+    beside a load waits for loading (switching off, quitting) or is refused (exam mode)."""
     with loading:
         try:
             if busy.locked() or not switch.on or exam_mode.read_record() or not notes():
@@ -1430,7 +1436,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.hold_window()
             if url.path == "/api/exam-mode":
                 if method == "GET":
-                    return self.send(200, exam_job.view())
+                    return self.send(200, exam_view())
                 length = int(self.headers.get("Content-Length", 0))
                 if method != "POST" or not 0 <= length <= 1000:
                     raise ValueError("The request could not be read.")

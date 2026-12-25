@@ -372,7 +372,8 @@ after putting them back, it offers to finish.
 
 - **Removing**: it shows each Ollama model and its size, the other things it will delete and the
   total. Type `REMOVE` to go ahead, or press **Show every file** first. It waits until the app has
-  no question, file, recording or download in hand. Removal uninstalls
+  no question, file, recording or download in hand, and until the models it loads as it opens
+  have loaded. Once you press **Remove** it cannot be cancelled. Removal uninstalls
   Ollama and deletes **every** Ollama model, including ones you added yourself or that other
   programs use, and any model a browser downloaded into the app's own window. It also deletes
   exact copies of the two files `surya-test` is made from (in Documents, Desktop, Downloads,
