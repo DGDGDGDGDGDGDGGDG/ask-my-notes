@@ -35,6 +35,7 @@ import find  # noqa: E402
 import ics  # noqa: E402
 import jobs  # noqa: E402
 import markdown  # noqa: E402
+import misheard  # noqa: E402
 import notebook  # noqa: E402
 import reports  # noqa: E402
 import ollama_service  # noqa: E402
@@ -1179,6 +1180,19 @@ def change_recording(method, parts, query):
     return {**recordings.state(), **saved}
 
 
+def delete_folder(folder):
+    """Delete a source's folder. Its misheard-word check does not save while this runs. It may
+    still be reading there, which stops a delete on Windows for a moment, so the delete is tried
+    again for up to two seconds."""
+    with misheard.saving:
+        for _ in range(20):
+            try:
+                return shutil.rmtree(folder)
+            except OSError:
+                time.sleep(0.1)
+        shutil.rmtree(folder)
+
+
 def remove_notes(name):
     """Delete what was extracted from a file. The original PDF elsewhere is not touched."""
     with busy, corrections.lock:
@@ -1191,7 +1205,7 @@ def remove_notes(name):
         for path in DATA.glob("*/passages.json"):
             passages = json.loads(path.read_text(encoding="utf-8"))
             if passages and passages[0]["source"] == name:
-                shutil.rmtree(path.parent)
+                delete_folder(path.parent)
         with contextlib.suppress(ValueError):  # damaged: left as it is for the student to see
             subjects.forget(name)
         with contextlib.suppress(ValueError):

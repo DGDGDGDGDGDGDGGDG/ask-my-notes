@@ -18,7 +18,8 @@ class Notes(unittest.TestCase):
     """Made-up saved notes in a folder of their own."""
 
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
+        # A word check started by listing the sources may still be writing here at the end.
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.data = Path(folder.name)
         for patch in (mock.patch.object(find, "DATA", self.data),

@@ -58,6 +58,7 @@ within without wonder word work world would write wrong year yes yesterday yet y
 _cache = {}  # passages.json path -> (its state, source, lines)
 _found = {}  # transcript folder -> (what it was judged on, suggestions)
 _judging = threading.Lock()  # so that two callers do not judge the same lecture at once
+saving = threading.Lock()  # held while a result is written, or its folder removed
 SAVED = "misheard.json"  # the suggestions, kept in the transcript's folder between starts
 
 
@@ -272,9 +273,11 @@ def _kept(folder, seen):
 
 def _keep(folder, seen, found):
     part = folder / (SAVED + ".part")
+    text = json.dumps({"mark": _mark(seen), "parts": found})
     try:
-        part.write_text(json.dumps({"mark": _mark(seen), "parts": found}), encoding="utf-8")
-        os.replace(part, folder / SAVED)
+        with saving:
+            part.write_text(text, encoding="utf-8")
+            os.replace(part, folder / SAVED)
     except OSError:  # worked out again at the next start
         pass
 

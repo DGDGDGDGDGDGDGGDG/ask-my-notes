@@ -180,6 +180,21 @@ class Source(Notes):
         self.assertEqual(search.notes(), {})
         self.assertEqual(subjects.files_of(subject), [])
 
+    def test_removing_waits_out_a_file_written_while_the_folder_is_deleted(self):
+        real = server.os.rmdir
+        late = []
+
+        def rmdir(path, *args, **kwargs):
+            if not late and Path(path).name.startswith("week 1"):
+                late.append(Path(path) / "misheard.json")
+                late[0].write_text("{}", encoding="utf-8")
+            return real(path, *args, **kwargs)
+
+        with mock.patch.object(server.os, "rmdir", rmdir):
+            server.remove_notes("week 1.vtt")
+        self.assertTrue(late)
+        self.assertFalse(late[0].parent.exists())
+
     def test_find_gives_the_time_and_the_transcript_kind(self):
         hit, = find.search("ribosomes")["exact"]
         self.assertEqual((hit["kind"], hit["start"], hit["end"], hit["page"]), ("transcript", 1, 65, 1))
