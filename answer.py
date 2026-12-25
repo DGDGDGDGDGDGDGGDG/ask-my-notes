@@ -140,9 +140,10 @@ def standalone(question, history):
     return rewritten if 0 < len(rewritten) <= 400 else question
 
 
-def generate(question, results, typed=None):
+def generate(question, results, typed=None, step=lambda text: None):
     """Return an answer marked "supported", "unverified" (with why) or "not found".
     typed: the student's own words, where question is a rewrite of them.
+    step: told in a few words what is about to be done, to show while the student waits.
 
     "supported" needs both the code's checks and then confirmed(), which can take the label away:
     when it disagrees, no other draft is tried. One exception gives it: where no draft passes the
@@ -154,8 +155,11 @@ def generate(question, results, typed=None):
                 "page": source["page"], "source": source.get("source")}
 
     guess, unclear, disputed, beside = None, unnamed(question), False, None
-    for instructions in (INSTRUCTIONS, SECOND_TRY):
+    for instructions, writing in ((INSTRUCTIONS, "Writing an answer"),
+                                  (SECOND_TRY, "Trying the answer again")):
+        step(writing)
         text = draft(question, results, instructions)
+        step("Checking the answer against your notes")
         if DECLINED.search(text):
             continue
         # The page and the lines shown are chosen by the code, never by the model.
@@ -163,6 +167,7 @@ def generate(question, results, typed=None):
         text = re.sub(r"\s*\(page \d+\)", "", text)
         guess = text
         if share >= MIN_SUPPORT and not unclear:
+            step("Checking the answer a second time")
             if confirmed(question, text, source):
                 return supported(text, source)
             disputed = True
@@ -172,8 +177,10 @@ def generate(question, results, typed=None):
             if share >= MIN_SUPPORT:
                 beside = text, source
     else:  # no draft passed the code's checks
-        if beside and confirmed(question, *beside):
-            return supported(*beside)
+        if beside:
+            step("Checking the answer a second time")
+            if confirmed(question, *beside):
+                return supported(*beside)
     reply = {"status": "unverified" if guess else "not found", "text": guess or NOT_FOUND,
              "quote": None, "page": None, "source": None}
     if disputed:

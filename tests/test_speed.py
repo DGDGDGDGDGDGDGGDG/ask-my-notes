@@ -1,6 +1,7 @@
 """Models loaded as the app opens, and search data kept between questions."""
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -21,7 +22,7 @@ class LoadOnOpen(unittest.TestCase):
                 mock.patch.object(switch, "holds_others", return_value=others), \
                 mock.patch.object(answer, "load", lambda: calls.append("answer")), \
                 mock.patch.object(search, "embed", lambda texts: calls.append("search")), \
-                mock.patch.object(server, "load_index", lambda: calls.append("saved")):
+                mock.patch.object(search, "saved_vectors", lambda path: calls.append("saved")):
             server.load_models()
         self.assertFalse(server.busy.locked())
         return calls
@@ -35,6 +36,46 @@ class LoadOnOpen(unittest.TestCase):
 
     def test_another_programs_model_is_not_pushed_out(self):
         self.assertEqual(self.run_load(others=True), ["ollama"])
+
+    def test_nothing_waits_for_the_loading_and_it_gives_way(self):
+        calls = []
+
+        def answering():
+            self.assertFalse(server.busy.locked())  # a file or a question need not wait
+            server.busy.acquire()  # one arrives while the answer model loads
+            calls.append("answer")
+
+        try:
+            with mock.patch.object(switch, "on", True), \
+                    mock.patch.object(server.exam_mode, "read_record", return_value=[]), \
+                    mock.patch.object(server, "notes", return_value={"a.pdf": None}), \
+                    mock.patch.object(server, "use_ollama"), \
+                    mock.patch.object(switch, "holds_others", return_value=False), \
+                    mock.patch.object(answer, "load", answering), \
+                    mock.patch.object(search, "embed", lambda texts: calls.append("search")):
+                server.load_models()
+        finally:
+            server.busy.release()
+        self.assertEqual(calls, ["answer"])
+        self.assertFalse(server.loading.locked())
+
+    def test_exam_mode_waits_for_the_loading_instead_of_refusing(self):
+        calls = []
+        server.loading.acquire()
+
+        def ended():
+            calls.append("loaded")
+            server.loading.release()
+
+        threading.Timer(0.2, ended).start()
+        with mock.patch.object(server, "unfinished", return_value=None), \
+                mock.patch.object(server, "sign_out", lambda: calls.append("sign out")), \
+                mock.patch.object(switch, "unload"), \
+                mock.patch.object(server.exam_job, "view", return_value={}), \
+                mock.patch.object(server.exam_job, "answer", lambda word, ended: ended()):
+            server.exam_mode_change({"action": "confirm"})
+        self.assertEqual(calls, ["loaded", "sign out"])
+        self.assertFalse(server.busy.locked())
 
     def test_a_failure_does_not_stop_the_app(self):
         with mock.patch.object(switch, "on", True), \

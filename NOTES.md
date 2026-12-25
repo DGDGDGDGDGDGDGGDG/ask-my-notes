@@ -48,6 +48,9 @@
 
 ## Decisions
 
+- The answer and search models are loaded as the app opens (`server.load_models`). This holds `loading`, not `busy`, and stops before its next step once something else takes `busy`. Exam mode, switching off and quitting wait for `loading`.
+- Search data (saved embeddings and word counts) is kept in memory between questions. `embeddings.json` is read again only when its date or size changes.
+- While a question is answered, the page shows the step reached (`server.progress`, `GET /api/progress`).
 - Accuracy comes first. An answer is marked as supported only when the checks in `grounding.py` find it in the cited page. A rejected right answer is preferred to a wrong one marked as supported.
 - Everything runs on the user's computer. Nothing from the notes is sent elsewhere.
 - Test pages are English only for now.

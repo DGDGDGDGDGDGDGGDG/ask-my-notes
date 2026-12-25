@@ -80,6 +80,8 @@ FONTS = {f"/fonts/{family}-{subset}.woff2" for family in ("literata", "schibsted
          for subset in ("latin", "latin-ext")}
 
 busy = threading.Lock()  # one question or upload at a time, to limit memory use
+loading = threading.Lock()  # held while the models are loaded as the app opens
+engine_lock = threading.Lock()  # one change at a time to the sign-in below
 arriving = set()  # audio and video files still being received
 engine = {"signed_in": False, "last_used": 0.0}  # signed in to the shared Ollama
 # What an upload ("step") and a question ("asking") are doing now; read without waiting for busy.
@@ -103,7 +105,8 @@ def exam_mode_change(request):
         if reason or not busy.acquire(blocking=False):
             raise ValueError(f"Wait first, because {reason or 'the app is busy'}.")
         try:
-            sign_out()
+            with loading:  # a model being loaded as the app opens ends first
+                sign_out()
             if action == "confirm":
                 switch.unload([answer.MODEL, searching.EMBED_MODEL])
                 exam_job.answer("REMOVE", ended=busy.release)
@@ -149,15 +152,16 @@ def free_models():
 
 def sign_out():
     """Call while holding busy."""
-    if engine["signed_in"]:
-        ollama_service.sign_out()  # stops Ollama unless another program still uses it
-        engine["signed_in"] = False
+    with engine_lock:
+        if engine["signed_in"]:
+            ollama_service.sign_out()  # stops Ollama unless another program still uses it
+            engine["signed_in"] = False
 
 
 def finish_switching_off():
     """What was running when the model was switched off may have loaded it since, so once that
     has ended, unload again."""
-    with busy:
+    with busy, loading:
         if not switch.on:
             free_models()
             sign_out()
@@ -216,32 +220,41 @@ def list_notes():
 
 def use_ollama():
     """Sign in to the shared Ollama once, and start it again if another program stopped it.
-    Call while holding busy."""
-    switch.require()
-    if not engine["signed_in"]:
-        ollama_service.sign_in()
-        engine["signed_in"] = True
-    ollama_service.start()
+    Call while holding busy or loading."""
+    with engine_lock:
+        switch.require()
+        if not engine["signed_in"]:
+            ollama_service.sign_in()
+            engine["signed_in"] = True
+        ollama_service.start()
 
 
 def load_models():
     """Load the two models a question needs as the app opens, so that the first question does not
     wait for them. Nothing is loaded while switched off, after exam mode removed the models,
     before there are notes, or where Ollama holds another program's model, which this could
-    push out. A failure is left for the first question to report."""
-    with busy:
+    push out. A failure is left for the first question to report.
+
+    busy is not held, so nothing waits for this or is refused because of it. Instead this stops
+    before its next step once busy is taken: that work loads what it needs. What must not run
+    beside a load (exam mode, switching off, quitting) waits for loading."""
+    with loading:
         try:
-            if not switch.on or exam_mode.read_record() or not notes():
+            if busy.locked() or not switch.on or exam_mode.read_record() or not notes():
                 return
             use_ollama()
             engine["last_used"] = time.time()
-            if switch.holds_others(app_models()):
+            if busy.locked() or switch.holds_others(app_models()):
                 return
             # The answer model first: if Ollama keeps only one, the search model is the one
             # the first question needs first.
             answer.load()
+            if busy.locked():
+                return
             searching.embed(["search_query: ready"])
-            load_index()  # reads the saved search data now, not during the first question
+            # Reads the saved search data now, not during the first question. Only reads:
+            # load_index could write the file while a file being added writes it too.
+            searching.saved_vectors(searching.DATA / "embeddings.json")
         except (Exception, SystemExit) as error:  # ollama_service and search end with sys.exit
             print(f"The models were not loaded in advance: {error}")
 
@@ -312,8 +325,8 @@ def ask(question, sources, history=(), scope=None, subject=None):
             asked, question = question, standalone(question, list(history))
             progress["asking"] = "Searching your notes"
             results = search(question, *load_index(sources, scope))
-            progress["asking"] = "Thinking: writing an answer and checking it against your notes"
-            reply = generate(question, results, asked)
+            reply = generate(question, results, asked,
+                             lambda doing: progress.update(asking=doing))
         finally:
             progress["asking"] = None
             engine["last_used"] = time.time()
@@ -1585,6 +1598,7 @@ def main(args):
         fetch.clear()
         with contextlib.suppress(ValueError):
             jobs.stop()
+        loading.acquire(timeout=30)  # a model still loading would otherwise stay loaded
         if engine["signed_in"]:  # it asked for a model: free the graphics memory now
             free_models()
             sign_out()
