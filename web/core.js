@@ -43,7 +43,7 @@ function workingLine(text, stages = false) {
       const { asking } = await api("/api/progress");
       if (asking && asking !== words.textContent) words.textContent = asking;
     } catch {}  // a missed update is harmless
-  }, 1000);
+  }, stages ? 400 : 1000);  // some steps last under a second
   return line;
 }
 

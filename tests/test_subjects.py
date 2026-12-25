@@ -86,16 +86,21 @@ class Subjects(SubjectNotes):
                 return result
             return call
 
+        def answered(question, results, asked, told):
+            told("Writing an answer")
+            seen.append(server.progress["asking"])
+            return {"page": None, "quote": None}
+
         with mock.patch.object(server, "use_ollama", step(None)), \
                 mock.patch.object(server, "standalone", step("q")), \
                 mock.patch.object(server, "load_index"), \
                 mock.patch.object(server, "search", step([])), \
-                mock.patch.object(server, "generate", step({"page": None, "quote": None})), \
+                mock.patch.object(server, "generate", answered), \
                 mock.patch.object(server, "HISTORY", self.data / "history.json"):
             server.ask("q", ["a.pdf"], history=[{"question": "a", "answer": "b"}])
         self.assertEqual([text.split(":")[0] for text in seen],
                          ["Starting the model", "Working out what your question refers to",
-                          "Searching your notes", "Thinking"])
+                          "Searching your notes", "Writing an answer"])
         self.assertIsNone(server.progress["asking"])
         with mock.patch.object(server, "use_ollama", side_effect=ValueError("no model")), \
                 self.assertRaises(ValueError):

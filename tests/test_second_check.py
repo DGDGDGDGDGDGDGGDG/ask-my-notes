@@ -30,6 +30,19 @@ class SecondCheck(unittest.TestCase):
                              ("unverified", None, None), said)
             self.assertEqual(reply["unbacked"], {"spans": [], "reasons": ["second"]})
 
+    def steps(self, *said):
+        told = []
+        with mock.patch.object(answer, "chat", side_effect=list(said)):
+            answer.generate(QUESTION, RESULTS, step=told.append)
+        return told
+
+    def test_each_step_is_told_before_it_is_done(self):
+        written = ["Writing an answer", "Checking the answer against your notes"]
+        second = "Checking the answer a second time"
+        self.assertEqual(self.steps(BACKED, "YES"), [*written, second])
+        self.assertEqual(self.steps("The nucleus stores genes.", BACKED, "YES"),
+                         [*written, "Trying the answer again", written[1], second])
+
     def test_an_answer_the_code_rejects_is_never_sent_to_be_confirmed(self):
         reply = self.reply("The nucleus stores genes.", "The nucleus stores genes.")
         self.assertEqual(reply["status"], "unverified")
