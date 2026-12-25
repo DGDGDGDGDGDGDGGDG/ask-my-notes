@@ -377,11 +377,26 @@ def _agrees(part, passage):
         and denied <= set(DENIED.findall(s.casefold())) for s in _closest(part, passage))
 
 
+# "- Basic: 25 watts, no transmitters": an item of its own on a line that opens with a name.
+# "No longer", "no more than" and the like change what stands before them, so they are not one.
+NAMED_LINE = re.compile(r"(?m)^\W*[^:.!?\n]{1,40}:[^\n]*$")
+WITHOUT_ITEM = re.compile(r",\s*no\s+(?!(?:longer|more|less|fewer|later|earlier|sooner|further)\b)[^,;.\n]+", re.I)
+
+
+def _without_items(claim, question, passage):
+    """The passage less the ", no ..." items of list lines that neither the claim nor the
+    question says anything about, so that their "no" is not taken for the whole line's."""
+    said = set(stems(f"{claim} {question}"))
+    def line(found):
+        return WITHOUT_ITEM.sub(lambda item: "" if not said & set(stems(item[0])) else item[0], found[0])
+    return passage if AGREES.match(claim) else NAMED_LINE.sub(line, passage)
+
+
 def negated(claim, question, passage):
     """reverses(), except where the claim compared as a whole misleads it and each part of it
     agrees with the passage: a reason given for the question's own "not", or two predicates
     that come from two sentences."""
-    if not reverses(claim, passage):
+    if not reverses(claim, passage) or not reverses(claim, _without_items(claim, question, passage)):
         return False
     # "Why is X not a Y?" "It is not a Y because ...": the notes must say the "not" of X.
     start, _, reason = claim.partition(" because ")
@@ -393,14 +408,31 @@ def negated(claim, question, passage):
     return len(parts) < 2 or not all(_agrees(part, passage) for part in parts)
 
 
+def in_column(number, word, claim, question, passage):
+    """True if a table gives the number under a column headed by the word, in the one row
+    whose name both the question and the claim hold: "8" under "Seats" in the row "B2"."""
+    def held(text):
+        return set(re.findall(r"\w+", text.casefold()))
+    named = held(claim) & held(question)
+    for block in re.findall(r"(?m)(?:^.*\|.*$\n?)+", passage):
+        header, *rows = [[cell.strip() for cell in line.strip().strip("|").split("|")]
+                         for line in block.splitlines()]
+        columns = [i for i, cell in enumerate(header) if i and word[:5] in stems(cell)]
+        found = [row for row in rows if row[0] and held(row[0]) <= named]
+        if len(columns) == 1 and len(found) == 1 and len(found[0]) == len(header) and found[0][columns[0]] == number:
+            return True
+    return False
+
+
 def misplaced_number(claim, question, passage):
     """True if the claim puts a number with a word from the question ("15 marks") but the
     passage never does: "Group Work (15 mins)" does not say how many marks it is worth."""
     asked = set(stems(question))
-    passage = plain(passage)
+    table, passage = passage, plain(passage)
     for number, word in re.findall(r"(\d[\d,.]*\d|\d)\s+([a-z]+)", plain(claim).lower()):
         if word[:5] in asked and not re.search(
-                rf"(?<![\d.,]){re.escape(number)}\s*{re.escape(word[:5])}", passage.lower()):
+                rf"(?<![\d.,]){re.escape(number)}\s*{re.escape(word[:5])}", passage.lower()) and not in_column(
+                number, word, claim, question, table):
             return True
     return False
 
@@ -1112,7 +1144,7 @@ def mislabelled(claim, question, passage):
     """
     described = {}
     for heading, text, _ in statements(passage)[1]:
-        if heading and text.startswith(f"{heading}:"):
+        if heading and len(heading.split()) <= SHORT_LINE and text.startswith(f"{heading}:"):
             described[heading] = set()
     for heading, text, _ in statements(passage)[1]:
         if heading in described:
