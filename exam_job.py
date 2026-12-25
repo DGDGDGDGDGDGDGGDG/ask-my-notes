@@ -6,6 +6,7 @@ the dialog; if the app closes first, it reads no word and deletes nothing."""
 import codecs
 import os
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -21,6 +22,7 @@ lock = threading.Lock()
 current = {"phase": "idle", "action": None, "ok": None, "looking": False}
 lines = []
 process = None
+held = None  # (action, run) while a typed word waits for the models to finish loading
 
 
 def add(line):
@@ -64,7 +66,8 @@ def command(action):
 
 
 def start(action, ended=lambda: None):
-    """Start "remove", "reinstall" or "check". ended() is called once it has finished."""
+    """Start "remove", "reinstall" or "check". ended() is called once it has finished.
+    Each start is a new run, so that a word typed for one list cannot answer a later one."""
     global process
     with lock:
         if current["phase"] in ("working", "ask"):
@@ -73,14 +76,22 @@ def start(action, ended=lambda: None):
         process = subprocess.Popen(command(action), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
                                    env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-        current.update(phase="working", action=action, ok=None, checked=False, looking=action in ("remove", "check"))
+        current.update(phase="working", action=action, ok=None, checked=False, looking=action in ("remove", "check"),
+                       run=secrets.token_hex(4))
         threading.Thread(target=follow, args=(process, ended), daemon=True).start()
 
 
-def answer(word, ended=None):
-    """Give the waiting program the word. ended, if given, is also called when it finishes."""
+def asking(run):
+    """Whether the run that a word was typed for is still waiting for it."""
     with lock:
-        if current["phase"] != "ask":
+        return current["phase"] == "ask" and current.get("run") == run
+
+
+def answer(word, ended=None, run=None):
+    """Give the waiting program the word. ended, if given, is also called when it finishes.
+    run, if given, must still be the one waiting."""
+    with lock:
+        if current["phase"] != "ask" or run not in (None, current.get("run")):
             raise ValueError("Exam mode is not waiting for an answer.")
         current["phase"] = "working"
         current["looking"] = word == "list"
@@ -108,6 +119,10 @@ def models():
 def view():
     with lock:
         seen = dict(current, text="\n".join(lines))
+        waiting = held
+    # "confirm" or "reinstall" while that word waits for the models, unless its window was closed.
+    seen["waiting"] = waiting[0] if waiting and (waiting[0] == "reinstall" or (
+        seen["phase"] == "ask" and waiting[1] == seen.get("run"))) else None
     # What the full check found: None if this run has not ended with one.
     clear = seen["ok"] if seen["phase"] == "done" and seen.pop("checked", False) else None
     seen.pop("checked", None)

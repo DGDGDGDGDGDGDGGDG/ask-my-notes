@@ -23,8 +23,9 @@ async function api(url, options = {}) {
 }
 
 // A line saying that something is still running: moving dots, what is being done, and the time
-// so far. stages: ask the server which step a question has reached. It stops once removed.
-function workingLine(text, stages = false) {
+// so far. turn: the question it is for, to ask the server which step that one has reached.
+// It stops once removed.
+function workingLine(text, turn = null) {
   const line = element("p", "muted working");
   const dots = element("span", "dots");
   dots.append(element("i"), element("i"), element("i"));
@@ -38,12 +39,12 @@ function workingLine(text, stages = false) {
     if (!line.isConnected) return clearInterval(timer);
     const seconds = Math.round((Date.now() - started) / 1000);
     time.textContent = seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
-    if (!stages) return;
+    if (!turn) return;
     try {
-      const { asking } = await api("/api/progress");
-      if (asking && asking !== words.textContent) words.textContent = asking;
+      const { asking, turn: answering } = await api("/api/progress");
+      if (asking && answering === turn && asking !== words.textContent) words.textContent = asking;
     } catch {}  // a missed update is harmless
-  }, stages ? 400 : 1000);  // some steps last under a second
+  }, turn ? 400 : 1000);  // some steps last under a second
   return line;
 }
 

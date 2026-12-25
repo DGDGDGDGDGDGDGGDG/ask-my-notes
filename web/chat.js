@@ -177,16 +177,18 @@ $("ask").addEventListener("submit", async (event) => {
   const scope = currentScope();
   $("empty")?.remove();
   const holder = element("div", "answer");
+  // Tells this question's steps from those of one asked in another window.
+  const turn = `${Date.now()}-${Math.random()}`;
   holder.append(workingLine(addingFile
     ? `Waiting for ${addingFile} to finish being added. Your question is searched after that.`
-    : "Working on your question. The first answer takes longest.", true));
+    : "Working on your question. The first answer takes longest.", turn));
   log.append(element("p", "question", question), holder);
   holder.scrollIntoView({ block: "end" });
   $("question").value = "";
   $("send").disabled = true;
   try {
     const history = conversation.slice(-3);
-    const reply = await api("/api/ask", { method: "POST", body: JSON.stringify({ question, sources, history, scope, subject: subjectId || null }) });
+    const reply = await api("/api/ask", { method: "POST", body: JSON.stringify({ question, sources, history, scope, subject: subjectId || null, turn }) });
     if (reply.scope_empty) {
       showEmptyScope(holder, reply);
     } else {

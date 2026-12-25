@@ -37,11 +37,10 @@ class SecondCheck(unittest.TestCase):
         return told
 
     def test_each_step_is_told_before_it_is_done(self):
-        written = ["Writing an answer", "Checking the answer against your notes"]
-        second = "Checking the answer a second time"
-        self.assertEqual(self.steps(BACKED, "YES"), [*written, second])
+        checking = "Checking the answer against your notes"
+        self.assertEqual(self.steps(BACKED, "YES"), ["Writing an answer", checking])
         self.assertEqual(self.steps("The nucleus stores genes.", BACKED, "YES"),
-                         [*written, "Trying the answer again", written[1], second])
+                         ["Writing an answer", "Trying the answer again", checking])
 
     def test_an_answer_the_code_rejects_is_never_sent_to_be_confirmed(self):
         reply = self.reply("The nucleus stores genes.", "The nucleus stores genes.")

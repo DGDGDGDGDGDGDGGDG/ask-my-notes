@@ -97,7 +97,8 @@ class Subjects(SubjectNotes):
                 mock.patch.object(server, "search", step([])), \
                 mock.patch.object(server, "generate", answered), \
                 mock.patch.object(server, "HISTORY", self.data / "history.json"):
-            server.ask("q", ["a.pdf"], history=[{"question": "a", "answer": "b"}])
+            server.ask("q", ["a.pdf"], history=[{"question": "a", "answer": "b"}], turn="7")
+        self.assertEqual(server.progress["turn"], "7")  # so only its own window shows the steps
         self.assertEqual([text.split(":")[0] for text in seen],
                          ["Starting the model", "Working out what your question refers to",
                           "Searching your notes", "Writing an answer"])

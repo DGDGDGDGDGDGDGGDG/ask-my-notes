@@ -72,7 +72,8 @@ class LoadOnOpen(unittest.TestCase):
                 mock.patch.object(server, "sign_out", lambda: calls.append("sign out")), \
                 mock.patch.object(switch, "unload"), \
                 mock.patch.object(server.exam_job, "view", return_value={}), \
-                mock.patch.object(server.exam_job, "answer", lambda word, ended: ended()):
+                mock.patch.object(server.exam_job, "asking", return_value=True), \
+                mock.patch.object(server.exam_job, "answer", lambda word, ended, run: ended()):
             server.exam_mode_change({"action": "confirm"})
         self.assertEqual(calls, ["loaded", "sign out"])
         self.assertFalse(server.busy.locked())
