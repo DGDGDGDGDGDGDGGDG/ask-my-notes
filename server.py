@@ -1179,6 +1179,17 @@ def change_recording(method, parts, query):
     return {**recordings.state(), **saved}
 
 
+def delete_folder(folder):
+    """Delete a source's folder. Its misheard-word check may be reading or writing in it, which
+    stops the delete for a moment, so it is tried again for up to two seconds."""
+    for _ in range(20):
+        try:
+            return shutil.rmtree(folder)
+        except OSError:
+            time.sleep(0.1)
+    shutil.rmtree(folder)
+
+
 def remove_notes(name):
     """Delete what was extracted from a file. The original PDF elsewhere is not touched."""
     with busy, corrections.lock:
@@ -1191,7 +1202,7 @@ def remove_notes(name):
         for path in DATA.glob("*/passages.json"):
             passages = json.loads(path.read_text(encoding="utf-8"))
             if passages and passages[0]["source"] == name:
-                shutil.rmtree(path.parent)
+                delete_folder(path.parent)
         with contextlib.suppress(ValueError):  # damaged: left as it is for the student to see
             subjects.forget(name)
         with contextlib.suppress(ValueError):
