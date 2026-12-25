@@ -24,6 +24,9 @@ the model's reply as a draft and checks it with ordinary code before showing it.
    picture by two different local models: table rows are kept only if all their words are in
    the PDF's own text, and other picture text only where both models wrote the same lines.
    The second model reads only pages whose picture holds words the PDF text lacks.
+   Words the converter's OCR read from a picture or diagram, and the models did not, are added
+   too, so they can be searched. They count as picture text, so a number found only there is
+   not marked Supported.
    Word and PowerPoint files are read from the file itself, with a PDF copy for the pictures.
 2. **Search.** Five passages are chosen by combining two rankings: closeness in meaning,
    from an embedding model (`nomic-embed-text`), and shared exact words, which finds terms

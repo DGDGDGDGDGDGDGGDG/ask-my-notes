@@ -23,8 +23,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 import pdfdoc  # noqa: E402
 import transcript  # noqa: E402
 from ollama_service import NO_WINDOW  # noqa: E402
+from grounding import PICTURE_MARK  # noqa: E402
 import sections  # noqa: E402
-from pictures import NEEDS_PICTURE, read_pictures  # noqa: E402
+from pictures import NEEDS_PICTURE, new_lines, read_pictures  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 MAX_CHARS = 900  # longest passage; try other values and compare the results
@@ -127,7 +128,7 @@ def structured_pages(out):
 def page_parts(record):
     """One page's blocks as (kind, text): its words, then table rows, then links and notes.
 
-    The converter's own picture text is left out: pictures.py reads pictures with two models.
+    The converter's own picture text is left out: converter_picture_text adds it.
     """
     rows, joined = [], set()
     for table in record["tables"]:
@@ -149,6 +150,14 @@ def page_parts(record):
 def page_text(record):
     """One page's words, with table rows labelled and any links or comments added."""
     return "".join(text for _, text in page_parts(record))
+
+
+def converter_picture_text(record, known):
+    """The lines the converter's OCR read from pictures on the page that hold a word not in
+    known. They are labelled as picture text, so a number only they hold is not vouched for.
+    Its diagram arrows are left out, as arrows are never kept."""
+    read = "\n".join(e["text"] for e in record.get("picture_text", []) if e["kind"] == "ocr")
+    return "\n".join(dict.fromkeys(new_lines(read, known)))
 
 
 def line_kinds(parts, cleaned):
@@ -319,10 +328,17 @@ def ingest(pdf, progress=lambda step: None):
     read = read_pictures(shown, out, {r["page"]: r["text"] for r in records}, visual, progress)
     parts = {r["page"]: page_parts(r) for r in records}
     pages = [(r["page"], page_text(r)) for r in records]
+    own = dict(pages)
     # Rows read straight from the PDF replace the ones a model read from the picture.
     for number in (r["page"] for r in records if r["tables"]):
         if number in read:
             read[number] = MODEL_ROWS.sub("", read[number]).strip()
+    # What the converter's OCR found beyond the page's own words and what the models read.
+    for record in records:
+        number = record["page"]
+        extra = converter_picture_text(record, own[number] + "\n" + read.get(number, ""))
+        if extra:
+            read[number] = f"{read.get(number, '')}\n\n{PICTURE_MARK}\n{extra}".strip()
     lines = pdfdoc.page_lines(shown)
     found, body = sections.find(pdf, shown, lines), body_size(lines)
     sections.write(out, found)
