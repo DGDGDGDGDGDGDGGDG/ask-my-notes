@@ -53,14 +53,24 @@ def _full(name):
     return name if ":" in name else f"{name}:latest"
 
 
+def loaded():
+    """Names of the models Ollama holds now."""
+    return [m["name"] for m in _call("/api/ps").get("models", [])]
+
+
+def holds_others(models):
+    """True if Ollama holds a model that is not one of these, so another program is using it."""
+    return bool({_full(name) for name in loaded()} - {_full(model) for model in models})
+
+
 def unload(models):
     """Unload those of these models that Ollama holds. Never starts Ollama or loads a model."""
     wanted = {_full(model) for model in models}
     try:
-        loaded = [m["name"] for m in _call("/api/ps").get("models", [])]
+        held = loaded()
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return  # Ollama is off, so nothing is loaded
-    for name in loaded:
+    for name in held:
         if _full(name) in wanted:
             try:  # an empty request with keep_alive 0 unloads, for any kind of model
                 _call("/api/generate", {"model": name, "keep_alive": 0})

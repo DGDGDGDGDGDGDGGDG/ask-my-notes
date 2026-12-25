@@ -7,6 +7,7 @@ can miss.
 Usage: python search.py ["your question"]
 Without a question, it keeps asking until you press Enter on an empty line.
 """
+import functools
 import hashlib
 import json
 import math
@@ -55,6 +56,30 @@ def notes():
     return newest
 
 
+_saved = {}  # embeddings.json as last read: {path: (its date and size, contents)}
+
+
+def stamp(path):
+    try:
+        found = path.stat()
+    except FileNotFoundError:
+        return None
+    return found.st_mtime_ns, found.st_size
+
+
+def saved_vectors(path):
+    """The saved embeddings, read again only when the file has changed."""
+    now = stamp(path)
+    if path not in _saved or _saved[path][0] != now:
+        _saved[path] = now, json.loads(path.read_text()) if now else {}
+    return _saved[path][1]
+
+
+@functools.lru_cache(maxsize=20000)
+def embedding_key(text):
+    return hashlib.sha256((EMBED_MODEL + text).encode()).hexdigest()
+
+
 def load_index(sources=None, scope=None):
     """Embed the passages of the chosen files (default: all), reusing saved results.
     A scope (scope.Scope) narrows them first; both lists are empty if nothing is in it."""
@@ -69,14 +94,15 @@ def load_index(sources=None, scope=None):
             return [], []
 
     cache_file = DATA / "embeddings.json"
-    cache = json.loads(cache_file.read_text()) if cache_file.exists() else {}
+    cache = saved_vectors(cache_file)
     # nomic-embed-text expects a prefix saying whether text is a document or a query.
     texts = ["search_document: " + p["text"] for p in passages]
-    keys = [hashlib.sha256((EMBED_MODEL + t).encode()).hexdigest() for t in texts]
+    keys = [embedding_key(t) for t in texts]
     missing = {k: t for k, t in zip(keys, texts) if k not in cache}
     if missing:
         cache.update(zip(missing, embed(list(missing.values()))))
         cache_file.write_text(json.dumps(cache))
+        _saved[cache_file] = stamp(cache_file), cache
     return passages, [cache[k] for k in keys]
 
 
@@ -97,9 +123,15 @@ def words(text):
     return [w[:5] for w in tokens(text) if w not in FILLER and len(w) > 1]
 
 
+@functools.lru_cache(maxsize=20000)
+def word_counts(text):
+    """Kept between questions, so only read the result."""
+    return Counter(words(text))
+
+
 def keyword_scores(question, passages):
     """BM25: rewards passages that share the question's rarer words."""
-    docs = [Counter(words(p["text"])) for p in passages]
+    docs = [word_counts(p["text"]) for p in passages]
     average = sum(sum(d.values()) for d in docs) / len(docs) or 1
     containing = Counter(w for d in docs for w in d)
     rarity = {w: math.log(1 + (len(docs) - n + 0.5) / (n + 0.5)) for w, n in containing.items()}

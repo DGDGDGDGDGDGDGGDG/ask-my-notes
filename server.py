@@ -27,6 +27,7 @@ import cheatsheet  # noqa: E402
 import corrections  # noqa: E402
 import dates  # noqa: E402
 import exam_job  # noqa: E402
+import exam_mode  # noqa: E402
 import examfile  # noqa: E402
 import fetch  # noqa: E402
 import guide  # noqa: E402
@@ -136,10 +137,14 @@ def quit_soon(server):
     server.shutdown()
 
 
+def app_models():
+    return [model for model in (answer.MODEL, searching.EMBED_MODEL, pictures.MODEL,
+                                pictures.SECOND) if model != "off"]
+
+
 def free_models():
     """Unload the models this app uses, and stop Ollama if no other program is using it."""
-    switch.unload([model for model in (answer.MODEL, searching.EMBED_MODEL, pictures.MODEL,
-                                       pictures.SECOND) if model != "off"])
+    switch.unload(app_models())
 
 
 def sign_out():
@@ -217,6 +222,28 @@ def use_ollama():
         ollama_service.sign_in()
         engine["signed_in"] = True
     ollama_service.start()
+
+
+def load_models():
+    """Load the two models a question needs as the app opens, so that the first question does not
+    wait for them. Nothing is loaded while switched off, after exam mode removed the models,
+    before there are notes, or where Ollama holds another program's model, which this could
+    push out. A failure is left for the first question to report."""
+    with busy:
+        try:
+            if not switch.on or exam_mode.read_record() or not notes():
+                return
+            use_ollama()
+            engine["last_used"] = time.time()
+            if switch.holds_others(app_models()):
+                return
+            # The answer model first: if Ollama keeps only one, the search model is the one
+            # the first question needs first.
+            answer.load()
+            searching.embed(["search_query: ready"])
+            load_index()  # reads the saved search data now, not during the first question
+        except (Exception, SystemExit) as error:  # ollama_service and search end with sys.exit
+            print(f"The models were not loaded in advance: {error}")
 
 
 def in_subject(names, subject):
@@ -1541,6 +1568,7 @@ def main(args):
     switch.on = switch.load(SETTINGS)
     switch.keep_alive = KEEP_LOADED
     threading.Thread(target=stop_when_idle, daemon=True).start()
+    threading.Thread(target=load_models, daemon=True).start()
     if show():
         windows.expect(appwindow.FIRST_ARRIVE)  # a window that never connects stops the app too
         threading.Thread(target=appwindow.quit_when_closed, args=(server, windows, busy),

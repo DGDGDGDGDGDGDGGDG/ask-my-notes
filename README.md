@@ -469,8 +469,11 @@ about notifications and starts with the dark theme.
 For a desktop shortcut on Windows with no terminal window, run `server.py` with `pythonw.exe`
 (from the app's folder) and give the shortcut `icon.ico`. Messages then go to `data/app.log`.
 
-Only your own computer can reach the page. Ollama starts with the first question. A model stays
-loaded for an hour after its last use, and closing the app unloads it.
+Only your own computer can reach the page. Once you have added notes, opening the app starts
+Ollama and loads the two models a question needs, so the first question does not wait for them.
+It leaves this to the first question while the model is switched off, after exam mode removed the
+models, or while Ollama holds another program's model. A model stays loaded for an hour after its
+last use, and closing the app unloads it.
 
 **Model on / off** at the top frees the graphics memory: off unloads the models at once, and the
 app loads none until you turn it on again (the choice is remembered). Answers, quizzes,
