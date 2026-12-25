@@ -48,8 +48,8 @@
 
 ## Decisions
 
-- The answer and search models are loaded as the app opens (`server.load_models`). This holds `loading`, not `busy`, and stops before its next step once something else takes `busy`. Exam mode, switching off and quitting wait for `loading`.
-- A typed REMOVE names the run whose list it was typed under (`exam_job` `run`). Closing the dialog ends that run, so a REMOVE still waiting for the models is dropped.
+- The answer and search models are loaded as the app opens (`server.load_models`). This holds `loading`, not `busy`, and stops before its next step once something else takes `busy`. Switching off and quitting wait for `loading`; exam mode refuses to remove or put back until it is free.
+- A typed REMOVE names the run whose list it was typed under (`exam_job` `run`). A REMOVE is never kept for later: it is acted on at once or refused, and once acted on it cannot be cancelled.
 - Search data (saved embeddings and word counts) is kept in memory between questions. `embeddings.json` is read again only when its date or size changes.
 - While a question is answered, the page shows the step reached (`server.progress`, `GET /api/progress`).
 - Accuracy comes first. An answer is marked as supported only when the checks in `grounding.py` find it in the cited page. A rejected right answer is preferred to a wrong one marked as supported.

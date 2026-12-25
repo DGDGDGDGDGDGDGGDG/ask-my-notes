@@ -73,47 +73,65 @@ def test_closing_the_dialog_is_a_no():
     assert "got no" in wait("done")["text"] and not exam_job.current["ok"]
 
 
-def confirm_while_loading():
-    """Type REMOVE while the models are still loading. The request waits, in a thread."""
+def removed_nothing():
+    time.sleep(0.2)
+    return exam_job.current["phase"] == "ask" and "got " not in exam_job.view()["text"]
+
+
+# What reaches the app after a REMOVE typed while the models load: nothing at all from a closed
+# window or a lost cancel, a status request from a reloaded page, or a cancel.
+@pytest.mark.parametrize("after", ["window closed or cancel lost", "page reloaded", "cancelled"])
+def test_a_remove_typed_while_the_models_load_is_never_acted_on(after):
     server.exam_mode_change({"action": "remove"})
     run = wait("ask").get("run")
-    server.loading.acquire()
-    replies = []
-    typed = threading.Thread(target=lambda: replies.append(
-        server.exam_mode_change({"action": "confirm", "run": run})))
-    typed.start()
-    until = time.monotonic() + 5
-    while not server.busy.locked():
-        assert time.monotonic() < until
-        time.sleep(0.02)
-    return typed, replies
-
-
-def test_a_remove_typed_before_closing_does_not_remove_after_opening_again():
-    typed, replies = confirm_while_loading()
-    try:
-        server.exam_mode_change({"action": "cancel"})  # the dialog is closed
-        wait("done")
-        server.exam_mode_change({"action": "remove"})  # and opened again
-        wait("ask")
-    finally:
-        server.loading.release()
-    typed.join(5)
-    assert replies and exam_job.current["phase"] == "ask"  # still waits for a word
-    assert "got REMOVE" not in exam_job.view()["text"]
-    assert not server.busy.locked()
-
-
-def test_remove_goes_ahead_once_the_models_have_loaded():
-    typed, _ = confirm_while_loading()
-    try:
-        assert exam_job.view()["waiting"] == "confirm"  # the window says what it waits for
+    with server.loading:
+        assert server.exam_view()["loading"]
         with pytest.raises(ValueError, match="still loading"):
-            server.exam_mode_change({"action": "list"})
-    finally:
-        server.loading.release()
-    typed.join(5)
-    assert "got REMOVE" in wait("done")["text"] and exam_job.view()["waiting"] is None
+            server.exam_mode_change({"action": "confirm", "run": run})
+        assert not server.busy.locked()  # nothing is left waiting
+        if after == "page reloaded":
+            assert server.exam_view()["phase"] == "ask"
+        elif after == "cancelled":
+            server.exam_mode_change({"action": "cancel"})
+    if after == "cancelled":
+        assert "got no" in wait("done")["text"]
+    else:
+        assert removed_nothing() and not server.exam_view()["loading"]
+
+
+def test_nothing_is_put_back_while_the_models_load():
+    with server.loading:
+        with pytest.raises(ValueError, match="still loading"):
+            server.exam_mode_change({"action": "reinstall"})
+    assert exam_job.current["phase"] == "idle" and not server.busy.locked()
+
+
+def test_once_remove_is_accepted_it_cannot_be_cancelled(monkeypatch):
+    server.exam_mode_change({"action": "remove"})
+    run = wait("ask").get("run")
+    seen = []
+
+    def unloading(models):  # what the page and a cancel get while Ollama lets the models go
+        seen.append(server.exam_view()["phase"])
+        with pytest.raises(ValueError, match="not waiting"):
+            server.exam_mode_change({"action": "cancel"})
+
+    monkeypatch.setattr(server.switch, "unload", unloading)
+    server.exam_mode_change({"action": "confirm", "run": run})
+    assert seen == ["working"] and "got REMOVE" in wait("done")["text"]
+
+
+def test_a_remove_that_fails_before_removing_leaves_the_list_waiting(monkeypatch):
+    server.exam_mode_change({"action": "remove"})
+    run = wait("ask").get("run")
+
+    def broken():
+        raise OSError("no")
+
+    monkeypatch.setattr(server, "sign_out", broken)
+    with pytest.raises(OSError):
+        server.exam_mode_change({"action": "confirm", "run": run})
+    assert removed_nothing() and not server.busy.locked() and not server.loading.locked()
 
 
 def test_a_word_typed_under_another_list_is_refused():
@@ -185,7 +203,8 @@ vm.runInNewContext(fs.readFileSync(process.argv[1], "utf8"), context);
 setTimeout(() => {
   $("exam-mode-button").on.click();
   setTimeout(() => {
-    console.log(JSON.stringify({ sent, heading: $("exam-mode-state").textContent, error: $("exam-mode-error").textContent }));
+    console.log(JSON.stringify({ sent, heading: $("exam-mode-state").textContent, error: $("exam-mode-error").textContent,
+      form_hidden: $("exam-mode-form").hidden }));
     process.exit(0);
   }, 300);
 }, 20);
@@ -212,3 +231,15 @@ def test_a_missing_model_alone_is_not_called_not_installed():
     seen = page({"phase": "idle"}, None, {"phase": "idle"}, {"phase": "done", "action": "check"})
     assert seen["sent"] == ["status", "status", "status", "check"]  # opening is picked up after a failure
     assert seen["heading"] == "Not all of the models the app needs are here."
+
+
+def test_the_dialog_has_no_box_to_type_in_while_the_models_load():
+    loading = {"phase": "ask", "action": "remove", "installed": True, "loading": True}
+    seen = page({"phase": "idle"}, loading, loading, loading)
+    assert seen["heading"].startswith("The models are still loading.") and seen["form_hidden"]
+
+
+def test_the_box_appears_once_the_models_have_loaded():
+    asking = {"phase": "ask", "action": "remove", "installed": True}
+    seen = page({"phase": "idle"}, {**asking, "loading": True}, {**asking, "loading": False})
+    assert seen["sent"] == ["status", "status", "status"] and not seen["form_hidden"]

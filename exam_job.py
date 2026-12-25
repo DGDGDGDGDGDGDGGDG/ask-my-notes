@@ -22,7 +22,6 @@ lock = threading.Lock()
 current = {"phase": "idle", "action": None, "ok": None, "looking": False}
 lines = []
 process = None
-held = None  # (action, run) while a typed word waits for the models to finish loading
 
 
 def add(line):
@@ -81,19 +80,24 @@ def start(action, ended=lambda: None):
         threading.Thread(target=follow, args=(process, ended), daemon=True).start()
 
 
-def asking(run):
-    """Whether the run that a word was typed for is still waiting for it."""
-    with lock:
-        return current["phase"] == "ask" and current.get("run") == run
-
-
-def answer(word, ended=None, run=None):
-    """Give the waiting program the word. ended, if given, is also called when it finishes.
-    run, if given, must still be the one waiting."""
+def claim(run=None):
+    """Take the waiting run, so that no other word can answer it. run, if given, must still be
+    the one waiting."""
     with lock:
         if current["phase"] != "ask" or run not in (None, current.get("run")):
             raise ValueError("Exam mode is not waiting for an answer.")
-        current["phase"] = "working"
+        current.update(phase="working", looking=False)
+
+
+def unclaim():
+    """Wait for a word again: the claimed one was not given."""
+    with lock:
+        current["phase"] = "ask"
+
+
+def send(word, ended=None):
+    """Give the claimed program the word. ended, if given, is also called when it finishes."""
+    with lock:
         current["looking"] = word == "list"
         running = process
     if ended:
@@ -108,6 +112,12 @@ def answer(word, ended=None, run=None):
         pass  # it has ended: follow() says how
 
 
+def answer(word):
+    """Give the waiting program the word."""
+    claim()
+    send(word)
+
+
 def models():
     """Whether the models the app needs are here, and which recorded ones have not come back."""
     there = exam_mode.installed_models(exam_mode.model_dirs())
@@ -119,10 +129,6 @@ def models():
 def view():
     with lock:
         seen = dict(current, text="\n".join(lines))
-        waiting = held
-    # "confirm" or "reinstall" while that word waits for the models, unless its window was closed.
-    seen["waiting"] = waiting[0] if waiting and (waiting[0] == "reinstall" or (
-        seen["phase"] == "ask" and waiting[1] == seen.get("run"))) else None
     # What the full check found: None if this run has not ended with one.
     clear = seen["ok"] if seen["phase"] == "done" and seen.pop("checked", False) else None
     seen.pop("checked", None)

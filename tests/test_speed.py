@@ -59,23 +59,12 @@ class LoadOnOpen(unittest.TestCase):
         self.assertEqual(calls, ["answer"])
         self.assertFalse(server.loading.locked())
 
-    def test_exam_mode_waits_for_the_loading_instead_of_refusing(self):
-        calls = []
-        server.loading.acquire()
-
-        def ended():
-            calls.append("loaded")
-            server.loading.release()
-
-        threading.Timer(0.2, ended).start()
-        with mock.patch.object(server, "unfinished", return_value=None), \
-                mock.patch.object(server, "sign_out", lambda: calls.append("sign out")), \
-                mock.patch.object(switch, "unload"), \
-                mock.patch.object(server.exam_job, "view", return_value={}), \
-                mock.patch.object(server.exam_job, "asking", return_value=True), \
-                mock.patch.object(server.exam_job, "answer", lambda word, ended, run: ended()):
-            server.exam_mode_change({"action": "confirm"})
-        self.assertEqual(calls, ["loaded", "sign out"])
+    def test_exam_mode_refuses_while_the_models_load(self):
+        with server.loading, mock.patch.object(server, "unfinished", return_value=None), \
+                mock.patch.object(server, "sign_out") as signed_out:
+            with self.assertRaisesRegex(ValueError, "still loading"):
+                server.exam_mode_change({"action": "confirm"})
+        signed_out.assert_not_called()
         self.assertFalse(server.busy.locked())
 
     def test_a_failure_does_not_stop_the_app(self):
