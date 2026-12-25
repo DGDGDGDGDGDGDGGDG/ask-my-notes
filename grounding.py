@@ -410,18 +410,22 @@ def negated(claim, question, passage):
 
 def in_column(number, word, claim, question, passage):
     """True if a table gives the number under a column headed by the word, in the one row
-    whose name both the question and the claim hold: "8" under "Seats" in the row "B2"."""
+    whose name both the question and the claim hold: "8" under "Seats" in the row "B2".
+    A header's other words must be said too, and no other such cell may hold another value."""
     def held(text):
         return set(re.findall(r"\w+", text.casefold()))
-    named = held(claim) & held(question)
+    named, said = held(claim) & held(question), set(stems(f"{claim} {question}"))
+    values = []
     for block in re.findall(r"(?m)(?:^.*\|.*$\n?)+", passage):
         header, *rows = [[cell.strip() for cell in line.strip().strip("|").split("|")]
                          for line in block.splitlines()]
         columns = [i for i, cell in enumerate(header) if i and word[:5] in stems(cell)]
-        found = [row for row in rows if row[0] and held(row[0]) <= named]
-        if len(columns) == 1 and len(found) == 1 and len(found[0]) == len(header) and found[0][columns[0]] == number:
-            return True
-    return False
+        for row in rows:
+            if row[0] and held(row[0]) <= named and columns:
+                if len(columns) != 1 or len(row) != len(header) or not set(stems(header[columns[0]])) <= said:
+                    return False
+                values.append(row[columns[0]])
+    return set(values) == {number}
 
 
 def misplaced_number(claim, question, passage):
