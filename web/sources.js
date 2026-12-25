@@ -81,6 +81,45 @@ function tick(name, on) {
 const cutShort = (words) => `Only ${words} ${words === 1 ? "word" : "words"}: `
   + "this caption file may be cut short.";
 
+// The link to a source's parts to check, and a line while its words are still being checked.
+function fillToCheck(box, note) {
+  const link = checkLink(note);
+  box.replaceChildren(...(link ? [link] : []));
+  if (note.checking_words) box.append(element("p", "muted", "Checking for misheard words…"));
+}
+
+function toCheck(note) {
+  const box = element("div", "to-check");
+  box.dataset.source = note.name;
+  fillToCheck(box, note);
+  return box;
+}
+
+// Asks again until those checks have ended. Only their own rows change, so that an open menu
+// or the keyboard's place elsewhere in the list is left alone.
+let wordsTimer = null;
+
+function waitForWords() {
+  clearTimeout(wordsTimer);
+  if (!noteList.some((note) => note.checking_words)) return;
+  wordsTimer = setTimeout(async () => {
+    try {
+      const fresh = await api("/api/notes");
+      for (const note of noteList.filter((held) => held.checking_words)) {
+        const now = fresh.find(({ name }) => name === note.name);
+        if (!now || now.checking_words) continue;
+        Object.assign(note, { to_check: now.to_check, checking_words: false });
+        for (const box of document.querySelectorAll(".to-check")) {
+          if (box.dataset.source === note.name) fillToCheck(box, note);
+        }
+      }
+    } catch {
+      // the app may be busy or closing: asked again below
+    }
+    waitForWords();
+  }, 1000);
+}
+
 function showNotes(notes) {
   noteList = notes;
   if (panelMode === "dates") showDates();  // a source or the subject may have changed
@@ -106,8 +145,7 @@ function showNotes(notes) {
     const middle = element("div", "source-middle");
     middle.append(sourceName(note));
     if (note.few_words != null) middle.append(element("p", "check", cutShort(note.few_words)));
-    const link = checkLink(note);
-    if (link) middle.append(link);
+    middle.append(toCheck(note));
     item.append(typeBadge(name), middle, open);
     const more = copyButtons(`source=${encodeURIComponent(name)}`);
     if (subjectList.length) more.push(subjectChoice(name));
@@ -116,6 +154,7 @@ function showNotes(notes) {
     return item;
   });
   $("note-list").replaceChildren(...items);
+  waitForWords();
   $("all-row").hidden = !items.length;
   $("note-status").textContent = !notes.length ? "No notes yet."
     : items.length ? "" : "No notes in this subject yet. Add a file, or pick No subject and move one here.";
@@ -271,8 +310,7 @@ function showInUse() {
     const item = element("li");
     const middle = element("div", "source-middle");
     middle.append(sourceName(note));
-    const link = checkLink(note);
-    if (link) middle.append(link);
+    middle.append(toCheck(note));
     item.append(typeBadge(note.name), middle);
     return item;
   }));

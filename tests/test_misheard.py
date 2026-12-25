@@ -1,6 +1,8 @@
 """Suggestions for words a transcript may have heard wrongly, on made-up text. No model."""
 import json
 import sys
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -89,6 +91,46 @@ class InAPart(Notes):
         corrections.save(self.folder, 1, "fixed", page["text"].replace("cable", "table"), page["text"])
         self.assertEqual(corrections.waiting(self.folder), [])
         self.assertEqual([p["status"] for p in corrections.overview(self.folder)], ["fixed"])
+
+    def test_the_list_does_not_wait_for_the_check(self):
+        held = threading.Event()
+        self.addCleanup(held.set)
+        real = misheard.suspects
+
+        def slow(lines, documents):
+            held.wait(10)
+            return real(lines, documents)
+
+        passages = json.loads((self.folder / "passages.json").read_text(encoding="utf-8"))
+        held_notes = {"lecture.srt": (self.folder, passages)}
+        with mock.patch.object(misheard, "suspects", slow), \
+                mock.patch.object(server, "notes", lambda: held_notes):
+            note = server.list_notes()[0]
+            self.assertEqual((note["checking_words"], note["to_check"]), (True, []))
+            held.set()
+            until = time.monotonic() + 10
+            while server.word_checks and time.monotonic() < until:
+                time.sleep(0.01)
+            note = server.list_notes()[0]
+        self.assertEqual((note["checking_words"], note["to_check"]), (False, [1]))
+
+    def test_kept_between_starts_until_a_file_it_rests_on_changes(self):
+        first = misheard.find(self.folder)
+        misheard._found.clear()  # as after closing the app
+        with mock.patch.object(misheard, "suspects", side_effect=AssertionError("judged again")):
+            self.assertEqual(misheard.ready(self.folder), first)
+            self.assertEqual(misheard.find(self.folder), first)
+        (self.data / "slides" / "passages.json").write_text(json.dumps(
+            [{"source": "slides.pdf", "page": 1, "text": "Nothing alike."}]), encoding="utf-8")
+        self.assertIsNone(misheard.ready(self.folder))
+        self.assertEqual(misheard.find(self.folder), {})
+
+    def test_a_damaged_saved_check_is_worked_out_again(self):
+        first = misheard.find(self.folder)
+        misheard._found.clear()
+        (self.folder / misheard.SAVED).write_text("{", encoding="utf-8")
+        self.assertIsNone(misheard.ready(self.folder))
+        self.assertEqual(misheard.find(self.folder), first)
 
     def test_the_transcript_is_not_changed_by_looking(self):
         before = (self.folder / "passages.json").read_bytes()

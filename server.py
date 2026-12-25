@@ -205,6 +205,26 @@ def stop_when_idle():
                 sign_out()
 
 
+word_checks = set()  # transcript folders whose misheard words are being worked out
+word_checks_lock = threading.Lock()
+
+
+def check_words(folder):
+    """Work out a transcript's misheard words without keeping the list of sources waiting."""
+    def run():
+        try:
+            corrections.heard_wrong(folder)
+        finally:
+            with word_checks_lock:
+                word_checks.discard(folder)
+
+    with word_checks_lock:
+        if folder in word_checks:
+            return
+        word_checks.add(folder)
+    threading.Thread(target=run, daemon=True).start()
+
+
 def list_notes():
     listed = []
     try:
@@ -215,15 +235,18 @@ def list_notes():
         found = sections.read(folder)
         pages = {p["page"] for p in passages}
         try:
-            waiting, fixed = corrections.waiting(folder), corrections.fixed(folder)
+            unchecked = corrections.words_unchecked(folder)
+            waiting, fixed = corrections.waiting(folder, wait=False), corrections.fixed(folder)
         except (OSError, ValueError, KeyError, TypeError):  # must not hide the notes
-            waiting, fixed = [], []
+            unchecked, waiting, fixed = False, [], []
+        if unchecked:
+            check_words(folder)
         times = transcript.times(folder) if transcript.is_transcript(name) else {}
         listed.append({
             # A transcript's length in seconds; None for a document.
             "seconds": max(end for _, end in times.values()) if times else None,
             "few_words": transcript.few_words(passages) if transcript.is_captions(name) else None,
-            "to_check": waiting, "corrected": fixed,
+            "to_check": waiting, "corrected": fixed, "checking_words": unchecked,
             "subject": subject_of.get(name),
             "name": name, "pages": len(pages), "can_show": (folder / "source.pdf").exists(),
             "has_original": original_file(name, folder) is not None,
