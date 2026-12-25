@@ -35,6 +35,7 @@ import find  # noqa: E402
 import ics  # noqa: E402
 import jobs  # noqa: E402
 import markdown  # noqa: E402
+import misheard  # noqa: E402
 import notebook  # noqa: E402
 import reports  # noqa: E402
 import ollama_service  # noqa: E402
@@ -1180,14 +1181,16 @@ def change_recording(method, parts, query):
 
 
 def delete_folder(folder):
-    """Delete a source's folder. Its misheard-word check may be reading or writing in it, which
-    stops the delete for a moment, so it is tried again for up to two seconds."""
-    for _ in range(20):
-        try:
-            return shutil.rmtree(folder)
-        except OSError:
-            time.sleep(0.1)
-    shutil.rmtree(folder)
+    """Delete a source's folder. Its misheard-word check does not save while this runs. It may
+    still be reading there, which stops a delete on Windows for a moment, so the delete is tried
+    again for up to two seconds."""
+    with misheard.saving:
+        for _ in range(20):
+            try:
+                return shutil.rmtree(folder)
+            except OSError:
+                time.sleep(0.1)
+        shutil.rmtree(folder)
 
 
 def remove_notes(name):

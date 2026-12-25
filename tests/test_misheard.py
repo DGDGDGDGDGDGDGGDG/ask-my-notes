@@ -114,6 +114,16 @@ class InAPart(Notes):
             note = server.list_notes()[0]
         self.assertEqual((note["checking_words"], note["to_check"]), (False, [1]))
 
+    def test_the_check_does_not_save_while_a_folder_is_removed(self):
+        with misheard.saving:
+            check = threading.Thread(target=misheard.find, args=(self.folder,))
+            check.start()
+            check.join(0.5)
+            self.assertTrue(check.is_alive())
+            self.assertFalse((self.folder / misheard.SAVED).exists())
+        check.join(10)
+        self.assertTrue((self.folder / misheard.SAVED).exists())
+
     def test_kept_between_starts_until_a_file_it_rests_on_changes(self):
         first = misheard.find(self.folder)
         misheard._found.clear()  # as after closing the app
