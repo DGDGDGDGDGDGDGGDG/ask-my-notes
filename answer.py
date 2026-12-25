@@ -70,7 +70,7 @@ DECLINED = re.compile(r"not found in your notes|passages?( provided)? (do|does) 
                       r"(state|specify|mention|contain|provide|say|include|explain)", re.IGNORECASE)
 
 
-def chat(instructions, message):
+def chat_request(messages):
     switch.require()
     body = json.dumps({
         **switch.request_options(),
@@ -78,12 +78,21 @@ def chat(instructions, message):
         "stream": False,
         "think": False,  # some models otherwise spend a long time reasoning first
         "options": {"temperature": 0, "num_ctx": 4096},
-        "messages": [
-            {"role": "system", "content": instructions},
-            {"role": "user", "content": message},
-        ],
+        "messages": messages,
     }).encode()
-    request = urllib.request.Request(CHAT_URL, body, {"Content-Type": "application/json"})
+    return urllib.request.Request(CHAT_URL, body, {"Content-Type": "application/json"})
+
+
+def load():
+    """Load the model without asking it anything. It gets the settings chat() uses, as a
+    different num_ctx would make Ollama load it again for the first question."""
+    with urllib.request.urlopen(chat_request([]), timeout=300) as response:
+        response.read()
+
+
+def chat(instructions, message):
+    request = chat_request([{"role": "system", "content": instructions},
+                            {"role": "user", "content": message}])
     for attempt in (1, 2):
         try:
             with urllib.request.urlopen(request, timeout=300) as response:
