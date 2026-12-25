@@ -25,7 +25,7 @@ import transcript  # noqa: E402
 from ollama_service import NO_WINDOW  # noqa: E402
 from grounding import PICTURE_MARK  # noqa: E402
 import sections  # noqa: E402
-from pictures import NEEDS_PICTURE, new_lines, read_pictures  # noqa: E402
+from pictures import NEEDS_PICTURE, new_lines, read_pictures, without_arrows  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 MAX_CHARS = 900  # longest passage; try other values and compare the results
@@ -153,11 +153,16 @@ def page_text(record):
 
 
 def converter_picture_text(record, known):
-    """The lines the converter's OCR read from pictures on the page that hold a word not in
-    known. They are labelled as picture text, so a number only they hold is not vouched for.
+    """The text the converter's OCR read from each picture on the page that holds a word not
+    in known. It is labelled as picture text, so a number only it holds is not vouched for.
+
+    A picture's text is kept whole, repeated and already known lines included: a table comes
+    one cell to a line, and leaving a cell out would move the rest into the wrong places.
     Its diagram arrows are left out, as arrows are never kept."""
-    read = "\n".join(e["text"] for e in record.get("picture_text", []) if e["kind"] == "ocr")
-    return "\n".join(dict.fromkeys(new_lines(read, known)))
+    kept = ["\n".join(l for l in without_arrows(e["text"]) if l and not l.startswith("```"))
+            for e in record.get("picture_text", [])
+            if e["kind"] == "ocr" and new_lines(e["text"], known)]
+    return "\n".join(dict.fromkeys(kept))
 
 
 def line_kinds(parts, cleaned):

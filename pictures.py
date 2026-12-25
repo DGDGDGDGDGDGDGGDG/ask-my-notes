@@ -58,12 +58,16 @@ def table_rows(transcript, page_text):
     return "\n".join(lines)
 
 
+def without_arrows(text):
+    """The lines of a picture reading, leaving out its arrows."""
+    return [l.strip() for l in arrows(text)[0].splitlines()
+            if not ARROW_SIGN.search(l)]  # an arrow written in a way not recognised as one
+
+
 def new_lines(text, page_text):
     """Lines with at least one word the PDF's own text lacks; arrows are never included."""
     known = words(page_text)
-    return [l.strip() for l in arrows(text)[0].splitlines()
-            if words(l) - known and not set(l.strip()) <= set("|-: ")
-            and not ARROW_SIGN.search(l)]  # an arrow written in a way not recognised as one
+    return [l for l in without_arrows(text) if words(l) - known and not set(l) <= set("|-: ")]
 
 
 def needs_second(first, page_text):
