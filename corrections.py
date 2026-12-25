@@ -144,23 +144,29 @@ def states(folder):
     return {number: state for number, state in found.items() if state}
 
 
-def heard_wrong(folder):
+def heard_wrong(folder, wait=True):
     """{part: suggestions} for words of a transcript that may have been misheard. A part the
-    student corrected is judged as first read, so that it stays listed."""
+    student corrected is judged as first read, so that it stays listed. With wait False, None
+    if they have still to be worked out."""
     try:
         readings = [p for entry in load(folder).values() if entry["status"] == "fixed"
                     for p in entry["reading"]]
-        return misheard.find(folder, readings)
+        return (misheard.find if wait else misheard.ready)(folder, readings)
     except (OSError, ValueError, KeyError, TypeError):
         return {}  # suggestions are an extra: the other reasons must still show
 
 
-def reasons(folder):
+def words_unchecked(folder):
+    """Whether a transcript's possibly misheard words have still to be worked out."""
+    return (folder / transcript.FILE).exists() and heard_wrong(folder, wait=False) is None
+
+
+def reasons(folder, wait=True):
     """{page: why} for pages where text in a picture was left out or could not be read, and
     for parts of a transcript that may be wrong. Judged from what was saved; no model is called."""
     if (folder / transcript.FILE).exists():
         found = transcript.reasons(folder)
-        for part, items in heard_wrong(folder).items():
+        for part, items in (heard_wrong(folder, wait) or {}).items():
             why = "possibly misheard " + ", ".join(
                 f"\u201c{i['word']}\u201d (\u201c{i['term']}\u201d?)" for i in items)
             found[part] = f"{found[part]}; {why}" if part in found else f"Check by listening: {why}"
@@ -184,10 +190,11 @@ def reasons(folder):
     return found
 
 
-def waiting(folder):
-    """The pages still to check: flagged, and neither passed nor corrected by the student."""
+def waiting(folder, wait=True):
+    """The pages still to check: flagged, and neither passed nor corrected by the student.
+    With wait False, without the misheard words if those have still to be worked out."""
     done = states(folder)
-    return [page for page in sorted(reasons(folder)) if page not in done]
+    return [page for page in sorted(reasons(folder, wait)) if page not in done]
 
 
 def fixed(folder):

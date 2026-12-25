@@ -8,9 +8,13 @@ corrects the text after listening. A word is suggested only if all of these hold
 - a word around it is written with that term in one clause of the documents.
 Few suggestions are better than many wrong ones, so many mishearings are left alone.
 """
+import hashlib
 import json
+import os
 import re
+import threading
 from collections import Counter
+from pathlib import Path
 
 import subjects
 import transcript
@@ -53,6 +57,8 @@ within without wonder word work world would write wrong year yes yesterday yet y
 """.split())
 _cache = {}  # passages.json path -> (its state, source, lines)
 _found = {}  # transcript folder -> (what it was judged on, suggestions)
+_judging = threading.Lock()  # so that two callers do not judge the same lecture at once
+SAVED = "misheard.json"  # the suggestions, kept in the transcript's folder between starts
 
 
 # Words whose final "s" is not a plural.
@@ -234,25 +240,70 @@ def _documents(data, source):
     return [text for name in wanted for text in found[name].values()]
 
 
-def find(folder, readings=()):
-    """{part number: [{"word", "term", "line", "number"}]} for a transcript's folder, number
-    being the line's place in its part. readings: passages to use in place of a part's saved
-    ones, so that a corrected part is judged as it was first read."""
+def _judged_on(folder, readings):
     source, lines = _lines(folder / "passages.json")
     replaced = {p["page"] for p in readings}
     if replaced:
         lines = sorted([x for x in lines if x[0] not in replaced] + _numbered(readings))
-    documents = _documents(folder.parent, source)
-    # Judging an hour of speech takes seconds, and the list of sources asks each time.
-    seen = (lines, documents)
+    return lines, _documents(folder.parent, source)
+
+
+def _mark(seen):
+    """Changes when the lecture, the files it is compared with or these rules change."""
+    rules = Path(__file__).read_bytes() + " ".join(sorted(STOP)).encode()
+    return hashlib.sha256(rules + json.dumps(seen).encode()).hexdigest()
+
+
+def _kept(folder, seen):
+    """The suggestions already worked out for exactly this, or None."""
     held = _found.get(folder)
-    if not held or held[0] != seen:
-        found = {}
-        for at, word, term in suspects([line for _, _, line in lines], documents):
-            part, number, line = lines[at]
-            item = {"word": word, "term": term, "line": line, "number": number}
-            items = found.setdefault(part, [])
-            if item not in items:
-                items.append(item)
-        held = _found[folder] = (seen, found)
-    return held[1]
+    if held and held[0] == seen:
+        return held[1]
+    try:
+        saved = json.loads((folder / SAVED).read_text(encoding="utf-8"))
+        if saved["mark"] != _mark(seen):
+            return None
+        found = {int(part): items for part, items in saved["parts"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    _found[folder] = (seen, found)
+    return found
+
+
+def _keep(folder, seen, found):
+    part = folder / (SAVED + ".part")
+    try:
+        part.write_text(json.dumps({"mark": _mark(seen), "parts": found}), encoding="utf-8")
+        os.replace(part, folder / SAVED)
+    except OSError:  # worked out again at the next start
+        pass
+
+
+def ready(folder, readings=()):
+    """What find would return if it need not be worked out first, or else None."""
+    return _kept(folder, _judged_on(folder, readings))
+
+
+def find(folder, readings=()):
+    """{part number: [{"word", "term", "line", "number"}]} for a transcript's folder, number
+    being the line's place in its part. readings: passages to use in place of a part's saved
+    ones, so that a corrected part is judged as it was first read."""
+    # Judging an hour of speech takes seconds, so the suggestions are kept, also on disk.
+    with _judging:
+        seen = lines, _ = _judged_on(folder, readings)
+        found = _kept(folder, seen)
+        if found is None:
+            found = {}
+            try:
+                for at, word, term in suspects([line for _, _, line in lines], seen[1]):
+                    part, number, line = lines[at]
+                    item = {"word": word, "term": term, "line": line, "number": number}
+                    items = found.setdefault(part, [])
+                    if item not in items:
+                        items.append(item)
+            except (ValueError, KeyError, TypeError):
+                _found[folder] = (seen, {})  # so that it is not waited for again and again
+                raise
+            _found[folder] = (seen, found)
+            _keep(folder, seen, found)
+    return found
