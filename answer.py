@@ -159,7 +159,6 @@ def generate(question, results, typed=None, step=lambda text: None):
                                   (SECOND_TRY, "Trying the answer again")):
         step(writing)
         text = draft(question, results, instructions)
-        step("Checking the answer against your notes")
         if DECLINED.search(text):
             continue
         # The page and the lines shown are chosen by the code, never by the model.
@@ -167,7 +166,7 @@ def generate(question, results, typed=None, step=lambda text: None):
         text = re.sub(r"\s*\(page \d+\)", "", text)
         guess = text
         if share >= MIN_SUPPORT and not unclear:
-            step("Checking the answer a second time")
+            step("Checking the answer against your notes")
             if confirmed(question, text, source):
                 return supported(text, source)
             disputed = True
@@ -178,7 +177,7 @@ def generate(question, results, typed=None, step=lambda text: None):
                 beside = text, source
     else:  # no draft passed the code's checks
         if beside:
-            step("Checking the answer a second time")
+            step("Checking the answer against your notes")
             if confirmed(question, *beside):
                 return supported(*beside)
     reply = {"status": "unverified" if guess else "not found", "text": guess or NOT_FOUND,

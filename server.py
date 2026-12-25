@@ -85,7 +85,7 @@ engine_lock = threading.Lock()  # one change at a time to the sign-in below
 arriving = set()  # audio and video files still being received
 engine = {"signed_in": False, "last_used": 0.0}  # signed in to the shared Ollama
 # What an upload ("step") and a question ("asking") are doing now; read without waiting for busy.
-progress = {"step": None, "asking": None}
+progress = {"step": None, "asking": None, "turn": None}  # turn: which question "asking" is
 windows = appwindow.Windows()  # the app's own windows; closing the last one quits
 
 
@@ -97,19 +97,31 @@ def exam_mode_change(request):
     if action in ("remove", "check"):
         exam_job.start(action)
     elif action == "list":
+        if exam_job.held:  # closing the window must still be able to cancel
+            raise ValueError("Wait first, because the models are still loading.")
         exam_job.answer("list")
     elif action == "cancel":
         exam_job.answer("no")
     elif action in ("confirm", "reinstall"):
-        reason = unfinished()
+        reason = "the models are still loading" if exam_job.held else unfinished()
+        # REMOVE counts only for the list it was typed under: closing that window says no.
+        run = request.get("run")
+        if action == "confirm" and not reason and not exam_job.asking(run):
+            raise ValueError("Exam mode is not waiting for an answer.")
         if reason or not busy.acquire(blocking=False):
             raise ValueError(f"Wait first, because {reason or 'the app is busy'}.")
         try:
+            exam_job.held = (action, run) if loading.locked() else None
             with loading:  # a model being loaded as the app opens ends first
-                sign_out()
-            if action == "confirm":
+                exam_job.held = None
+                closed = action == "confirm" and not exam_job.asking(run)
+                if not closed:
+                    sign_out()
+            if closed:  # while the models were loading: nothing is removed
+                busy.release()
+            elif action == "confirm":
                 switch.unload([answer.MODEL, searching.EMBED_MODEL])
-                exam_job.answer("REMOVE", ended=busy.release)
+                exam_job.answer("REMOVE", ended=busy.release, run=run)
             else:
                 exam_job.start("reinstall", ended=busy.release)
         except BaseException:
@@ -311,14 +323,14 @@ def flag_unsure(item):
     return item
 
 
-def ask(question, sources, history=(), scope=None, subject=None):
+def ask(question, sources, history=(), scope=None, subject=None, turn=None):
     with busy:
         sources = in_subject(sources, subject)
         scope, scope_text, empty, warnings = scoped(sources, scope)
         if empty:  # nothing to answer from: no model is asked
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
         try:
-            progress["asking"] = "Starting the model"
+            progress.update(asking="Starting the model", turn=turn)
             use_ollama()
             if history:
                 progress["asking"] = "Working out what your question refers to"
@@ -841,7 +853,7 @@ def read_request(path, body):
         history = [{"question": str(t["question"])[:1000], "answer": str(t["answer"])[:2000]}
                    for t in request.get("history", [])[-3:]]
         return (request["question"].strip()[:1000], names(request["sources"]), history,
-                request.get("scope"), subject_id(request))
+                request.get("scope"), subject_id(request), str(request.get("turn") or "")[:60] or None)
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError):
         raise ValueError("The request could not be read.") from None
 

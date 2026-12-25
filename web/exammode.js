@@ -13,7 +13,12 @@ function showExamMode(state) {
   $("exam-mode-button").hidden = !state.available;
   const unfinished = state.missing.length > 0;  // recorded before removing, not back yet
   // Only the full check can say what is left; `installed` is just about the app's own two models.
-  $("exam-mode-state").textContent = busy
+  const waiting = state.waiting;  // a typed word is waiting for the models to finish loading
+  $("exam-mode-state").textContent = waiting
+    ? waiting === "confirm"
+      ? "Waiting for the models to finish loading. Nothing is removed yet. Closing this window cancels."
+      : "Waiting for the models to finish loading, then putting them back."
+    : busy
     ? state.looking ? "Looking at what is on this computer. This can take a minute."
       : state.action === "remove" ? "Removing. Keep this app open." : "Putting the models back. Keep this app open."
     : unfinished ? `Not put back yet: ${state.missing.join(", ")}`
@@ -28,20 +33,20 @@ function showExamMode(state) {
     if (busy || done) output.scrollTop = output.scrollHeight;
   }
   // What the typed word does: confirm the list that is shown, or start putting back.
-  const word = asking ? "REMOVE" : !busy && (!state.installed || unfinished) ? "INSTALL" : "";
+  const word = waiting ? "" : asking ? "REMOVE" : !busy && (!state.installed || unfinished) ? "INSTALL" : "";
   $("exam-mode-form").hidden = !word;
   $("exam-mode-label").textContent = `Type ${word} to ${word === "INSTALL" ? "put the models back" : "go ahead"}`;
   $("exam-mode-form").dataset.word = word;
   $("exam-mode-go").textContent = word === "INSTALL" ? "Put models back" : "Remove";
-  $("exam-mode-list").hidden = !asking;
-  $("exam-mode-leftover").hidden = busy || asking || (state.installed && !unfinished);
+  $("exam-mode-list").hidden = !asking || Boolean(waiting);
+  $("exam-mode-leftover").hidden = busy || asking || Boolean(waiting) || (state.installed && !unfinished);
 }
 
 async function examRequest(body) {
   const state = await api("/api/exam-mode", body && { method: "POST", body: JSON.stringify(body) });
   showExamMode(state);
   clearTimeout(examTimer);
-  if (state.phase === "working") examPoll();
+  if (state.phase === "working" || state.waiting) examPoll();
   if (examOpening) {
     examOpening = false;
     // With the models there, show what removing deletes. Without them, show what is left.
@@ -93,7 +98,8 @@ $("exam-mode-form").addEventListener("submit", (event) => {
     return;
   }
   $("exam-mode-input").value = "";
-  examAct({ action: word === "INSTALL" ? "reinstall" : "confirm" });
+  examAct({ action: word === "INSTALL" ? "reinstall" : "confirm", run: examShown.run });
+  examPoll();  // the answer comes only once the models have loaded: ask what it is waiting for
 });
 
 $("exam-mode-list").addEventListener("click", () => examAct({ action: "list" }));

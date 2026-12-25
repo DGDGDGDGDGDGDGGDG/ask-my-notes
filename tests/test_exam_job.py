@@ -3,6 +3,7 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -55,7 +56,7 @@ def test_lists_waits_and_removes_only_once_confirmed():
     assert not server.busy.locked()  # reading the list holds nothing up
     server.exam_mode_change({"action": "list"})
     assert "every file" in wait("ask")["text"]
-    server.exam_mode_change({"action": "confirm"})
+    server.exam_mode_change({"action": "confirm", "run": exam_job.current.get("run")})
     seen = wait("done")
     assert seen["ok"] and "got REMOVE" in seen["text"]
     assert "10%" not in seen["text"] and "100%" in seen["text"]
@@ -72,18 +73,69 @@ def test_closing_the_dialog_is_a_no():
     assert "got no" in wait("done")["text"] and not exam_job.current["ok"]
 
 
+def confirm_while_loading():
+    """Type REMOVE while the models are still loading. The request waits, in a thread."""
+    server.exam_mode_change({"action": "remove"})
+    run = wait("ask").get("run")
+    server.loading.acquire()
+    replies = []
+    typed = threading.Thread(target=lambda: replies.append(
+        server.exam_mode_change({"action": "confirm", "run": run})))
+    typed.start()
+    until = time.monotonic() + 5
+    while not server.busy.locked():
+        assert time.monotonic() < until
+        time.sleep(0.02)
+    return typed, replies
+
+
+def test_a_remove_typed_before_closing_does_not_remove_after_opening_again():
+    typed, replies = confirm_while_loading()
+    try:
+        server.exam_mode_change({"action": "cancel"})  # the dialog is closed
+        wait("done")
+        server.exam_mode_change({"action": "remove"})  # and opened again
+        wait("ask")
+    finally:
+        server.loading.release()
+    typed.join(5)
+    assert replies and exam_job.current["phase"] == "ask"  # still waits for a word
+    assert "got REMOVE" not in exam_job.view()["text"]
+    assert not server.busy.locked()
+
+
+def test_remove_goes_ahead_once_the_models_have_loaded():
+    typed, _ = confirm_while_loading()
+    try:
+        assert exam_job.view()["waiting"] == "confirm"  # the window says what it waits for
+        with pytest.raises(ValueError, match="still loading"):
+            server.exam_mode_change({"action": "list"})
+    finally:
+        server.loading.release()
+    typed.join(5)
+    assert "got REMOVE" in wait("done")["text"] and exam_job.view()["waiting"] is None
+
+
+def test_a_word_typed_under_another_list_is_refused():
+    server.exam_mode_change({"action": "remove"})
+    wait("ask")
+    with pytest.raises(ValueError, match="not waiting"):
+        server.exam_mode_change({"action": "confirm", "run": "an earlier one"})
+    assert exam_job.current["phase"] == "ask" and not server.busy.locked()
+
+
 def test_nothing_is_removed_while_the_app_is_busy():
     server.exam_mode_change({"action": "remove"})
     wait("ask")
     with server.busy:
         with pytest.raises(ValueError, match="Wait first"):
-            server.exam_mode_change({"action": "confirm"})
+            server.exam_mode_change({"action": "confirm", "run": exam_job.current.get("run")})
     assert exam_job.current["phase"] == "ask"
 
 
 def test_a_word_nobody_asked_for_is_refused():
     with pytest.raises(ValueError):
-        server.exam_mode_change({"action": "confirm"})
+        server.exam_mode_change({"action": "confirm", "run": exam_job.current.get("run")})
     with pytest.raises(ValueError):
         server.exam_mode_change({"action": "anything"})
     assert not server.busy.locked()
