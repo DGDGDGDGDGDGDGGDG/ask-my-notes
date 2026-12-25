@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+import grounding  # noqa: E402
 import ingest  # noqa: E402
 
 BEFORE = json.loads((Path(__file__).parent / "fixtures" / "before_details.json").read_text(encoding="utf-8"))
@@ -42,6 +43,32 @@ class SlideTitle(unittest.TestCase):
     def test_a_small_header_above_the_title_is_not_the_title(self):
         slides = ["One", "Two", "Three", "Four", "Five"]
         self.assertEqual(self.titles(slides, header="Made-up Module"), slides)
+
+
+class ConverterPictureText(unittest.TestCase):
+    def test_words_only_the_converter_read_are_added_as_picture_text(self):
+        records = [{"page": 1, "text": "How bread is made", "tables": [], "notes": [], "picture_text": [
+            {"kind": "ocr", "text": "How bread is made\nKneading\nProving takes 90 minutes\nBaking"},
+            {"kind": "diagram", "text": "Kneading -> Baking"}]}]
+        with tempfile.TemporaryDirectory() as folder, \
+             mock.patch.object(ingest, "convert", lambda pdf: Path(folder)), \
+             mock.patch.object(ingest, "structured_pages", lambda out: records), \
+             mock.patch.object(ingest, "read_pictures",
+                               lambda *args: {1: "[Text read from the page picture]\nKneading"}), \
+             mock.patch.object(ingest, "check_page_count", lambda *args: None), \
+             mock.patch.object(ingest.pdfdoc, "page_lines", lambda path: []), \
+             mock.patch.object(ingest.shutil, "copyfile", lambda *args: None), \
+             mock.patch("builtins.print"):
+            (Path(folder) / "extracted.md").write_text("x", encoding="utf-8")
+            (Path(folder) / "report.json").write_text(
+                json.dumps({"pages": [{"page": 1, "reasons": []}]}), encoding="utf-8")
+            passage, = ingest.ingest(Path(folder) / "made-up.pptx")
+        self.assertEqual(passage["text"].count("Kneading"), 1)
+        self.assertNotIn("->", passage["text"])
+        self.assertIn("Proving takes 90 minutes", grounding.picture_text(passage))
+        self.assertNotIn("Proving", grounding.printed(passage))
+        claim, question = "Proving takes 90 minutes.", "How long does proving take?"
+        self.assertEqual(grounding.pictured(claim, question, passage, [(1.0, passage)]), {"90"})
 
 
 class Details(unittest.TestCase):
