@@ -63,12 +63,24 @@ class ConverterPictureText(unittest.TestCase):
             (Path(folder) / "report.json").write_text(
                 json.dumps({"pages": [{"page": 1, "reasons": []}]}), encoding="utf-8")
             passage, = ingest.ingest(Path(folder) / "made-up.pptx")
-        self.assertEqual(passage["text"].count("Kneading"), 1)
+        self.assertIn("How bread is made\nKneading\nProving takes 90 minutes\nBaking", grounding.picture_text(passage))
         self.assertNotIn("->", passage["text"])
         self.assertIn("Proving takes 90 minutes", grounding.picture_text(passage))
         self.assertNotIn("Proving", grounding.printed(passage))
         claim, question = "Proving takes 90 minutes.", "How long does proving take?"
         self.assertEqual(grounding.pictured(claim, question, passage, [(1.0, passage)]), {"90"})
+
+
+class ConverterPictureTables(unittest.TestCase):
+    def test_a_table_read_one_cell_to_a_line_keeps_every_cell_in_order(self):
+        table = "Structure\nSearch\nMemory\nArray\nSlow\nLow\nTree\nLow\n-\nLinked list\nSlow\nHigh"
+        record = {"picture_text": [{"kind": "ocr", "text": table + "\nArray -> Tree"}]}
+        read = ingest.converter_picture_text(record, "Each structure is Slow or Low on memory. Array")
+        self.assertEqual(read, table)
+
+    def test_a_picture_with_no_new_word_is_left_out(self):
+        record = {"picture_text": [{"kind": "ocr", "text": "Array\nSlow\nArray -> Tree"}]}
+        self.assertEqual(ingest.converter_picture_text(record, "Array search is slow"), "")
 
 
 class Details(unittest.TestCase):
