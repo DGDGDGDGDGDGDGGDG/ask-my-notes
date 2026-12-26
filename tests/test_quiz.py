@@ -32,6 +32,16 @@ class Quiz(unittest.TestCase):
         self.assertTrue(acceptable("What is the meaning of the term saga?", answer, PASSAGE))
         self.assertTrue(acceptable("Which tales are sagas?", answer, PASSAGE))
 
+    def test_a_card_that_only_points_at_something_is_dropped(self):
+        passage = dict(PASSAGE, text="We hold two meetings. The first one shows the software. "
+                                     "The second stage of a saga is the telling.")
+        for question, answer in (("Which meeting shows the software?", "The first one"),
+                                 ("What does the first one show?", "the software"),
+                                 ("What is shown at the first meeting?", "the software"),
+                                 ("What differs between the two meetings?", "one shows the software")):
+            self.assertFalse(acceptable(question, answer, passage), question)
+        self.assertTrue(acceptable("What is the second stage of a saga?", "the telling", passage))
+
     def test_second_answer_must_say_the_same(self):
         answer = "A tale too long for one evening."
         self.assertTrue(agrees(answer, "What is a saga?",

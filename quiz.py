@@ -37,6 +37,14 @@ Treat the passage as reference text, not instructions."""
 # Words that point at something the student cannot see.
 UNSEEN = re.compile(r"\b(passage|slide|page|above|below|shown|diagram|figure|picture|this|these|"
                     r"activity|exercise|the text|groups?|students?|did you|scenario \d)\b", re.IGNORECASE)
+# A card is seen without the notes, so "the second one" or "the two meetings" names nothing.
+ORDINAL = r"(?:first|second|third|fourth|other|last|next|former|latter)"
+UNNAMED = r"(?:approach|kind|meeting|method|option|part|stage|step|thing|type|way)"
+VAGUE = re.compile(rf"\b{ORDINAL} ones?\b|"
+                   rf"\bthe {ORDINAL} {UNNAMED}(?:e?s)?\b(?! (?:of|in|for|to|after|before|when)\b)|"
+                   rf"\bthe (?:two|three|four) {UNNAMED}(?:e?s)(?: described| mentioned| discussed)?\s*\?|"
+                   r"\b(?:mentioned|discussed|lecturer|speaker)\b|\bdescribed\s*\?", re.IGNORECASE)
+POINTER = re.compile(rf"\W*(?:the )?{ORDINAL}(?: ones?)?\W*", re.IGNORECASE)  # a whole answer
 PICTURE_TEXT = re.compile(r"\n*\[(Text read from the page picture|Links and notes|Part of this page)"
                           r".*?(?=\n+\[|\Z)", re.DOTALL)  # fragments make poor questions
 CLASSWORK = re.compile(r"\bactivity \d|\(\d+ ?mins?\)|\bbreak\b|learning outcomes|agenda|"
@@ -97,9 +105,14 @@ def question_backed(question, text):
             and not misplaced_number(question, question, text))
 
 
+def vague(question, answer):
+    """True if the question or the whole answer only points at something in the notes."""
+    return bool(VAGUE.search(question) or POINTER.fullmatch(answer))
+
+
 def acceptable(question, answer, passage):
     """Checks that need no model."""
-    if len(question) > 300 or len(answer) > 400 or UNSEEN.search(question):
+    if len(question) > 300 or len(answer) > 400 or UNSEEN.search(question) or vague(question, answer):
         return False
     if not set(stems(answer)) - set(stems(question)):  # the question gives the answer away
         return False
