@@ -190,6 +190,16 @@ def reasons(folder, wait=True):
     return found
 
 
+def unread_pictures(folder):
+    """How many pages have a picture that the first reader never read, as when the model hung."""
+    if pictures.MODEL == "off" or not (folder / "report.json").exists():
+        return 0
+    report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    read = pictures.load_cache(folder, pictures.MODEL)[1]
+    return sum(str(p["page"]) not in read for p in report["pages"]
+               if any(word in reason for reason in p["reasons"] for word in pictures.NEEDS_PICTURE))
+
+
 def waiting(folder, wait=True):
     """The pages still to check: flagged, and neither passed nor corrected by the student.
     With wait False, without the misheard words if those have still to be worked out."""

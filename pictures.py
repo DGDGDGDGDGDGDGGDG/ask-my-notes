@@ -36,6 +36,8 @@ PROMPT = (
     "the slide, and do not describe pictures.")
 ARROW_SIGN = re.compile(r"->|<-|=>|→|←")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)  # not an arrow, though it ends like one
+PAGE_TIMEOUT = 600  # seconds to wait for one page before taking it that the model has hung
+GIVE_UP = 3  # pages failing one after another: the model is not coming back
 UNREADABLE_NOTE ="[Part of this page's picture could not be read reliably; check the page.]"
 
 
@@ -150,12 +152,12 @@ def read_page(model, png, prompt=PROMPT):
             "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 3000},
             "messages": [{"role": "user", "content": prompt, "images": [base64.b64encode(png).decode()]}]}
     try:
-        reply = call("/api/chat", body)
+        reply = call("/api/chat", body, PAGE_TIMEOUT)
     except urllib.error.HTTPError as error:
         if error.code != 400:
             raise
         del body["think"]  # models without a thinking switch refuse the field
-        reply = call("/api/chat", body)
+        reply = call("/api/chat", body, PAGE_TIMEOUT)
     return re.sub(r"<think>.*?</think>", "", reply["message"]["content"], flags=re.S).strip()
 
 
@@ -185,6 +187,32 @@ def unload(model):
         call("/api/generate", {"model": model, "keep_alive": 0}, 60)
     except OSError:
         pass
+
+
+def stuck(error):
+    """Whether only this request failed: no answer in time, or the model broke on the page."""
+    return isinstance(error, TimeoutError) or getattr(error, "code", None) == 500
+
+
+def read_each(model, pages, read, progress):
+    """Call read(page) for every page. A page the model hangs or breaks on must not lose the
+    others: the model is unloaded, the rest are read, and that page is tried once more."""
+    failed, in_a_row = [], 0
+    for attempt, queue in enumerate((pages, failed)):
+        for i, n in enumerate(queue, 1):
+            progress(f"page {i} of {len(queue)}" if not attempt else f"trying page {n} again")
+            try:
+                read(n)
+                in_a_row = 0
+            except OSError as error:
+                in_a_row += 1
+                if not stuck(error) or in_a_row == GIVE_UP:
+                    raise
+                unload(model)  # so that the next page starts with a fresh one
+                if attempt:
+                    print(f"The picture on page {n} was not read with {model} ({error}).")
+                else:
+                    failed.append(n)
 
 
 def load_cache(out, model):
@@ -218,12 +246,12 @@ def read_pictures(pdf, out, texts, pages, progress=lambda step: None):
             print(f"Reading {len(missing)} page pictures with {model}. This takes a few seconds each.")
             try:
                 with ollama_service.ollama():
-                    for i, n in enumerate(missing, 1):
-                        progress(f"Reading pictures ({len(caches) + 1} of {len(readers)}):"
-                                 f" page {i} of {len(missing)}")
-                        png = pdfdoc.page_png(pdf, n)
-                        cache[str(n)] = read_with_restart(model, png)
+                    def read(n):
+                        cache[str(n)] = read_with_restart(model, pdfdoc.page_png(pdf, n))
                         path.write_text(json.dumps(cache, indent=2, ensure_ascii=False), encoding="utf-8")
+
+                    step = f"Reading pictures ({len(caches) + 1} of {len(readers)})"
+                    read_each(model, missing, read, lambda text: progress(f"{step}: {text}"))
                     unload(model)
             except (OSError, SystemExit) as error:
                 print(f"Some pictures were not read with {model} ({error}). Run again to read the"
