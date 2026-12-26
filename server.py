@@ -301,10 +301,11 @@ def list_notes():
         found = sections.read(folder)
         pages = {p["page"] for p in passages}
         try:
+            unread = corrections.unread_pictures(folder)
             unchecked = corrections.words_unchecked(folder)
             waiting, fixed = corrections.waiting(folder, wait=False), corrections.fixed(folder)
         except (OSError, ValueError, KeyError, TypeError):  # must not hide the notes
-            unchecked, waiting, fixed = False, [], []
+            unread, unchecked, waiting, fixed = 0, False, [], []
         waits = unchecked and power.saving()
         if waits:
             unchecked = False
@@ -316,7 +317,7 @@ def list_notes():
             # A transcript's length in seconds; None for a document.
             "seconds": max(end for _, end in times.values()) if times else None,
             "few_words": transcript.few_words(passages) if transcript.is_captions(name) else None,
-            "to_check": waiting, "corrected": fixed, "checking_words": unchecked,
+            "unread_pictures": unread, "to_check": waiting, "corrected": fixed, "checking_words": unchecked,
             "words_waiting": waits,
             "subject": subject_of.get(name),
             "name": name, "pages": len(pages), "can_show": (folder / "source.pdf").exists(),

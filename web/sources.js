@@ -81,6 +81,9 @@ function tick(name, on) {
 const cutShort = (words) => `Only ${words} ${words === 1 ? "word" : "words"}: `
   + "this caption file may be cut short.";
 
+const unreadPictures = (pages) => `The pictures on ${pages} ${pages === 1 ? "page" : "pages"} `
+  + "were not read. To try again, remove the file and add it again.";
+
 // The link to a source's parts to check, and a line while its words are still being checked.
 function fillToCheck(box, note) {
   const link = checkLink(note);
@@ -152,6 +155,7 @@ function showNotes(notes) {
     const middle = element("div", "source-middle");
     middle.append(sourceName(note));
     if (note.few_words != null) middle.append(element("p", "check", cutShort(note.few_words)));
+    if (note.unread_pictures) middle.append(element("p", "check", unreadPictures(note.unread_pictures)));
     middle.append(toCheck(note));
     item.append(typeBadge(name), middle, open);
     const more = copyButtons(`source=${encodeURIComponent(name)}`);
@@ -444,8 +448,10 @@ async function addDocument(name, chosen, send) {
     const told = await intoSubject(notes, name, chosen);
     showNotes(notes);
     await loadSubjects();
-    const few = notes.find((note) => note.name.toLowerCase() === name.toLowerCase())?.few_words;
-    status.textContent = few == null ? told : `${told} ${cutShort(few)} Check it, or download it again.`;
+    const added = notes.find((note) => note.name.toLowerCase() === name.toLowerCase());
+    const few = added?.few_words, unread = added?.unread_pictures;
+    status.textContent = few != null ? `${told} ${cutShort(few)} Check it, or download it again.`
+      : unread ? `${told} ${unreadPictures(unread)}` : told;
   } catch (error) {
     finished = true;
     status.textContent = error.message;

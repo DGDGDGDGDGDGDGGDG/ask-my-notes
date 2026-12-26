@@ -91,6 +91,39 @@ class ReadPictures(unittest.TestCase):
             self.assertEqual(self.read(Path(folder), reply), found)
             self.assertEqual(len(calls), 2)
 
+    def read_pages(self, out, model_reply):
+        with mock.patch.object(pictures, "read_with_restart", model_reply), \
+             mock.patch.object(pictures, "unload"), mock.patch.object(pictures, "SECOND", "off"), \
+             mock.patch.object(pictures.ollama_service, "ollama", contextlib.nullcontext), \
+             mock.patch.object(pictures.pdfdoc, "page_png", lambda pdf, number: number), \
+             mock.patch("builtins.print"):
+            pictures.read_pictures(out / "a.pdf", out, dict.fromkeys(range(1, 7), ""), list(range(1, 7)))
+        return sorted(map(int, pictures.load_cache(out, pictures.MODEL)[1]))
+
+    def test_a_hung_page_does_not_lose_the_others_and_is_tried_again(self):
+        calls = []
+
+        def reply(model, page):
+            calls.append(page)
+            if page == 2 and calls.count(2) == 1 or page == 4:
+                raise TimeoutError("timed out")
+            return FIRST
+
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(self.read_pages(Path(folder), reply), [1, 2, 3, 5, 6])
+        self.assertEqual(calls, [1, 2, 3, 4, 5, 6, 2, 4])
+
+    def test_reading_stops_when_page_after_page_hangs(self):
+        calls = []
+
+        def reply(model, page):
+            calls.append(page)
+            raise TimeoutError("timed out")
+
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(self.read_pages(Path(folder), reply), [])
+        self.assertEqual(calls, [1, 2, 3])
+
 
 if __name__ == "__main__":
     unittest.main()
