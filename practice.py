@@ -18,7 +18,7 @@ from search import DATA
 
 RIGHT_TO_SPACE = 2  # right answers in a row after which a missed card is no longer weak
 GAPS = (1, 3, 7, 16, 35, 90)  # days until a card is due again, from RIGHT_TO_SPACE in a row on
-MAX_CARDS = 2000  # those marked longest ago are dropped beyond this
+MAX_CARDS = 2000  # beyond this, cards are dropped: those not weak first, marked longest ago first
 FIELDS = {"question": str, "answer": str, "quote": str, "source": str, "page": int,
           "needs_check": bool, "text": str, "corrected": bool}
 TIMES = ("start", "end")  # of a transcript part
@@ -48,10 +48,20 @@ def _due(entry):
     return date.fromisoformat(entry["due"]) if "due" in entry else date.min
 
 
+def _capped(saved):
+    """At most MAX_CARDS of them, in the same order. The last is the one just marked, so it stays."""
+    excess = len(saved) - MAX_CARDS
+    if excess <= 0:
+        return saved
+    oldest = sorted(range(len(saved) - 1), key=lambda i: saved[i]["right"] < RIGHT_TO_SPACE)
+    dropped = set(oldest[:excess])
+    return [entry for i, entry in enumerate(saved) if i not in dropped]
+
+
 def _save(saved):
     DATA.mkdir(parents=True, exist_ok=True)
     part = DATA / "weak_cards.json.part"
-    part.write_text(json.dumps({"cards": saved[-MAX_CARDS:]}, ensure_ascii=False), encoding="utf-8")
+    part.write_text(json.dumps({"cards": _capped(saved)}, ensure_ascii=False), encoding="utf-8")
     os.replace(part, DATA / "weak_cards.json")
 
 

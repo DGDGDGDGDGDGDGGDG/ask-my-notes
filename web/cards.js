@@ -1,10 +1,12 @@
 // Flashcards: questions and answers that passed the quiz check, made one page at a time and
 // shown in the right panel. A page that fails the check gives no card. Cards marked as got or missed
 // are kept, and come back on a later day (practice.py). Missed ones come back sooner (practice.js).
+// Once every page has been tried, asking for more goes over the pages that have a card again.
 const CARD_BATCH = 10;  // cards made before stopping to ask for more
 
 const deck = { cards: [], later: [], used: [], at: 0, turned: false, making: false, run: 0,
-  scope: "", scopeText: "", left: null, turn: 0, from: 0, pickedWeak: false, marking: false };
+  scope: "", scopeText: "", left: null, turn: 0, from: 0, pickedWeak: false, marking: false,
+  day: "", checking: false };
 
 let drawnSource = null;  // the card whose source is drawn
 
@@ -25,8 +27,9 @@ function drawCards() {
   $("cards-stop").hidden = !deck.making;
   $("cards-anki").hidden = !deck.cards.length;
   $("cards-early").hidden = deck.making || !deck.later.length;
-  $("cards-more").hidden = deck.making || deck.left === 0;
-  $("cards-more").textContent = deck.cards.length ? "Make more cards" : "Make cards";
+  const made = deck.cards.length + deck.later.length;
+  $("cards-more").hidden = deck.making || (deck.left === 0 && !made);
+  $("cards-more").textContent = made ? "Make more cards" : "Make cards";
   if (!card) return $("card-source").replaceChildren();
   $("card").textContent = deck.turned ? card.answer : card.question;
   $("card").setAttribute("aria-label",
@@ -65,6 +68,7 @@ function showCard(at) {
 function goOn() {
   if (!deck.making) cardsStatus("");
   showCard(nextCard(deck));
+  checkDay();
 }
 
 const inDays = (days) => days === 1 ? "tomorrow" : `in ${days} days`;
@@ -104,6 +108,40 @@ async function savedCards() {
     sources: tickedSources(), scope: currentScope(), subject: subjectId || null }) });
 }
 
+const cardKey = (card) => JSON.stringify([card.source, card.page, card.question]);
+const today = () => new Date().toDateString();
+
+// A window left open into another day: bring in the cards that have become due, ahead of the rest.
+async function checkDay() {
+  if (!deck.scope || deck.scope !== quizScope() || deck.day === today()) return;
+  if (deck.making || deck.marking || deck.checking) return;
+  const { run, scope } = deck;
+  const day = today();
+  deck.checking = true;
+  try {
+    const { cards, later } = await savedCards();
+    if (run !== deck.run || scope !== quizScope() || deck.marking) return;
+    const held = new Map(deck.cards.map((card) => [cardKey(card), card]));
+    const due = cards.filter((card) => {
+      const old = held.get(cardKey(card));
+      if (old?.days !== undefined) delete old.days;  // shown early before, and due now
+      if (old && card.review) old.review = true;
+      return !old;
+    });
+    deck.day = day;
+    deck.later = later.filter((card) => !held.has(cardKey(card)));
+    if (!due.length) return drawCards();
+    deck.cards.unshift(...due);
+    deck.from = 0;
+    cardsStatus(due.length === 1 ? "1 more card is due today." : `${due.length} more cards are due today.`);
+    showCard(0);
+  } catch (error) {  // tried again at the next card or visit
+    cardsStatus(error.message);
+  } finally {
+    deck.checking = false;
+  }
+}
+
 // Show the cards that are due on a later day too.
 function showLater() {
   const first = deck.cards.length;
@@ -120,14 +158,15 @@ function stopCards(text) {
   drawCards();
 }
 
-// Try one page after another until the batch is made, no page is left or it is stopped.
-async function makeCards() {
+// Try one page after another until the batch is made, no page is left or it is stopped. With
+// again, pages that have a card are then gone over once more, for other questions.
+async function makeCards(again = false) {
   if (deck.making) return;
   const run = ++deck.run;
   const scope = quizScope();
   const fresh = deck.scope !== scope;
   if (fresh) Object.assign(deck, { cards: [], later: [], used: [], at: 0, turned: false, left: null,
-    turn: 0, from: 0, pickedWeak: false });
+    turn: 0, from: 0, pickedWeak: false, day: today() });
   Object.assign(deck, { making: true, scope });
   $("cards-notices").replaceChildren();
   let goal = deck.cards.length + CARD_BATCH;
@@ -152,8 +191,10 @@ async function makeCards() {
     }
     while (deck.cards.length < goal) {
       const mark = textChanges.length;
+      const have = [...deck.cards, ...deck.later];
       const reply = await api("/api/card", { method: "POST", body: JSON.stringify({
-        sources: tickedSources(), asked: deck.used, scope: currentScope(), subject: subjectId || null }) });
+        sources: tickedSources(), asked: deck.used, scope: currentScope(), subject: subjectId || null,
+        have: have.map((card) => [card.source, card.page, card.question, card.answer]) }) });
       if (run !== deck.run) return;
       if (scope !== quizScope()) return checkCards();
       deck.scopeText = reply.scope_text ?? "";
@@ -169,9 +210,17 @@ async function makeCards() {
         deck.used.push(reply.page);
         tried += 1;
       }
-      if (reply.card && !deck.cards.some((card) => card.question === reply.card.question))
+      if (reply.card && ![...deck.cards, ...deck.later].some((card) => cardKey(card) === cardKey(reply.card)))
         deck.cards.push(reply.card);
-      if (!reply.left) break;
+      if (!reply.left) {
+        if (!again) break;
+        again = false;  // once over in one go
+        const carded = new Set([...deck.cards, ...deck.later].map((c) => JSON.stringify([c.source, c.page])));
+        const before = deck.used.length;
+        deck.used = deck.used.filter((page) => !carded.has(JSON.stringify(page)));
+        if (deck.used.length === before) break;
+        continue;
+      }
       cardsStatus(`Making cards: ${tried} ${tried === 1 ? "page" : "pages"} tried, ${reply.left} to go.`, true);
       drawCards();
     }
@@ -232,7 +281,10 @@ function openCards() {
   openPanel("cards", true);
   checkCards();
   if (!deck.scope) makeCards();
-  else drawCards();
+  else {
+    drawCards();
+    checkDay();
+  }
 }
 
 $("card").addEventListener("click", () => {
@@ -244,6 +296,8 @@ $("card-next").addEventListener("click", goOn);
 $("card-missed").addEventListener("click", () => markCard(false));
 $("card-got").addEventListener("click", () => markCard(true));
 $("cards-stop").addEventListener("click", () => stopCards("Stopped."));
-$("cards-more").addEventListener("click", makeCards);
+$("cards-more").addEventListener("click", () => makeCards(true));
 $("cards-early").addEventListener("click", showLater);
 $("cards-anki").addEventListener("click", saveCards);
+window.addEventListener("focus", checkDay);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkDay(); });
