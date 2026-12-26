@@ -1762,9 +1762,34 @@ def _turned(claim, passage):
     return None
 
 
+# "E(aX + b) equals aE(X) + b": one equation, its "=" said as a word.
+SAID_EQUAL = re.compile(r"\W*(?P<left>.*?[^\s=])\s+(?P<word>equals|is equal to)\s+(?P<right>[^=]+?)[\s.]*")
+# Words that may stand before an equation on its line without changing what it says.
+LEADS_IN = r"(?:^|[.:]|\bthen\b|\bhence\b|\bthus\b|\bso\b|\bwe have\b)[ \t,]*"
+
+
+def _quoted_equation(claim, question, passage):
+    """Where "equals" stands in an answer that only reads out one equation of the passage, about
+    what the question names, or None. The line that holds it must give it outright: not as part
+    of a longer sum or chain, and with no "not", "if" or the like."""
+    said = SAID_EQUAL.fullmatch(claim)
+    if not said:
+        return None
+    exact = lambda text: r"[ \t]*".join(map(re.escape, re.sub(r"\s", "", text)))
+    if not re.search(rf"(?<![\w]){exact(said['left'])}(?![\w(])", question):
+        return None
+    equation = rf"(?i:{LEADS_IN})(?P<sum>{exact(said['left'])}[ \t]*=[ \t]*{exact(said['right'])})[ \t]*(?=$|[.;,](?:\s|$))"
+    for line in passage.split("\n"):
+        found = re.search(equation, line.strip())
+        if (found and not NEGATION.search(line) and not DOUBTED.search(line)
+                and not re.search(r"(?i)\b(?:if|when|only|unless|provided|suppose)\b", line)):
+            return said.span("word")
+    return None
+
+
 def _reworded(claim, question, passage):
     """The claim with blanks for wording that says nothing more than the passage does:
-    "but rather" (see _turned), and "people" in "6-7 people" where how big the groups are
+    "equals" for a "=" (see _quoted_equation), "but rather" (see _turned), and "people" in "6-7 people" where how big the groups are
     is asked and the page's one word on it is the line "Form groups of 6-7."; "lasts" and "takes"
     before a number where "how long" is asked; and
     "minutes" where the passage writes the same number with "mins". Numbers are still checked."""
@@ -1773,6 +1798,8 @@ def _reworded(claim, question, passage):
     for number in set(re.findall(r"(?<![\d.,])(\d+) +minutes\b", claim)):
         if re.search(rf"(?<![\d.,]){number} *mins\b", passage):
             claim = re.sub(rf"(?<![\d.,])({number} +)minutes\b", r"\1mins   ", claim)
+    if word := _quoted_equation(claim, question, passage):
+        claim = claim[:word[0]] + " " * (word[1] - word[0]) + claim[word[1]:]
     if turn := _turned(claim, passage):
         claim = claim[:turn[0]] + " " * (turn[1] - turn[0]) + claim[turn[1]:]
     formed = re.findall(r"(?im)^\W*(?:form|get into|work in) groups of (\d+(?:\s*[-\u2013]\s*\d+)?)\s*\.?$",
@@ -1833,8 +1860,10 @@ def _compare(answer, question, results, typed):
                 len(asked & {w[:4] for w in words}))
 
     passage = max((p for _, p in results), key=score)
+    equation = _quoted_equation(claim, question, passage["text"])
     claim = _reworded(claim, question, passage["text"])
-    new = (new & set(stems(claim))) or new
+    # A read-out equation may have no word left to look for once "equals" is blanked.
+    new = new & set(stems(claim)) if equation else (new & set(stems(claim))) or new
     # A number with a unit must have that unit in this passage: the question or another
     # passage saying "30 ms" or "30 min" proves nothing about it.
     made_up |= {number for _, _, (number, _unit_name) in lacking(claim, passage["text"])}
@@ -1849,7 +1878,7 @@ def _compare(answer, question, results, typed):
 def _share(new, needed, passage):
     """(whether the passage holds every word it must, share of the new words it holds)."""
     words = set(stems(passage["text"]))
-    return needed <= words, len(new & words) / len(new)
+    return needed <= words, len(new & words) / len(new) if new else 1.0
 
 
 def support(answer, question, results, typed=None, beside=True):
