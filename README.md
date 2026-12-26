@@ -491,8 +491,8 @@ work. Files can still be added, except those with pictures that a model has to r
 
 **Battery saver** (shown on a laptop, on unless you turn it off) acts only while on battery: no
 model is loaded as the app opens, a model is freed after 2 minutes without use instead of an hour,
-new transcripts are not checked for misheard words until you plug in (opening "Pages to check"
-still does), and the watched folder pauses. Everything you ask for works as usual; the first
+new transcripts are not checked for misheard words until you plug in (the source says it is
+waiting; opening "Pages to check" still checks at once), and the watched folder pauses. Everything you ask for works as usual; the first
 question after a pause takes longer while the model loads.
 
 ### The converter

@@ -22,6 +22,7 @@
 - `ics.py`: The Important dates list as a calendar (.ics) file, to import into any calendar app.
 - `ingest.py`: Step 1: turn a PDF, Word or PowerPoint file into clean, page-numbered passages.
 - `jobs.py`: Audio and video files being transcribed.
+- `inbox_watch.py`: Starts the converter's watched folder, so that a file stopped partway goes back into the same "PDF check" folder. Runs in the converter's Python.
 - `markdown.py`: Sources as one Markdown text, to copy or save and use elsewhere. No model and no converter.
 - `misheard.py`: Words in a transcript that may have been heard wrongly, with the word that may have been said.
 - `notebook.py`: Notes the student saved from answers, kept in data/notes.json.

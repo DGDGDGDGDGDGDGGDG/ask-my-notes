@@ -41,6 +41,8 @@ except Exception as error:
 """
 LIST = "To check.md"  # the list the converter's inbox.py writes, over any file of that name
 LIST_STARTS = "# To check when convenient"  # how its own list begins
+# Starts the converter's watcher: see there.
+SHIM = Path(__file__).resolve().with_name("inbox_watch.py")
 # Runs the watcher and ends it, with its helpers, when the app's end of the pipe closes: to stop
 # watching, and also when the app was killed and could not. It exits only after the watcher has.
 GUARD = """
@@ -247,8 +249,8 @@ def _launch(data, where):
     data.mkdir(parents=True, exist_ok=True)
     with open(data / "converter-watch.log", "w", encoding="utf-8") as log:
         _watch["process"] = subprocess.Popen(
-            [ingest.converter_python(converter), "-c", GUARD, converter / "inbox.py", where,
-             "--watch"],
+            [ingest.converter_python(converter), "-c", GUARD, SHIM, converter / "inbox.py", where,
+             data.resolve() / "converter-unfinished.json"],
             stdin=subprocess.PIPE, stdout=log, stderr=log, creationflags=NO_WINDOW,
             env={**os.environ, "PYTHONIOENCODING": "utf-8:replace"},
             start_new_session=os.name != "nt")
@@ -258,7 +260,8 @@ def _launch(data, where):
 
 def hold(data, on):
     """Pause the watcher while on, and start it again afterwards. A file it was converting is
-    converted again then, as the converter records a file only once it is done."""
+    converted again then, as the converter records a file only once it is done, into the same
+    "PDF check" folder (see inbox_watch.py)."""
     with _watch_lock:
         process = _watch["process"]
         if on and process is not None and process.poll() is None:

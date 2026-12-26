@@ -244,13 +244,21 @@ def rest():
     pauses the watched folder until the computer is plugged in again."""
     saving = power.saving()
     converter.hold(DATA, saving)  # not under busy: a long job must not delay it
-    with busy:
+    if not saving:
+        while words_waiting:  # left unchecked on battery
+            check_words(words_waiting.pop())
+    # A long job holds busy, and must not keep the watched folder waiting; freed a later time.
+    if not busy.acquire(blocking=False):
+        return
+    try:
         idle = BATTERY_IDLE_SECONDS if saving else IDLE_SECONDS
         # A model still loading has not been used yet.
         if engine["signed_in"] and not loading.locked() and time.time() - engine["last_used"] > idle:
             if saving:  # they may be set to stay an hour, in an Ollama another program keeps up
                 free_models()
             sign_out()
+    finally:
+        busy.release()
 
 
 def stop_when_idle():
@@ -264,6 +272,7 @@ def stop_when_idle():
 
 word_checks = set()  # transcript folders whose misheard words are being worked out
 word_checks_lock = threading.Lock()
+words_waiting = set()  # transcript folders the battery saver has left unchecked
 
 
 def check_words(folder):
@@ -296,8 +305,10 @@ def list_notes():
             waiting, fixed = corrections.waiting(folder, wait=False), corrections.fixed(folder)
         except (OSError, ValueError, KeyError, TypeError):  # must not hide the notes
             unchecked, waiting, fixed = False, [], []
-        if unchecked and power.saving():
-            unchecked = False  # left for a later listing, plugged in
+        waits = unchecked and power.saving()
+        if waits:
+            unchecked = False
+            words_waiting.add(folder)  # rest() starts it once plugged in
         elif unchecked:
             check_words(folder)
         times = transcript.times(folder) if transcript.is_transcript(name) else {}
@@ -306,6 +317,7 @@ def list_notes():
             "seconds": max(end for _, end in times.values()) if times else None,
             "few_words": transcript.few_words(passages) if transcript.is_captions(name) else None,
             "to_check": waiting, "corrected": fixed, "checking_words": unchecked,
+            "words_waiting": waits,
             "subject": subject_of.get(name),
             "name": name, "pages": len(pages), "can_show": (folder / "source.pdf").exists(),
             "has_original": original_file(name, folder) is not None,
