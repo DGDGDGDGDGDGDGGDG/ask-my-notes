@@ -51,6 +51,7 @@
     </div>
     <div id="top-tools">
       <button id="model-switch" type="button" role="switch" aria-checked="true" hidden></button>
+      <button id="battery-saver" type="button" role="switch" aria-checked="true" hidden></button>
       <button id="converter-button" type="button" title="Settings and tools of the file converter">Converter</button>
       <button id="exam-mode-button" type="button" title="Remove the language models before an exam" hidden>Exam mode</button>
       <button id="theme" class="icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" class="to-light"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1 1M17 17l1 1M18 6l-1 1M7 17l-1 1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="to-dark"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg></button>
@@ -399,6 +400,8 @@
     <p><button id="converter-watch" type="button"></button></p>
     <p id="converter-old-gpu" class="check" role="status" hidden>The watched folder still has the
       earlier graphics card setting. Stop and start watching to change it.</p>
+    <p id="converter-paused" class="check" role="status" hidden>Paused to save the battery. It
+      carries on when you plug in.</p>
     <p id="converter-error" class="check" role="alert"></p>
     <div class="buttons"><button id="converter-close" type="button">Close</button></div>
   </dialog>

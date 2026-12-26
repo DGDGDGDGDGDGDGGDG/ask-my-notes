@@ -14,6 +14,7 @@ function showConverter(state) {
   $("converter-folder").readOnly = state.watching;
   if (document.activeElement !== $("converter-folder")) $("converter-folder").value = state.watch_folder;
   $("converter-old-gpu").hidden = !state.watch_old_gpu;
+  $("converter-paused").hidden = !state.watch_paused;
   if (state.watch_stopped) {
     $("converter-error").textContent = "The watcher stopped on its own." +
       (state.watch_said ? ` It last said: ${state.watch_said} (more in data/converter-watch.log)` : "");

@@ -44,6 +44,7 @@ import pdfdoc  # noqa: E402
 import sections  # noqa: E402
 import subjects  # noqa: E402
 import pictures  # noqa: E402
+import power  # noqa: E402
 import practice  # noqa: E402
 import record  # noqa: E402
 import recordings  # noqa: E402
@@ -64,6 +65,7 @@ from search import DATA, load_index, notes, search  # noqa: E402
 PORT = 8400
 KEEP_LOADED = "1h"  # how long a model stays loaded after its last use, while switched on
 IDLE_SECONDS = 3600  # stop Ollama after this long without a question: the same hour
+BATTERY_IDLE_SECONDS = 120  # with the battery saver at work, unload and stop after this long
 SETTINGS = DATA / "settings.json"
 CLOSING_SECONDS = 60  # how long a start waits for a copy that is closing
 MAX_UPLOAD = 100 * 1024 * 1024
@@ -199,6 +201,20 @@ def set_model(on):
     return {"on": on}
 
 
+def battery_view():
+    return {"on": power.saver, "has_battery": power.has_battery()}
+
+
+def set_battery_saver(on):
+    """PUT /api/battery."""
+    if type(on) is not bool:
+        raise ValueError("The request could not be read.")
+    switch.save(SETTINGS, on, "battery_saver")
+    power.saver = on
+    converter.hold(DATA, power.saving())
+    return battery_view()
+
+
 def change_converter(method, parts, query, body):
     """Under /api/converter: see converter.py. Converting holds busy like adding a file, so the
     app does not quit under it and only one large thing is worked on at a time."""
@@ -223,12 +239,27 @@ def change_converter(method, parts, query, body):
     return converter.view(DATA)
 
 
+def rest():
+    """Free what is not being used: after an hour, or much sooner to save the battery, which also
+    pauses the watched folder until the computer is plugged in again."""
+    saving = power.saving()
+    converter.hold(DATA, saving)  # not under busy: a long job must not delay it
+    with busy:
+        idle = BATTERY_IDLE_SECONDS if saving else IDLE_SECONDS
+        # A model still loading has not been used yet.
+        if engine["signed_in"] and not loading.locked() and time.time() - engine["last_used"] > idle:
+            if saving:  # they may be set to stay an hour, in an Ollama another program keeps up
+                free_models()
+            sign_out()
+
+
 def stop_when_idle():
     while True:
         time.sleep(10)
-        with busy:
-            if engine["signed_in"] and time.time() - engine["last_used"] > IDLE_SECONDS:
-                sign_out()
+        try:
+            rest()
+        except (Exception, SystemExit) as error:  # must not end the loop
+            print(f"Could not free what is not in use: {error}")
 
 
 word_checks = set()  # transcript folders whose misheard words are being worked out
@@ -265,7 +296,9 @@ def list_notes():
             waiting, fixed = corrections.waiting(folder, wait=False), corrections.fixed(folder)
         except (OSError, ValueError, KeyError, TypeError):  # must not hide the notes
             unchecked, waiting, fixed = False, [], []
-        if unchecked:
+        if unchecked and power.saving():
+            unchecked = False  # left for a later listing, plugged in
+        elif unchecked:
             check_words(folder)
         times = transcript.times(folder) if transcript.is_transcript(name) else {}
         listed.append({
@@ -307,7 +340,8 @@ def load_models():
     beside a load waits for loading (switching off, quitting) or is refused (exam mode)."""
     with loading:
         try:
-            if busy.locked() or not switch.on or exam_mode.read_record() or not notes():
+            if (busy.locked() or not switch.on or power.saving() or exam_mode.read_record()
+                    or not notes()):
                 return
             use_ollama()
             engine["last_used"] = time.time()
@@ -1536,6 +1570,15 @@ class Handler(BaseHTTPRequestHandler):
                 with busy:
                     HISTORY.unlink(missing_ok=True)
                 return self.send(200, [])
+            if url.path == "/api/battery":
+                if method == "GET":
+                    return self.send(200, battery_view())
+                length = int(self.headers.get("Content-Length", 0))
+                if method != "PUT" or not 0 <= length <= 1000:
+                    raise ValueError("The request could not be read.")
+                request = json.loads(self.rfile.read(length) or b"{}")
+                return self.send(200, set_battery_saver(
+                    request.get("on") if isinstance(request, dict) else None))
             if url.path == "/api/model":
                 if method == "GET":
                     return self.send(200, {"on": switch.on})
@@ -1679,6 +1722,7 @@ def main(args):
     fetch.clear()  # and by a download that was cut off
     switch.on = switch.load(SETTINGS)
     switch.keep_alive = KEEP_LOADED
+    power.saver = switch.load(SETTINGS, "battery_saver")
     converter.apply(DATA)
     threading.Thread(target=stop_when_idle, daemon=True).start()
     threading.Thread(target=load_models, daemon=True).start()

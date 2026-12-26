@@ -14,6 +14,7 @@ from pathlib import Path
 
 import ingest
 import pdfdoc
+import power
 from ollama_service import NO_WINDOW
 
 GPU_VARIABLE = "MARKDOWN_OCR_GPU"  # the converter reads it, so every run it starts follows it
@@ -65,7 +66,9 @@ if ending.is_set():
 sys.exit(code)
 """
 
-_watch = {"process": None, "folder": None, "gpu": False}
+# "paused": the folder to watch again once the battery saver no longer holds it; "problem": why
+# that did not work.
+_watch = {"process": None, "folder": None, "gpu": False, "paused": None, "problem": ""}
 _watch_lock = threading.Lock()
 
 
@@ -149,12 +152,15 @@ def view(data):
         process = _watch["process"]
         running = process is not None and process.poll() is None
         stopped = process is not None and not running
-        where = _watch["folder"] if running else None
+        paused = _watch["paused"]
+        where = _watch["folder"] if running else paused
+        problem_again = _watch["problem"]
         old_gpu = running and _watch["gpu"] != _gpu_on()
     return {"folder": folder, "problem": problem,
             "gpu": _gpu_on(),
-            "watching": running, "watch_stopped": stopped,
-            "watch_said": _last_words(data) if stopped else "",
+            "watching": running or paused is not None, "watch_paused": paused is not None,
+            "watch_stopped": stopped or bool(problem_again),
+            "watch_said": problem_again or (_last_words(data) if stopped else ""),
             "watch_old_gpu": old_gpu,  # the running watcher still has the other setting
             "watch_folder": where or _load(data).get("watch_folder")
             or str(Path.home() / "Desktop" / "Convert Inbox")}
@@ -217,7 +223,7 @@ def start_watch(data, folder):
         raise ValueError("Type the folder's full path.")
     if where.resolve().is_relative_to(data.resolve()):
         raise ValueError("Choose a folder outside the app's own data.")
-    converter = _found()
+    _found()
     try:
         where.mkdir(parents=True, exist_ok=True)
     except OSError:
@@ -227,17 +233,43 @@ def start_watch(data, folder):
                          "would replace. Rename it or choose another folder.")
     with _watch_lock:
         _stop()
-        data.mkdir(parents=True, exist_ok=True)
-        with open(data / "converter-watch.log", "w", encoding="utf-8") as log:
-            _watch["process"] = subprocess.Popen(
-                [ingest.converter_python(converter), "-c", GUARD, converter / "inbox.py", where,
-                 "--watch"],
-                stdin=subprocess.PIPE, stdout=log, stderr=log, creationflags=NO_WINDOW,
-                env={**os.environ, "PYTHONIOENCODING": "utf-8:replace"},
-                start_new_session=os.name != "nt")
-        _watch["folder"] = str(where)
-        _watch["gpu"] = _gpu_on()
+        _watch.update(paused=None, problem="")
+        if power.saving():
+            _watch["paused"] = str(where)
+        else:
+            _launch(data, where)
     _save(data, watch_folder=str(where))
+
+
+def _launch(data, where):
+    """Call while holding _watch_lock."""
+    converter = _found()
+    data.mkdir(parents=True, exist_ok=True)
+    with open(data / "converter-watch.log", "w", encoding="utf-8") as log:
+        _watch["process"] = subprocess.Popen(
+            [ingest.converter_python(converter), "-c", GUARD, converter / "inbox.py", where,
+             "--watch"],
+            stdin=subprocess.PIPE, stdout=log, stderr=log, creationflags=NO_WINDOW,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8:replace"},
+            start_new_session=os.name != "nt")
+    _watch["folder"] = str(where)
+    _watch["gpu"] = _gpu_on()
+
+
+def hold(data, on):
+    """Pause the watcher while on, and start it again afterwards. A file it was converting is
+    converted again then, as the converter records a file only once it is done."""
+    with _watch_lock:
+        process = _watch["process"]
+        if on and process is not None and process.poll() is None:
+            _stop()
+            _watch["paused"] = _watch["folder"]
+        elif not on and _watch["paused"] is not None:
+            where, _watch["paused"] = _watch["paused"], None
+            try:
+                _launch(data, Path(where))
+            except (OSError, ValueError) as error:
+                _watch["problem"] = str(error)
 
 
 def _is_converters_list(path):
@@ -269,3 +301,4 @@ def _stop():
 def stop_watch():
     with _watch_lock:
         _stop()
+        _watch.update(paused=None, problem="")

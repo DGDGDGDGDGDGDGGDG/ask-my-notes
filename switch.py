@@ -5,12 +5,15 @@ import json
 import os
 import urllib.request
 
+import power
+
 OLLAMA = "http://127.0.0.1:11434"
 MESSAGE = ("The model is switched off, so this is not available. Find in notes and Important "
            "dates still work. Turn the model on with the button at the top.")
 on = True
 # How long Ollama keeps a model loaded after a request. None leaves it to Ollama's own setting.
 keep_alive = None
+BATTERY_KEEP_ALIVE = "2m"  # instead, while the battery saver is at work
 
 
 class Off(ValueError):
@@ -24,21 +27,28 @@ def require():
 
 def request_options():
     """What to add to a request that loads a model."""
-    return {} if keep_alive is None else {"keep_alive": keep_alive}
+    if keep_alive is None:
+        return {}
+    return {"keep_alive": BATTERY_KEEP_ALIVE if power.saving() else keep_alive}
 
 
-def load(path):
-    """Whether the switch was left on. On unless the file says off."""
+def _settings(path):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))["model_on"] is not False
-    except (OSError, ValueError, KeyError, TypeError):
-        return True
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return saved if isinstance(saved, dict) else {}
 
 
-def save(path, value):
+def load(path, name="model_on"):
+    """Whether a switch was left on. On unless the file says off."""
+    return _settings(path).get(name) is not False
+
+
+def save(path, value, name="model_on"):
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + ".part")
-    part.write_text(json.dumps({"model_on": value}), encoding="utf-8")
+    part.write_text(json.dumps({**_settings(path), name: value}), encoding="utf-8")
     os.replace(part, path)
 
 
