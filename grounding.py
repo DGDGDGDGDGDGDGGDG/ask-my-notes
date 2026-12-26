@@ -1408,21 +1408,43 @@ def formula(claim, question, passage):
     return False
 
 
-# "P(X > 15)", "Pr(2 < X <= 5)": one event with numbers in it, and nothing else.
-EVENT = re.compile(r"(?:(?:the\s+)?(?:probability|answer)\s+is\s+)?"
-                   r"Pr?\s*\((?=[^()]*(?:[<>=\u2264\u2265]\s*-?\.?\d|\d\s*[<>\u2264\u2265]))[^()]*\)", re.I)
-ASKS_PROBABILITY = re.compile(r"\b(?:what(?:\s+is|['\u2019]s)|find|calculate|compute|determine|evaluate)\s+"
-                              r"(?:the\s+)?probability\b", re.I)
+# "P(X > 15)", "Pr[2 < X <= 5] =": one event with numbers in it, and nothing else.
+EVENT = re.compile(r"(?:(?:the\s+)?(?:probability|chance|answer)(?:\s+(?:that|of)\s+[^.=]*?)?\s+is\s+)?"
+                   r"(?P<event>Pr?\s*(?=[(\[][^()\[\]]*(?:[<>=\u2264\u2265]\s*-?\.?\d|\d\s*[<>\u2264\u2265]))"
+                   r"(?:\([^()\[\]]*\)|\[[^()\[\]]*\]))(?:\s*=)?", re.I)
+ASKS_PROBABILITY = re.compile(r"\b(?:what(?:\s+(?:is|would)|['\u2019]s)|find|calculate|compute|determine|evaluate)\s+"
+                              r"(?:(?:the|is)\s+)?(?:(?:exact|actual)\s+)?(?:probability|chance|likelihood)\b"
+                              r"|\bhow\s+likely\b", re.I)
 # These ask how the probability is put, so the expression itself answers.
-ASKS_WORDING = re.compile(r"\b(?:notation|symbols?|writ\w*|express\w*|denot\w*|formula|equivalent|"
-                          r"used|needed|need\s+to|we\s+(?:need|compute|calculate|find))\b", re.I)
+ASKS_WORDING = re.compile(r"\b(?:notation|symbols?|writ\w*|express\w*|denot\w*|formula|equivalent|statement|"
+                          r"in\s+terms\s+of|shaded|subtracted|used|needed|need\s+to|"
+                          r"we\s+(?:need|compute|calculate|find)|how\s+(?:do|would|can|to)|being|asked|called|defin\w*|"
+                          r"equal\s+to)\b", re.I)
 
 
-def unvalued(claim, question):
-    """True if a probability is asked for and the answer only names the event: "P(X > 15)"."""
-    said = re.sub(r"\$|`|\\[()\[\]]", "", _claim(claim)).strip().rstrip(".").strip()
-    return bool(ASKS_PROBABILITY.search(question) and not ASKS_WORDING.search(question)
-                and EVENT.fullmatch(said))
+def _event_text(text):
+    """text without maths markup or spaces, with one spelling for each comparison."""
+    text = re.sub(r"\$|`|\*|\\[()\[\]]", "", text)
+    for written, sign in ((r"\\geq?", "\u2265"), (r"\\leq?", "\u2264"), (">=", "\u2265"), ("<=", "\u2264"),
+                          (r"\[", "("), (r"\]", ")")):
+        text = re.sub(written, sign, text)
+    return re.sub(r"[^\S\n]", "", text).casefold().replace("pr(", "p(")
+
+
+def unvalued(claim, question, page):
+    """True if a probability is asked for, the answer only names the event, "P(X > 15)", and
+    the cited page gives that event a value. With no value there, the event may be all the
+    notes have, or what was asked for."""
+    said = re.sub(r"\$|`|\*\*|\\[()\[\]]", "", _claim(claim)).strip().rstrip(".").strip()
+    event = EVENT.fullmatch(said)
+    if not event or not ASKS_PROBABILITY.search(question) or ASKS_WORDING.search(question):
+        return False
+    # The event, then "= ... = 0.0487" on the same line or the next.
+    valued = (re.escape(_event_text(event["event"])) + r"\)?,?(?:\n?(?:=|\u2248|is)[^=\u2248\n;,]*?)*?"
+              r"\n?(?:=|\u2248|is)(?:about|approximately)?(\d*\.\d+|\d+(?:/\d+)?)%?(?![\d(\-+*/\u00d7^a-z])")
+    asked = figures(question)
+    # A question that gives the value is asking which event has it.
+    return any(not figures(value) & asked for value in re.findall(valued, _event_text(page)))
 
 
 TIMES = {"s", "min", "h", "day", "week", "month", "year"}
@@ -1766,6 +1788,12 @@ def _reworded(claim, question, passage):
     return claim
 
 
+def _page(passage, results):
+    """All that was found of the page a passage is on."""
+    return "\n".join(p["text"] for _, p in results
+                     if (p.get("source"), p.get("page")) == (passage.get("source"), passage.get("page")))
+
+
 def _compare(answer, question, results, typed):
     """What support() and unbacked() both look at: the claim, with page references and list
     numbers blanked out, its new words, the words a rewrite brought in that it must keep,
@@ -1811,8 +1839,7 @@ def _compare(answer, question, results, typed):
     # passage saying "30 ms" or "30 min" proves nothing about it.
     made_up |= {number for _, _, (number, _unit_name) in lacking(claim, passage["text"])}
     # The cited page itself must hold them: a number copied from the question proves nothing.
-    page = "\n".join(p["text"] for _, p in results
-                     if (p.get("source"), p.get("page")) == (passage.get("source"), passage.get("page")))
+    page = _page(passage, results)
     made_up |= counted - figures(page)
     # "Could-Haves" is not backed by a page that names only "Should-Haves".
     renamed = priorities(claim) - priorities(page)
@@ -1835,8 +1862,6 @@ def support(answer, question, results, typed=None, beside=True):
     must also hold every one the answer uses. That is a check of its own: they are left out
     of the share, or finding them would hide other words that the passage lacks.
     """
-    if unvalued(answer, question):
-        return 0.0, None
     if bare(_claim(answer)):
         source = named(_claim(answer), question, results)
         return (1.0, source) if source else (0.0, None)
@@ -1845,6 +1870,8 @@ def support(answer, question, results, typed=None, beside=True):
         return 0.0, None  # a number that appears nowhere was made up
     if seen:
         return 0.0, None  # a number only a picture reader saw may be its guess
+    if unvalued(answer, question, _page(passage, results)):
+        return 0.0, passage
     complete, share = _share(new, needed, passage)
     if not complete or renamed:
         return 0.0, passage
@@ -1905,17 +1932,17 @@ def unbacked(answer, question, results, typed=None):
 
     The spans are the answer's words that the passage checked does not hold, and numbers found
     in none of the passages. An unmarked word is not proven. Reasons: "words", "number",
-    "picture" (a number that only text read from a picture vouches for), "priority" (a priority such as "Could Have" that the page does not name), "bare" (a yes or no, or too short to check), "novalue" (a probability was asked for and only the event is named), "carried" (a word brought in from an earlier answer is missing), and, when the words are
+    "picture" (a number that only text read from a picture vouches for), "priority" (a priority such as "Could Have" that the page does not name), "bare" (a yes or no, or too short to check), "novalue" (a probability was asked for and only the event is named, though the page gives its value), "carried" (a word brought in from an earlier answer is missing), and, when the words are
     there, "not" (one says "not" and the other does not) or "pairing" (a number is put with
     a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
     question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
     different statements, or the other way round).
     """
-    if unvalued(answer, question):
-        return {"spans": [], "reasons": ["novalue"]}
     if bare(_claim(answer)):
         return {"spans": [], "reasons": ["bare"]}
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed)
+    if unvalued(answer, question, _page(passage, results)):
+        return {"spans": [], "reasons": ["novalue"]}
     held = set(stems(passage["text"]))
     wrong = lacking(claim, passage["text"])
     spans = []

@@ -50,6 +50,8 @@ def _embed(texts):
             return json.load(response)["embeddings"]
     except urllib.error.URLError as error:
         switch.require()
+        if isinstance(error, urllib.error.HTTPError):  # it is running, and said no
+            sys.exit(f"Ollama refused the request ({switch.reason(error)}).")
         sys.exit(f"Could not reach Ollama ({error.reason}). Is it running?")
 
 

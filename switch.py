@@ -25,6 +25,19 @@ def require():
         raise Off(MESSAGE)
 
 
+def reason(error):
+    """Why a request to Ollama failed: its own explanation where it sent one."""
+    try:
+        said = error.read().decode("utf-8", "replace").strip()
+    except (AttributeError, OSError, KeyError, ValueError):
+        return str(error.reason)  # nothing answered, or an answer with no body
+    try:
+        said = str(json.loads(said)["error"])
+    except (ValueError, KeyError, TypeError):
+        pass
+    return f"{error.reason}: {said[:500]}" if said else str(error.reason)
+
+
 def request_options():
     """What to add to a request that loads a model."""
     if keep_alive is None:

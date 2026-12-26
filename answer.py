@@ -106,7 +106,7 @@ def chat(instructions, message):
                 continue
             why = ("It may have run out of graphics memory; try again." if failed
                    else f"Is {MODEL} installed?")
-            sys.exit(f"Could not get an answer from Ollama ({error.reason}). {why}")
+            sys.exit(f"Could not get an answer from Ollama ({switch.reason(error)}). {why}")
 
 
 def draft(question, results, instructions):
