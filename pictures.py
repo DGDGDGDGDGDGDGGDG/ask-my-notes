@@ -10,6 +10,7 @@ A reader can misread a picture, or write plausible text it cannot actually see, 
   even when two of them agreed.
 """
 import base64
+import http.client
 import json
 import os
 import re
@@ -140,11 +141,18 @@ def page_notes(transcripts, page_text):
     return "\n\n".join(parts)
 
 
+class CutOff(ConnectionError):
+    """A reply that ended part way. http.client's own error for this is not an OSError."""
+
+
 def call(path, body, timeout=900):
     request = urllib.request.Request(URL + path, json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.load(response)
+        try:
+            return json.load(response)
+        except (http.client.IncompleteRead, json.JSONDecodeError) as error:
+            raise CutOff("Ollama's reply was cut off part way") from error
 
 
 def read_page(model, png, prompt=PROMPT):
@@ -190,8 +198,9 @@ def unload(model):
 
 
 def stuck(error):
-    """Whether only this request failed: no answer in time, or the model broke on the page."""
-    return isinstance(error, TimeoutError) or getattr(error, "code", None) == 500
+    """Whether only this request failed: no answer in time or only part of one, or the model
+    broke on the page."""
+    return isinstance(error, (TimeoutError, CutOff)) or getattr(error, "code", None) == 500
 
 
 def read_each(model, pages, read, progress):
