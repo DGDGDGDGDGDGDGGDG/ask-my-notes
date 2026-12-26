@@ -38,8 +38,26 @@ try:
 except Exception as error:
     print(json.dumps({"problem": str(error)}))
 """
+LIST = "To check.md"  # the list the converter's inbox.py writes, over any file of that name
+LIST_STARTS = "# To check when convenient"  # how its own list begins
+# Runs the watcher and ends it, with its helpers, when the app's end of the pipe closes, so it
+# does not keep converting after an app that was killed and could not stop it.
+GUARD = """
+import os, signal, subprocess, sys, threading
+watcher = subprocess.Popen([sys.executable, *sys.argv[1:]], stdin=subprocess.DEVNULL)
+def end_with_the_app():
+    while os.read(0, 1024):
+        pass
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(os.getpid())], capture_output=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        os.killpg(0, signal.SIGTERM)
+threading.Thread(target=end_with_the_app, daemon=True).start()
+sys.exit(watcher.wait())
+"""
 
-_watch = {"process": None, "folder": None}
+_watch = {"process": None, "folder": None, "gpu": False}
 _watch_lock = threading.Lock()
 
 
@@ -98,6 +116,21 @@ def graphics_card():
         return {"problem": "the converter could not be asked."}
 
 
+def _gpu_on():
+    return os.environ.get(GPU_VARIABLE) == "1"
+
+
+def _last_words(data):
+    """The last line the watcher wrote, which says why if it failed."""
+    try:
+        with open(data / "converter-watch.log", "rb") as log:
+            log.seek(max(0, log.seek(0, os.SEEK_END) - 4000))
+            lines = log.read().decode("utf-8", errors="replace").strip().splitlines()
+    except OSError:
+        return ""
+    return lines[-1].strip()[:300] if lines else ""
+
+
 def view(data):
     """What the page shows. It does not run the converter."""
     try:
@@ -109,9 +142,12 @@ def view(data):
         running = process is not None and process.poll() is None
         stopped = process is not None and not running
         where = _watch["folder"] if running else None
+        old_gpu = running and _watch["gpu"] != _gpu_on()
     return {"folder": folder, "problem": problem,
-            "gpu": os.environ.get(GPU_VARIABLE) == "1",
+            "gpu": _gpu_on(),
             "watching": running, "watch_stopped": stopped,
+            "watch_said": _last_words(data) if stopped else "",
+            "watch_old_gpu": old_gpu,  # the running watcher still has the other setting
             "watch_folder": where or _load(data).get("watch_folder")
             or str(Path.home() / "Desktop" / "Convert Inbox")}
 
@@ -148,8 +184,10 @@ def convert(data, name, content):
         raise
     with made[0].open(encoding="utf-8", errors="replace") as text:
         note = text.readline().lstrip("> ").strip()
+    card_failed = "Graphics card OCR failed" in result.stderr  # and the processor took over
     return {"id": identity, "name": made[0].name, "note": note, "folder": str(folder),
-            "used_card": "Graphics card OCR: using" in result.stderr}
+            "used_card": "Graphics card OCR: using" in result.stderr and not card_failed,
+            "card_failed": card_failed}
 
 
 def converted(data, identity):
@@ -176,22 +214,39 @@ def start_watch(data, folder):
         where.mkdir(parents=True, exist_ok=True)
     except OSError:
         raise ValueError("That folder cannot be made or read.") from None
+    if (where / LIST).exists() and not _is_converters_list(where / LIST):
+        raise ValueError(f'That folder has a file of your own called "{LIST}", which the converter '
+                         "would replace. Rename it or choose another folder.")
     with _watch_lock:
         _stop()
         data.mkdir(parents=True, exist_ok=True)
         with open(data / "converter-watch.log", "w", encoding="utf-8") as log:
             _watch["process"] = subprocess.Popen(
-                [ingest.converter_python(converter), converter / "inbox.py", where, "--watch"],
-                stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=NO_WINDOW,
+                [ingest.converter_python(converter), "-c", GUARD, converter / "inbox.py", where,
+                 "--watch"],
+                stdin=subprocess.PIPE, stdout=log, stderr=log, creationflags=NO_WINDOW,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8:replace"},
                 start_new_session=os.name != "nt")
         _watch["folder"] = str(where)
+        _watch["gpu"] = _gpu_on()
     _save(data, watch_folder=str(where))
+
+
+def _is_converters_list(path):
+    try:
+        with path.open(encoding="utf-8-sig", errors="replace") as text:
+            return text.readline().startswith(LIST_STARTS)
+    except OSError:
+        return False
 
 
 def _stop():
     """Call while holding _watch_lock."""
     process, _watch["process"] = _watch["process"], None
-    if process is None or process.poll() is not None:
+    if process is None:
+        return
+    if process.poll() is not None:
+        process.stdin.close()
         return
     # A conversion runs helper processes, which have to end with the watcher.
     with contextlib.suppress(OSError):
@@ -204,6 +259,7 @@ def _stop():
         process.wait(timeout=10)
     except subprocess.TimeoutExpired:
         process.kill()
+    process.stdin.close()
 
 
 def stop_watch():

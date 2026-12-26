@@ -486,9 +486,11 @@ work. Files can still be added, except those with pictures that a model has to r
 The **Converter** button controls the converter from the app:
 
 - **Graphics card:** read scans and pictures on the graphics card (Windows, and the converter needs
-  `onnxruntime-directml`). Files already added are not read again.
+  `onnxruntime-directml`). Files already added are not read again, and a watched folder that is
+  already running keeps the old setting until you stop and start it.
 - **Convert a file now:** make Markdown from a file without adding it to your sources.
 - **Watched folder:** while on, convert every file put in a folder. It stops when the app closes.
+  A folder with your own file called `To check.md` is refused, as the converter would replace it.
 
 ### Settings
 

@@ -1,6 +1,7 @@
 """The Converter dialog's work. A stand-in converter is used."""
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -19,11 +20,24 @@ if source.read_bytes() == b"bad":
     print(f"Working on {source.name} ...")
     print(f"Could not convert {source.name}: it is broken")
     sys.exit(1)
+if source.read_bytes() == b"card":
+    print("Graphics card OCR: using Some Card.", file=sys.stderr)
+    print("Graphics card OCR failed (out of memory). Using the processor.", file=sys.stderr)
 source.with_suffix(".md").write_text("> Nothing was flagged.\\n\\ntext", encoding="utf-8")
 '''
 INBOX = '''import sys, time
 from pathlib import Path
 (Path(sys.argv[1]) / "started").write_text(sys.argv[2])
+for beat in range(600):
+    (Path(sys.argv[1]) / "beat").write_text(str(beat))
+    time.sleep(0.1)
+'''
+# An app that starts the watcher and is then killed, with no chance to stop it.
+APP = '''import sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import converter
+converter.start_watch(Path(sys.argv[2]), sys.argv[3])
 time.sleep(60)
 '''
 
@@ -73,6 +87,57 @@ class Converter(unittest.TestCase):
                 converter.convert(self.data, name, b"words")
         with self.assertRaises(ValueError):
             converter.converted(self.data, "..")
+
+    def wait_for(self, happened):
+        for _ in range(100):
+            if happened():
+                return
+            time.sleep(0.1)
+        self.fail("it did not happen")
+
+    def test_a_card_that_failed_is_not_said_to_have_read(self):
+        made = converter.convert(self.data, "x.docx", b"card")
+        self.assertEqual((made["used_card"], made["card_failed"]), (False, True))
+
+    def test_a_running_watcher_is_said_to_keep_the_old_card_setting(self):
+        converter.start_watch(self.data, str(self.data.parent / "inbox"))
+        self.assertFalse(converter.view(self.data)["watch_old_gpu"])
+        converter.set_gpu(self.data, True)
+        self.assertTrue(converter.view(self.data)["watch_old_gpu"])
+        converter.start_watch(self.data, str(self.data.parent / "inbox"))
+        self.assertFalse(converter.view(self.data)["watch_old_gpu"])
+
+    def test_a_watcher_that_stopped_says_why(self):
+        (self.tool / "inbox.py").write_text("raise SystemExit('no room left')", encoding="utf-8")
+        converter.start_watch(self.data, str(self.data.parent / "inbox"))
+        self.wait_for(lambda: converter.view(self.data)["watch_stopped"])
+        self.assertEqual(converter.view(self.data)["watch_said"], "no room left")
+
+    def test_your_own_list_file_is_not_replaced(self):
+        folder = self.data.parent / "inbox"
+        folder.mkdir()
+        (folder / "To check.md").write_text("MY LIST", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "To check.md"):
+            converter.start_watch(self.data, str(folder))
+        self.assertFalse(converter.view(self.data)["watching"])
+        (folder / "To check.md").write_text("# To check when convenient\n", encoding="utf-8")
+        converter.start_watch(self.data, str(folder))
+        self.assertTrue(converter.view(self.data)["watching"])
+
+    def test_the_watcher_ends_when_the_app_is_killed(self):
+        folder = self.data.parent / "inbox"
+        root = str(Path(__file__).resolve().parents[1])
+        app = subprocess.Popen([sys.executable, "-c", APP, root, str(self.data), str(folder)])
+        self.addCleanup(app.wait)
+        self.addCleanup(app.kill)
+        beat = folder / "beat"
+        self.wait_for(beat.exists)
+        app.kill()
+        app.wait()
+        time.sleep(3)
+        last = beat.read_text()
+        time.sleep(1)
+        self.assertEqual(beat.read_text(), last)
 
     def test_watch_starts_and_stops(self):
         folder = self.data.parent / "inbox"

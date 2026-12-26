@@ -13,7 +13,11 @@ function showConverter(state) {
   $("converter-watch").dataset.watching = String(state.watching);
   $("converter-folder").readOnly = state.watching;
   if (document.activeElement !== $("converter-folder")) $("converter-folder").value = state.watch_folder;
-  if (state.watch_stopped) $("converter-error").textContent = "The watcher stopped on its own.";
+  $("converter-old-gpu").hidden = !state.watch_old_gpu;
+  if (state.watch_stopped) {
+    $("converter-error").textContent = "The watcher stopped on its own." +
+      (state.watch_said ? ` It last said: ${state.watch_said} (more in data/converter-watch.log)` : "");
+  }
 }
 
 async function askConverter(path = "", options) {
@@ -76,7 +80,9 @@ $("converter-files").addEventListener("change", async () => {
       link.href = `/api/converter/file?id=${made.id}`;
       link.download = made.name;
       row.replaceChildren(link, element("p", "muted",
-        `${made.note}${made.used_card ? " Read with the graphics card." : ""} Also kept in ${made.folder}`));
+        `${made.note}${made.used_card ? " Read with the graphics card." : ""}` +
+        `${made.card_failed ? " The graphics card failed, so the processor took over." : ""}` +
+        ` Also kept in ${made.folder}`));
     } catch (error) {
       row.replaceChildren(element("p", "check", `${file.name}: ${error.message}`));
     }
