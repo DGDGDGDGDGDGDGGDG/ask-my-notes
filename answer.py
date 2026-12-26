@@ -67,7 +67,9 @@ HISTORY_TURNS = 3  # earlier exchanges given to the model when rewriting
 
 # Models sometimes decline in their own words instead of using the exact phrase.
 DECLINED = re.compile(r"not found in your notes|passages?( provided)? (do|does) ?(not|n't) "
-                      r"(state|specify|mention|contain|provide|say|include|explain)", re.IGNORECASE)
+                      r"(state|specify|mention|contain|provide|say|include|explain)|"
+                      r"\b(?:is|are) not (?:(?:explicitly|directly) )?(?:stated|specified|mentioned|given|"
+                      r"provided|defined) in the (?:provided |given )?passages", re.IGNORECASE)
 
 
 def chat_request(messages):

@@ -1,5 +1,6 @@
 """Check an answer against the passages it was supposedly taken from."""
 import re
+from difflib import SequenceMatcher
 
 # Common words that say nothing about whether a claim came from the notes.
 STOP = set("a an and are as at be because been being by can could do does for from has have how "
@@ -1431,12 +1432,17 @@ def _event_text(text):
     return re.sub(r"[^\S\n]", "", text).casefold().replace("pr(", "p(")
 
 
+# ", where X ~ Poisson(9)" after an event: it says what X is, and gives no value.
+DISTRIBUTED = re.compile(r",?\s*\b(?:where|with)\s+[A-Z]\s*(?:\u223c|~|\\sim\b|follows\b|has\b)\s*(?:an?\s+)?"
+                         r"[A-Za-z]+\s*(?:\([^()]*\))?(?:\s+distribution)?$")
+
+
 def unvalued(claim, question, page):
     """True if a probability is asked for, the answer only names the event, "P(X > 15)", and
     the cited page gives that event a value. With no value there, the event may be all the
     notes have, or what was asked for."""
     said = re.sub(r"\$|`|\*\*|\\[()\[\]]", "", _claim(claim)).strip().rstrip(".").strip()
-    event = EVENT.fullmatch(said)
+    event = EVENT.fullmatch(DISTRIBUTED.sub("", said))
     if not event or not ASKS_PROBABILITY.search(question) or ASKS_WORDING.search(question):
         return False
     # The event, then "= ... = 0.0487" on the same line or the next.
@@ -1821,6 +1827,19 @@ def _page(passage, results):
                      if (p.get("source"), p.get("page")) == (passage.get("source"), passage.get("page")))
 
 
+# This many words in a row are taken from one place, not met by chance.
+COPIED = 6
+
+
+def _copied(claim, text):
+    """How many words in a row the answer shares with the text, or 0 for too few to tell where
+    it came from. An equals sign said as a word does not break the run."""
+    said = re.sub(r"(?i)^\W*(?:yes|no)\b[,.]?|\b(?:equals|is equal to)\b", " ", claim)
+    said, held = tokens(plain(said)), tokens(plain(text))
+    run = SequenceMatcher(None, said, held, autojunk=False).find_longest_match(0, len(said), 0, len(held))
+    return run.size if run.size >= COPIED else 0
+
+
 def _compare(answer, question, results, typed):
     """What support() and unbacked() both look at: the claim, with page references and list
     numbers blanked out, its new words, the words a rewrite brought in that it must keep,
@@ -1856,6 +1875,7 @@ def _compare(answer, question, results, typed):
                 priorities(claim) <= priorities(passage["text"]),
                 counted <= figures(passage["text"]),
                 not pictured(claim, question, passage, results),
+                _copied(claim, passage["text"]),
                 len(new & words) / len(new),
                 len(asked & {w[:4] for w in words}))
 
