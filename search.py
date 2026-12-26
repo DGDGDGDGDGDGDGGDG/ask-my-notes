@@ -23,6 +23,7 @@ from grounding import NEGATION, tokens
 import switch
 from ollama_service import ollama
 from scope import catalog  # noqa: E402
+import sections  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 OLLAMA = "http://127.0.0.1:11434/api/embed"
@@ -32,6 +33,10 @@ PER_PAGE = 2  # most passages taken from one page
 FUSION = 60  # standard constant for combining rankings; larger evens out the ranks
 KEYWORD_WEIGHT = 0.5  # exact words count for half as much as meaning; see README "Results"
 REPEAT = 0.8  # a passage with this share of its words in a better-ranked one adds nothing
+# A passage is also found by its page's title and its section's name: one from the middle
+# of a long page often never says what it is about.
+HEADING_MEANING = True  # they are part of what is embedded
+HEADING_WORDS = True  # and their words count as exact words
 
 
 def embed(texts):
@@ -80,12 +85,30 @@ def embedding_key(text):
     return hashlib.sha256((EMBED_MODEL + text).encode()).hexdigest()
 
 
+def with_headings(folder, passages):
+    """The passages of one file, each with the page title and section name it has."""
+    names = {s["id"]: s["name"] for s in sections.read(folder)["sections"]}
+    found = []
+    for p in passages:
+        heading = " - ".join(dict.fromkeys(
+            h for h in (names.get(p.get("section")), p.get("title")) if h))
+        found.append({**p, "heading": heading} if heading else p)
+    return found
+
+
+def document(p):
+    """What is embedded for a passage."""
+    heading = p.get("heading") if HEADING_MEANING else None
+    # nomic-embed-text expects a prefix saying whether text is a document or a query.
+    return "search_document: " + (f"{heading}\n{p['text']}" if heading else p["text"])
+
+
 def load_index(sources=None, scope=None):
     """Embed the passages of the chosen files (default: all), reusing saved results.
     A scope (scope.Scope) narrows them first; both lists are empty if nothing is in it."""
     added = notes()
-    passages = [p for name, (_, group) in added.items() if sources is None or name in sources
-                for p in group]
+    passages = [p for name, (folder, group) in added.items() if sources is None or name in sources
+                for p in with_headings(folder, group)]
     if not passages:
         sys.exit("No notes yet. Run: python ingest.py <file.pdf>")
     if scope:
@@ -95,8 +118,7 @@ def load_index(sources=None, scope=None):
 
     cache_file = DATA / "embeddings.json"
     cache = saved_vectors(cache_file)
-    # nomic-embed-text expects a prefix saying whether text is a document or a query.
-    texts = ["search_document: " + p["text"] for p in passages]
+    texts = [document(p) for p in passages]
     keys = [embedding_key(t) for t in texts]
     missing = {k: t for k, t in zip(keys, texts) if k not in cache}
     if missing:
@@ -131,7 +153,8 @@ def word_counts(text):
 
 def keyword_scores(question, passages):
     """BM25: rewards passages that share the question's rarer words."""
-    docs = [word_counts(p["text"]) for p in passages]
+    docs = [word_counts(f"{p['heading']}\n{p['text']}" if HEADING_WORDS and p.get("heading")
+                        else p["text"]) for p in passages]
     average = sum(sum(d.values()) for d in docs) / len(docs) or 1
     containing = Counter(w for d in docs for w in d)
     rarity = {w: math.log(1 + (len(docs) - n + 0.5) / (n + 0.5)) for w, n in containing.items()}
