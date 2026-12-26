@@ -84,6 +84,24 @@ class Battery(unittest.TestCase):
             converter.hold(self.data, False)
         launch.assert_not_called()
 
+    def test_a_long_job_does_not_hold_up_the_watched_folder(self):
+        with server.busy, mock.patch.object(converter, "hold") as hold:
+            server.rest()  # returns, so that the loop looks at the battery again
+            self.unplugged = False
+            server.rest()
+        self.assertEqual([call.args[1] for call in hold.call_args_list], [True, False])
+
+    def test_words_left_on_battery_are_checked_once_plugged_in(self):
+        server.words_waiting.add(self.data)
+        self.addCleanup(server.words_waiting.clear)
+        with mock.patch.object(server, "check_words") as check:
+            server.rest()
+            check.assert_not_called()
+            self.unplugged = False
+            server.rest()
+        check.assert_called_once_with(self.data)
+        self.assertFalse(server.words_waiting)
+
 
 if __name__ == "__main__":
     unittest.main()

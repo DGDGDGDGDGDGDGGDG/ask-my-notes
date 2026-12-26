@@ -86,6 +86,9 @@ function fillToCheck(box, note) {
   const link = checkLink(note);
   box.replaceChildren(...(link ? [link] : []));
   if (note.checking_words) box.append(element("p", "muted", "Checking for misheard words…"));
+  if (note.words_waiting) {
+    box.append(element("p", "muted", "Will check for misheard words once plugged in."));
+  }
 }
 
 function toCheck(note) {
@@ -95,20 +98,24 @@ function toCheck(note) {
   return box;
 }
 
-// Asks again until those checks have ended. Only their own rows change, so that an open menu
-// or the keyboard's place elsewhere in the list is left alone.
+// Asks again until those checks have ended, less often while they wait to be plugged in. Only
+// their own rows change, so that an open menu or the keyboard's place elsewhere in the list is
+// left alone.
 let wordsTimer = null;
 
 function waitForWords() {
   clearTimeout(wordsTimer);
-  if (!noteList.some((note) => note.checking_words)) return;
+  const pending = (note) => note.checking_words || note.words_waiting;
+  if (!noteList.some(pending)) return;
   wordsTimer = setTimeout(async () => {
     try {
       const fresh = await api("/api/notes");
-      for (const note of noteList.filter((held) => held.checking_words)) {
+      for (const note of noteList.filter(pending)) {
         const now = fresh.find(({ name }) => name === note.name);
-        if (!now || now.checking_words) continue;
-        Object.assign(note, { to_check: now.to_check, checking_words: false });
+        if (!now || (now.checking_words === note.checking_words
+            && now.words_waiting === note.words_waiting)) continue;
+        const { to_check, checking_words, words_waiting } = now;
+        Object.assign(note, { to_check, checking_words, words_waiting });
         for (const box of document.querySelectorAll(".to-check")) {
           if (box.dataset.source === note.name) fillToCheck(box, note);
         }
@@ -117,7 +124,7 @@ function waitForWords() {
       // the app may be busy or closing: asked again below
     }
     waitForWords();
-  }, 1000);
+  }, noteList.some((note) => note.checking_words) ? 1000 : 10000);
 }
 
 function showNotes(notes) {
