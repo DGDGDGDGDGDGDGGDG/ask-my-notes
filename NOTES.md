@@ -28,7 +28,7 @@
 - `ollama_service.py`: Run Ollama only while it is needed, without stopping it under another program.
 - `pdfdoc.py`: The few PDF jobs the converter's output does not cover, done with pypdfium2: whether a file can be opened, how many pages it has, and a picture of a page.
 - `pictures.py`: Read text from page pictures with two local models that can see images.
-- `practice.py`: Flashcards the student missed, kept in data/weak_cards.json so that they can be practised again later without the model.
+- `practice.py`: Flashcards the student marked, kept in data/weak_cards.json with the day each is due again, so that they can be practised later without the model. A missed card is due at once; a known one after growing gaps.
 - `quiz.py`: Quiz mode: ask the student a question taken from their notes.
 - `record.py`: Records the sound this computer plays, in a process of its own (recordings.py starts it).
 - `recordings.py`: Recordings of the computer's sound, made by record.py in a process of its own.

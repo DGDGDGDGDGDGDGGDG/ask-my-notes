@@ -1,9 +1,9 @@
 // Flashcards: questions and answers that passed the quiz check, made one page at a time and
-// shown in the right panel. A page that fails the check gives no card. Cards marked as missed are
-// kept and practised more often (practice.js).
+// shown in the right panel. A page that fails the check gives no card. Cards marked as got or missed
+// are kept, and come back on a later day (practice.py). Missed ones come back sooner (practice.js).
 const CARD_BATCH = 10;  // cards made before stopping to ask for more
 
-const deck = { cards: [], used: [], at: 0, turned: false, making: false, run: 0,
+const deck = { cards: [], later: [], used: [], at: 0, turned: false, making: false, run: 0,
   scope: "", scopeText: "", left: null, turn: 0, from: 0, pickedWeak: false, marking: false };
 
 let drawnSource = null;  // the card whose source is drawn
@@ -24,15 +24,17 @@ function drawCards() {
   $("card-missed").disabled = $("card-got").disabled = deck.marking;
   $("cards-stop").hidden = !deck.making;
   $("cards-anki").hidden = !deck.cards.length;
+  $("cards-early").hidden = deck.making || !deck.later.length;
   $("cards-more").hidden = deck.making || deck.left === 0;
   $("cards-more").textContent = deck.cards.length ? "Make more cards" : "Make cards";
   if (!card) return $("card-source").replaceChildren();
   $("card").textContent = deck.turned ? card.answer : card.question;
   $("card").setAttribute("aria-label",
     deck.turned ? `Answer: ${card.answer} Turn back` : `Question: ${card.question} Turn over`);
-  const missed = card.weak === undefined ? "" : " · one you missed";
+  const why = card.weak !== undefined ? " · one you missed"
+    : card.review && card.days === undefined ? " · due again" : "";
   $("card-count").textContent =
-    `Card ${deck.at + 1} of ${deck.cards.length}${missed} · click to turn · only checked cards are shown`;
+    `Card ${deck.at + 1} of ${deck.cards.length}${why} · click to turn · only checked cards are shown`;
   drawCardSource(card);
 }
 
@@ -65,16 +67,19 @@ function goOn() {
   showCard(nextCard(deck));
 }
 
-// "Got it" or "Missed it" on a turned card. Only a miss makes a card weak.
+const inDays = (days) => days === 1 ? "tomorrow" : `in ${days} days`;
+
+// "Got it" or "Missed it" on a turned card. The server keeps it and says when it is due again.
 async function markCard(right) {
   const card = deck.cards[deck.at];
   if (!card || deck.marking) return;
-  if (right && card.weak === undefined) return goOn();
   deck.marking = true;
   drawCards();
   try {
-    const { weak } = await api("/api/card-mark",
+    const { weak, days } = await api("/api/card-mark",
       { method: "POST", body: JSON.stringify({ card, right }) });
+    delete card.review;
+    delete card.days;
     if (weak === null) {
       delete card.weak;
       delete card.due;
@@ -82,20 +87,30 @@ async function markCard(right) {
     deck.marking = false;
     if (deck.cards[deck.at] === card) goOn();
     else drawCards();
-    cardsStatus(weak === null ? "Got right twice in a row, so that card takes its normal turn again."
+    if (!deck.making) cardsStatus(weak === null ? `That card is due again ${inDays(days)}.`
       : right ? "That card will come back once more, a bit later." : "That card will come back soon.");
   } catch (error) {
     deck.marking = false;
+    // A card that was got right and was not weak can be passed by though it was not saved.
+    if (right && card.weak === undefined && deck.cards[deck.at] === card) goOn();
+    else drawCards();
     cardsStatus(error.message);
-    drawCards();
   }
 }
 
-// The cards missed before, for what is chosen now: they open the deck, and need no model.
-async function weakCards() {
-  const { cards } = await api("/api/weak-cards", { method: "POST", body: JSON.stringify({
+// The cards kept from before, for what is chosen now: those due open the deck, and need no model.
+async function savedCards() {
+  return api("/api/weak-cards", { method: "POST", body: JSON.stringify({
     sources: tickedSources(), scope: currentScope(), subject: subjectId || null }) });
-  return cards;
+}
+
+// Show the cards that are due on a later day too.
+function showLater() {
+  const first = deck.cards.length;
+  deck.cards.push(...deck.later);
+  deck.later = [];
+  cardsStatus("");
+  showCard(first ? deck.at : 0);
 }
 
 function stopCards(text) {
@@ -111,7 +126,7 @@ async function makeCards() {
   const run = ++deck.run;
   const scope = quizScope();
   const fresh = deck.scope !== scope;
-  if (fresh) Object.assign(deck, { cards: [], used: [], at: 0, turned: false, left: null,
+  if (fresh) Object.assign(deck, { cards: [], later: [], used: [], at: 0, turned: false, left: null,
     turn: 0, from: 0, pickedWeak: false });
   Object.assign(deck, { making: true, scope });
   $("cards-notices").replaceChildren();
@@ -122,12 +137,14 @@ async function makeCards() {
   try {
     if (fresh) {
       try {
-        const missed = await weakCards();
+        const { cards, later } = await savedCards();
         if (run !== deck.run) return;
         if (scope !== quizScope()) return checkCards();
-        deck.cards = missed;
-        deck.used = missed.map((card) => [card.source, card.page]);  // no second card for these
-        goal += missed.length;
+        deck.cards = cards;
+        deck.later = later;
+        // No second card for the pages of these.
+        deck.used = [...cards, ...later].map((card) => [card.source, card.page]);
+        goal += cards.length;
         drawCards();
       } catch (error) {  // new cards can still be made
         $("cards-notices").replaceChildren(element("p", "check", error.message));
@@ -158,7 +175,10 @@ async function makeCards() {
       cardsStatus(`Making cards: ${tried} ${tried === 1 ? "page" : "pages"} tried, ${reply.left} to go.`, true);
       drawCards();
     }
-    const none = deck.left === 0 ? "No card could be checked against this scope." : "";
+    const next = Math.min(...deck.later.map((card) => card.days));
+    const none = deck.left !== 0 ? "" : deck.later.length
+      ? `No card is due today. The next one is due ${inDays(next)}.`
+      : "No card could be checked against this scope.";
     stopCards(!deck.cards.length ? none : deck.left === 0 ? "Every page in this scope has been tried." : "");
   } catch (error) {
     if (run === deck.run) stopCards(error.message);
@@ -167,12 +187,12 @@ async function makeCards() {
 
 // Drop the cards if they may no longer come from what is chosen now.
 function checkCards() {
-  const gone = deck.cards.some((card) => !inUse(card.source));
+  const gone = [...deck.cards, ...deck.later].some((card) => !inUse(card.source));
   if (!deck.scope || (deck.scope === quizScope() && !gone)) {
     if (!deck.making) deck.left = null;  // a source may have been added: more can be asked for
     return drawCards();
   }
-  Object.assign(deck, { cards: [], used: [], at: 0, turned: false, left: null, scope: "" });
+  Object.assign(deck, { cards: [], later: [], used: [], at: 0, turned: false, left: null, scope: "" });
   if (panelMode === "cards") clearPage();
   $("cards-notices").replaceChildren();
   stopCards("The sources or filters changed, so the cards were put away.");
@@ -186,6 +206,7 @@ function forgetCards(source, page) {
   const kept = deck.cards.filter((card) => !same(card.source, card.page));
   const lost = kept.length < deck.cards.length;
   deck.cards = kept;
+  deck.later = deck.later.filter((card) => !same(card.source, card.page));
   deck.at = 0;
   deck.turned = false;
   deck.left = null;
@@ -224,4 +245,5 @@ $("card-missed").addEventListener("click", () => markCard(false));
 $("card-got").addEventListener("click", () => markCard(true));
 $("cards-stop").addEventListener("click", () => stopCards("Stopped."));
 $("cards-more").addEventListener("click", makeCards);
+$("cards-early").addEventListener("click", showLater);
 $("cards-anki").addEventListener("click", saveCards);

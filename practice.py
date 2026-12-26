@@ -1,20 +1,24 @@
-"""Flashcards the student missed, kept in data/weak_cards.json so that they can be practised
-again later without the model.
+"""Flashcards the student has marked, kept in data/weak_cards.json so that they can be practised
+again on a later day without the model.
 
-A card stays until it has been got right twice in a row, and is only given back while its page
-still has the text it was made from. They stay on this computer.
+A missed card is due at once and stays so until it has been got right twice in a row. From then on
+each right answer on or after its due date puts it further off (GAPS), and a miss starts it again.
+A card is only given back while its page still has the text it was made from. They stay on this
+computer.
 """
 import hashlib
 import json
 import os
 import threading
+from datetime import date, timedelta
 from itertools import combinations
 
 from scope import KINDS, Scope
 from search import DATA
 
-RIGHT_TO_DROP = 2  # right answers in a row after which a missed card is no longer weak
-MAX_CARDS = 500  # the oldest are dropped beyond this
+RIGHT_TO_SPACE = 2  # right answers in a row after which a missed card is no longer weak
+GAPS = (1, 3, 7, 16, 35, 90)  # days until a card is due again, from RIGHT_TO_SPACE in a row on
+MAX_CARDS = 2000  # those marked longest ago are dropped beyond this
 FIELDS = {"question": str, "answer": str, "quote": str, "source": str, "page": int,
           "needs_check": bool, "text": str, "corrected": bool}
 TIMES = ("start", "end")  # of a transcript part
@@ -22,12 +26,15 @@ _lock = threading.RLock()  # requests run at the same time, and each change rewr
 
 
 def load():
-    """[{"card": card, "right": in a row, "page_text": hash}], oldest first."""
+    """[{"card": card, "right": in a row, "due": date, "page_text": hash}], marked longest ago
+    first. Cards saved before there were due dates have none, and are due."""
     try:
         saved = json.loads((DATA / "weak_cards.json").read_text(encoding="utf-8"))["cards"]
         if not all(isinstance(entry["card"]["source"], str) and isinstance(entry["right"], int)
                    for entry in saved):
             raise TypeError
+        for entry in saved:
+            _due(entry)
         return saved
     except FileNotFoundError:
         return []
@@ -35,6 +42,10 @@ def load():
         # Carrying on would overwrite it with the next change and lose what it holds.
         raise ValueError("The missed cards could not be read: weak_cards.json in the data folder "
                          "is damaged.") from None
+
+
+def _due(entry):
+    return date.fromisoformat(entry["due"]) if "due" in entry else date.min
 
 
 def _save(saved):
@@ -64,9 +75,9 @@ def _key(card):
 
 
 def mark(card, right, passages):
-    """Record that a card was got right or missed. Returns how often in a row it has been got
-    right since it was missed (0 just after a miss), or None if it is not a weak card.
-    passages are those of the card's file."""
+    """Record that a card was got right or missed. Returns {"weak": how often in a row it has been
+    got right since it was missed (0 just after a miss), or None if it is not weak,
+    "days": until it is due again, or None if it is weak}. passages are those of the card's file."""
     if not (isinstance(card, dict) and type(right) is bool
             and all(type(card.get(name)) is kind for name, kind in FIELDS.items())):
         raise TypeError
@@ -75,27 +86,45 @@ def mark(card, right, passages):
     if not any(card["text"] in _shown_as(p) for p in passages
                if p["source"] == card["source"] and p["page"] == card["page"]):
         raise ValueError("That page's text has changed, so the card was not saved.")
+    said = page_text(passages, kept["source"], kept["page"])
+    today = date.today()
     with _lock:
         saved = load()
         old = next((entry for entry in saved if _key(entry["card"]) == _key(kept)), None)
-        if right and not old:
-            return None
-        streak = old["right"] + 1 if right else 0
-        rest = [entry for entry in saved if entry is not old]
-        if streak >= RIGHT_TO_DROP:
-            _save(rest)
-            return None
-        _save(rest + [{"card": kept, "right": streak,
-                       "page_text": page_text(passages, kept["source"], kept["page"])}])
-    return streak
+        # Right again before it is due: going through a deck twice must not put a card further off.
+        if (right and old and old["right"] >= RIGHT_TO_SPACE and old["page_text"] == said
+                and _due(old) > today):
+            return {"weak": None, "days": (_due(old) - today).days}
+        if not right:
+            streak = 0
+        else:  # a card never missed is known already, so it starts at the second gap
+            streak = old["right"] + 1 if old else RIGHT_TO_SPACE + 1
+        spaced = streak >= RIGHT_TO_SPACE
+        days = GAPS[min(streak - RIGHT_TO_SPACE, len(GAPS) - 1)] if spaced else 0
+        _save([entry for entry in saved if entry is not old]
+              + [{"card": kept, "right": streak, "due": (today + timedelta(days)).isoformat(),
+                  "page_text": said}])
+    return {"weak": None, "days": days} if spaced else {"weak": streak, "days": None}
 
 
 def listed(passages, wanted):
-    """The missed cards of the wanted (source, page) pairs whose pages are unchanged."""
-    return [dict(entry["card"], weak=entry["right"]) for entry in load()
-            if (entry["card"]["source"], entry["card"]["page"]) in wanted
-            and entry["page_text"] == page_text(passages, entry["card"]["source"],
-                                                entry["card"]["page"])]
+    """The saved cards of the wanted (source, page) pairs whose pages are unchanged, as
+    (due, later): missed cards first among those due, and the rest soonest first. A card that
+    is not weak has review set, and one that is not yet due also the days until it is."""
+    today = date.today()
+    due, later = [], []
+    for entry in sorted(load(), key=lambda e: (e["right"] >= RIGHT_TO_SPACE, _due(e))):
+        source, page = entry["card"]["source"], entry["card"]["page"]
+        if (source, page) not in wanted or entry["page_text"] != page_text(passages, source, page):
+            continue
+        card = dict(entry["card"])
+        if entry["right"] < RIGHT_TO_SPACE:
+            due.append(dict(card, weak=entry["right"]))
+        elif _due(entry) <= today:
+            due.append(dict(card, review=True))
+        else:
+            later.append(dict(card, review=True, days=(_due(entry) - today).days))
+    return due, later
 
 
 def forget(source):
