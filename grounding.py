@@ -409,6 +409,91 @@ def negated(claim, question, passage):
     return len(parts) < 2 or not all(_agrees(part, passage) for part in parts)
 
 
+# A "no" in these says how much, not that something is untrue.
+AMOUNT = re.compile(r"\bno\s+(?:more|less|fewer|longer|later|earlier|sooner|further)\b", re.I)
+IF_THEN = re.compile(r"(?<!only )\bif\b(?!\s+and\s+only)\s+(.+?)(?:,\s*then\s+|,\s+|\s+then\s+)(.+)", re.I)
+ASKED_IF = re.compile(r"^(?:[^,?]*,\s*)?\W*if\s+(.+?),\s+(?:what|is|are|can|does|do|will|must)\b", re.I)
+# "Not necessarily", "we cannot conclude": neither says that the opposite holds.
+UNDECIDED = re.compile(r"(?:\bnot\b|n['\u2019]t\b)[^,.;]{0,20}\b(?:necessarily|always|conclude|say|tell|determine|"
+                       r"know|imply|mean)\b", re.I)
+
+
+def _sentences(passage):
+    return re.split(r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*[-\u2022*\u25a0])", passage)
+
+
+def _spoken(text):
+    """The words of a sentence in order, with "isn't" and "cannot" opened up."""
+    text = re.sub(r"n['\u2019]t\b", " not", re.sub(r"(?i)\bcannot\b", "can not", text))
+    return re.findall(r"\w+", text.casefold())
+
+
+def _not_dropped(claim, passage):
+    """True if the answer is a sentence of the passage, or a run of one, except for where
+    "not" stands: left out, put in, or moved."""
+    said = _spoken(re.sub(r"(?i)^\W*(?:yes|no)\s*[,.:;!]", "", claim))
+    def without(words):
+        return [w for w in words if w not in ("not", "never", "no")]
+    def holds(words, run):
+        return f" {' '.join(run)} " in f" {' '.join(words)} "
+    if len(without(said)) < 5:
+        return False
+    sentences = [_spoken(s) for s in _sentences(passage)]
+    return (not any(holds(words, said) for words in sentences)
+            and any(holds(without(words), without(said)) for words in sentences))
+
+
+def _share_of(one, other):
+    one, other = set(stems(one)), set(stems(other))
+    return len(one & other) / min(len(one), len(other)) if one and other else 0
+
+
+def _turned_condition(claim, question, passage):
+    """True if the answer and the passage join the same two things by "if", and the answer's
+    "not"s fit neither the passage's sentence nor its contrapositive. The "if" may be the
+    question's: "If A, what follows?" answered with B."""
+    def denies(text):
+        return bool(NEGATION.search(AMOUNT.sub(" ", IDIOM.sub(" ", text))))
+
+    given = next((found for s in _sentences(claim) if (found := IF_THEN.search(s))), None)
+    if given:
+        first, then = given.groups()
+    elif asked := ASKED_IF.match(question):
+        first, then = asked[1], claim
+    else:
+        return False
+    if UNDECIDED.search(then):
+        return False
+    mine = denies(first), denies(then)
+    against = False
+    for sentence in _sentences(passage):
+        found = IF_THEN.search(" ".join(sentence.split()))
+        if not found or UNDECIDED.search(found[2]):
+            continue
+        cause, effect = found.groups()
+        straight = min(_share_of(first, cause), _share_of(then, effect))
+        turned = min(_share_of(first, effect), _share_of(then, cause))
+        if max(straight, turned) < 0.5:
+            continue
+        fits = ((denies(cause), denies(effect)) if straight >= turned
+                else (not denies(effect), not denies(cause)))
+        if mine == fits:
+            return False
+        against = True
+    return against
+
+
+def misplaced_not(claim, question, passage, searched):
+    """True if a "not" of the notes was dropped, added or moved in the answer. searched is all
+    the text searched: the "if ... then" rule may be on another page than the words copied."""
+    # "Must X be Y?" "Yes, X is not necessarily Y."
+    if (AGREES.match(claim) and re.search(r"(?i)\bnot\s+(?:necessarily|always)\b", claim)
+            and re.search(r"(?i)^\W*must\b|\b(?:necessarily|always)\b", question)
+            and not NEGATION.search(question)):
+        return True
+    return _not_dropped(claim, passage) or _turned_condition(claim, question, searched)
+
+
 def in_column(number, word, claim, question, passage):
     """True if a table gives the number under a column headed by the word, in the one row
     whose name both the question and the claim hold: "8" under "Seats" in the row "B2".
@@ -1895,6 +1980,10 @@ def _compare(answer, question, results, typed):
     return claim, new, needed, made_up, passage, pictured(claim, question, passage, results), renamed
 
 
+def _all(results):
+    return "\n\n".join(p["text"] for _, p in results)
+
+
 def _share(new, needed, passage):
     """(whether the passage holds every word it must, share of the new words it holds)."""
     words = set(stems(passage["text"]))
@@ -1927,6 +2016,7 @@ def support(answer, question, results, typed=None, beside=True):
     # A sum put into words excuses the words and numbers the signs stand for, and no more.
     summed = formula(claim, question, printed(passage))
     if (negated(claim, question, passage["text"])
+            or misplaced_not(claim, question, passage["text"], _all(results))
             or not summed and misplaced_number(claim, question, passage["text"])
             or not_a_length(_claim(answer), question, passage["text"])
             or other_limit(claim, question, passage["text"])
@@ -2019,7 +2109,8 @@ def unbacked(answer, question, results, typed=None):
     if not complete:
         reasons.append("carried")
     if complete and not made_up and not seen and not renamed and share >= MIN_SUPPORT:
-        if negated(claim, question, passage["text"]) or turned_extreme(claim, passage["text"]):
+        if (negated(claim, question, passage["text"]) or misplaced_not(claim, question, passage["text"], _all(results))
+                or turned_extreme(claim, passage["text"])):
             reasons.append("not")
         if (misplaced_number(claim, question, passage["text"])
                 or not_a_length(_claim(answer), question, passage["text"])

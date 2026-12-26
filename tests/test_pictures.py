@@ -1,5 +1,7 @@
 """Checks for reading page pictures, with no model. Run: python -m unittest discover tests"""
 import contextlib
+import io
+import http.client
 import sys
 import tempfile
 import unittest
@@ -112,6 +114,28 @@ class ReadPictures(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(self.read_pages(Path(folder), reply), [1, 2, 3, 5, 6])
         self.assertEqual(calls, [1, 2, 3, 4, 5, 6, 2, 4])
+
+    def test_a_reply_cut_off_part_way_only_loses_that_page(self):
+        calls = []
+
+        def reply(model, page):
+            calls.append(page)
+            if page == 2:
+                raise pictures.CutOff("cut off")
+            return FIRST
+
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(self.read_pages(Path(folder), reply), [1, 3, 4, 5, 6])
+        self.assertEqual(calls, [1, 2, 3, 4, 5, 6, 2])
+
+    def test_a_cut_off_reply_is_reported_as_one(self):
+        for body in (http.client.IncompleteRead(b'{"mess'), None):
+            response = io.BytesIO(b'{"message": {"cont')
+            if body:
+                response.read = mock.Mock(side_effect=body)
+            with mock.patch.object(pictures.urllib.request, "urlopen", return_value=response):
+                with self.assertRaises(pictures.CutOff):
+                    pictures.call("/api/chat", {})
 
     def test_reading_stops_when_page_after_page_hangs(self):
         calls = []
