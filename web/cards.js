@@ -122,16 +122,19 @@ async function checkDay() {
     const { cards, later } = await savedCards();
     if (run !== deck.run || scope !== quizScope() || deck.marking) return;
     const held = new Map(deck.cards.map((card) => [cardKey(card), card]));
-    const due = cards.filter((card) => {
+    const due = cards.flatMap((card) => {
       const old = held.get(cardKey(card));
-      if (old?.days !== undefined) delete old.days;  // shown early before, and due now
-      if (old && card.review) old.review = true;
-      return !old;
+      if (!old) return [card];
+      // Held already: it has become due if it was shown early, or was marked in this window.
+      const became = card.review && (!old.review || old.days !== undefined);
+      if (old.days !== undefined) delete old.days;
+      if (card.review) old.review = true;
+      return became ? [old] : [];
     });
     deck.day = day;
     deck.later = later.filter((card) => !held.has(cardKey(card)));
     if (!due.length) return drawCards();
-    deck.cards.unshift(...due);
+    deck.cards = [...due, ...deck.cards.filter((card) => !due.includes(card))];
     deck.from = 0;
     cardsStatus(due.length === 1 ? "1 more card is due today." : `${due.length} more cards are due today.`);
     showCard(0);
@@ -250,7 +253,9 @@ function checkCards() {
 // A corrected page's card was made from its old text; the page may be tried again.
 function forgetCards(source, page) {
   const same = (s, p) => s === source && p === page;
-  if (!deck.used.some(([s, p]) => same(s, p))) return;
+  // A second pass takes a page out of used before it gets to it, so the cards are looked at too.
+  const carded = [...deck.cards, ...deck.later].map((card) => [card.source, card.page]);
+  if (![...deck.used, ...carded].some(([s, p]) => same(s, p))) return;
   deck.used = deck.used.filter(([s, p]) => !same(s, p));
   const kept = deck.cards.filter((card) => !same(card.source, card.page));
   const lost = kept.length < deck.cards.length;

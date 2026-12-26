@@ -176,5 +176,46 @@ class Order(unittest.TestCase):
         self.assertEqual(self.shown([{}], 2, missed=[0]), [0, 0, 0])
 
 
+@unittest.skipUnless(NODE, "Node is not installed")
+class Deck(unittest.TestCase):
+    def run_cards(self, steps):
+        """What steps gives back, run against web/cards.js with the page and server stood in for."""
+        script = (
+            "const vm = require('vm'), fs = require('fs');"
+            "const node = { addEventListener() {}, setAttribute() {}, replaceChildren(...all) {"
+            "  this.said = all[0]; } };"
+            "const nodes = {};"
+            "const context = { $: (id) => nodes[id] ??= { ...node }, window: node, document: node,"
+            "  panelMode: '', subjectId: '', tickedSources: () => [], currentScope: () => null,"
+            "  quizScope: () => 'all', inUse: () => true };"
+            "vm.createContext(context);"
+            f"vm.runInContext(fs.readFileSync({json.dumps(str(ROOT / 'web' / 'cards.js'))}, 'utf8'), context);"
+            f"vm.runInContext({json.dumps(f'(async () => {{ {steps} }})()')}, context)"
+            ".then((out) => process.stdout.write(JSON.stringify(out)));")
+        return json.loads(subprocess.run([NODE, "-e", script], capture_output=True, check=True,
+                                         encoding="utf-8").stdout)
+
+    def test_a_corrected_page_loses_its_card_before_the_second_pass_reaches_it(self):
+        self.assertEqual(self.run_cards(
+            "Object.assign(deck, { scope: 'all', used: [], cards: [{ source: 'a', page: 1 }],"
+            "  later: [{ source: 'a', page: 1 }, { source: 'b', page: 1 }] });"
+            "forgetCards('a', 1);"
+            "return [deck.cards.length, deck.later.map((card) => card.source)];"), [0, ["b"]])
+
+    def test_cards_held_that_become_due_go_to_the_front_and_are_counted(self):
+        # In the deck: one never due, one due all along, one marked here and one shown early.
+        out = self.run_cards(
+            "const card = (question, more) => ({ source: 'a', page: 1, question, ...more });"
+            "Object.assign(deck, { scope: 'all', day: 'yesterday', at: 1, cards: [card('new'),"
+            "  card('waiting', { review: true }), card('marked'), card('early', { review: true, days: 1 })] });"
+            "api = async () => ({ later: [], cards: ['waiting', 'marked', 'early']"
+            "  .map((q) => card(q, { review: true })) });"
+            "await checkDay();"
+            "return [deck.cards.map((c) => c.question), deck.at, $('cards-status').said,"
+            "  deck.cards.some((c) => 'days' in c)];")
+        self.assertEqual(out, [["marked", "early", "new", "waiting"], 0,
+                               "2 more cards are due today.", False])
+
+
 if __name__ == "__main__":
     unittest.main()
