@@ -40,21 +40,29 @@ except Exception as error:
 """
 LIST = "To check.md"  # the list the converter's inbox.py writes, over any file of that name
 LIST_STARTS = "# To check when convenient"  # how its own list begins
-# Runs the watcher and ends it, with its helpers, when the app's end of the pipe closes, so it
-# does not keep converting after an app that was killed and could not stop it.
+# Runs the watcher and ends it, with its helpers, when the app's end of the pipe closes: to stop
+# watching, and also when the app was killed and could not. It exits only after the watcher has.
 GUARD = """
 import os, signal, subprocess, sys, threading
 watcher = subprocess.Popen([sys.executable, *sys.argv[1:]], stdin=subprocess.DEVNULL)
+if os.name != "nt":
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)  # for this one to outlast its own group
+ending = threading.Event()
 def end_with_the_app():
     while os.read(0, 1024):
         pass
+    ending.set()
     if os.name == "nt":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(os.getpid())], capture_output=True,
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(watcher.pid)], capture_output=True,
                        creationflags=subprocess.CREATE_NO_WINDOW)
     else:
         os.killpg(0, signal.SIGTERM)
-threading.Thread(target=end_with_the_app, daemon=True).start()
-sys.exit(watcher.wait())
+end = threading.Thread(target=end_with_the_app, daemon=True)
+end.start()
+code = watcher.wait()
+if ending.is_set():
+    end.join()
+sys.exit(code)
 """
 
 _watch = {"process": None, "folder": None, "gpu": False}
@@ -245,21 +253,17 @@ def _stop():
     process, _watch["process"] = _watch["process"], None
     if process is None:
         return
-    if process.poll() is not None:
-        process.stdin.close()
-        return
-    # A conversion runs helper processes, which have to end with the watcher.
-    with contextlib.suppress(OSError):
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)],
-                           capture_output=True, creationflags=NO_WINDOW)
-        else:
-            os.killpg(process.pid, signal.SIGTERM)
+    process.stdin.close()  # GUARD then ends the watcher and its helpers
     try:
         process.wait(timeout=10)
     except subprocess.TimeoutExpired:
-        process.kill()
-    process.stdin.close()
+        with contextlib.suppress(OSError):
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                               capture_output=True, creationflags=NO_WINDOW)
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+        process.wait(timeout=10)
 
 
 def stop_watch():
