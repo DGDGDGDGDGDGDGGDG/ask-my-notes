@@ -28,6 +28,7 @@
 - `ollama_service.py`: Run Ollama only while it is needed, without stopping it under another program.
 - `pdfdoc.py`: The few PDF jobs the converter's output does not cover, done with pypdfium2: whether a file can be opened, how many pages it has, and a picture of a page.
 - `pictures.py`: Read text from page pictures with two local models that can see images.
+- `power.py`: Battery saver: whether Windows says the computer is on battery, and the setting. What it holds back is in `server.rest`, `server.load_models`, `server.list_notes`, `switch.request_options` and `converter.hold`.
 - `practice.py`: Flashcards the student marked, kept in data/weak_cards.json with the day each is due again, so that they can be practised later without the model. A missed card is due at once; a known one after growing gaps. Past the 2,000 cap, missed cards are kept longest. web/cards.js reloads due cards when the date changes, and goes over carded pages again with their earlier questions so the model writes different ones.
 - `quiz.py`: Quiz mode: ask the student a question taken from their notes.
 - `record.py`: Records the sound this computer plays, in a process of its own (recordings.py starts it).

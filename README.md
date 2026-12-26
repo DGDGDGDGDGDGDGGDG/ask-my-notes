@@ -489,6 +489,12 @@ app loads none until you turn it on again (the choice is remembered). Answers, q
 flashcards and study guides then say the model is off. Find in notes and Important dates still
 work. Files can still be added, except those with pictures that a model has to read.
 
+**Battery saver** (shown on a laptop, on unless you turn it off) acts only while on battery: no
+model is loaded as the app opens, a model is freed after 2 minutes without use instead of an hour,
+new transcripts are not checked for misheard words until you plug in (opening "Pages to check"
+still does), and the watched folder pauses. Everything you ask for works as usual; the first
+question after a pause takes longer while the model loads.
+
 ### The converter
 
 The **Converter** button controls the converter from the app:
