@@ -49,22 +49,24 @@
       <button id="subject-delete" class="icon danger" type="button" aria-label="Delete subject" title="Delete subject" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
       <button id="subject-new" type="button">+ New subject</button>
     </div>
-    <button id="model-switch" type="button" role="switch" aria-checked="true" hidden></button>
-    <button id="converter-button" type="button" title="Settings and tools of the file converter">Converter</button>
-    <button id="exam-mode-button" type="button" title="Remove the language models before an exam" hidden>Exam mode</button>
-    <button id="theme" class="icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" class="to-light"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1 1M17 17l1 1M18 6l-1 1M7 17l-1 1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="to-dark"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg></button>
-    <div id="studio">
-      <button id="studio-button" class="primary" type="button" aria-expanded="false" aria-controls="studio-menu">Studio</button>
-      <div id="studio-menu" role="group" aria-label="Studio" hidden>
-        <button id="quiz" type="button" aria-current="false" title="Get a question from the ticked notes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.7 2.2c-.9.5-1.3 1-1.3 2M12 16.8v.1"/></svg>Quiz</button>
-        <button id="cards-button" type="button" aria-current="false" title="Cards made from the ticked notes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="13" height="11" rx="2"/><path d="M7.5 5h11a2 2 0 0 1 2 2v9"/></svg>Flashcards</button>
-        <button id="guide-button" type="button" aria-current="false" title="Checked lines from the ticked notes, by section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.5 4.5 4 5v13c3.5-.5 6 0 8 1.5 2-1.5 4.5-2 8-1.5V5c-3.5-.5-6 0-8 1.5zM12 6.5v13"/></svg>Study guide</button>
-        <button id="sheet-button" type="button" title="Definitions, formulas and lists to print on A4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3h13v18h-13zM12 3v18M8 7h1.5M8 11h1.5M8 15h1.5M14.5 7H16M14.5 11H16"/></svg>Cheat sheet</button>
-        <hr>
-        <button id="dates-button" type="button" aria-current="false" title="Deadlines, quizzes and exams written in your sources"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>Important dates</button>
-        <button id="notes-button" type="button" aria-current="false" title="Answers you saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6zM14 3.5V8h5M9 12.5h7M9 16h5"/></svg>Notes</button>
-        <button id="saved-button" type="button" aria-current="false" title="Past questions and answers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Saved questions</button>
-        <button id="reports-button" type="button" aria-current="false" title="Answers you reported as wrong"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg>Wrong answers</button>
+    <div id="top-tools">
+      <button id="model-switch" type="button" role="switch" aria-checked="true" hidden></button>
+      <button id="converter-button" type="button" title="Settings and tools of the file converter">Converter</button>
+      <button id="exam-mode-button" type="button" title="Remove the language models before an exam" hidden>Exam mode</button>
+      <button id="theme" class="icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" class="to-light"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1 1M17 17l1 1M18 6l-1 1M7 17l-1 1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="to-dark"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg></button>
+      <div id="studio">
+        <button id="studio-button" class="primary" type="button" aria-expanded="false" aria-controls="studio-menu">Studio</button>
+        <div id="studio-menu" role="group" aria-label="Studio" hidden>
+          <button id="quiz" type="button" aria-current="false" title="Get a question from the ticked notes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.7 2.2c-.9.5-1.3 1-1.3 2M12 16.8v.1"/></svg>Quiz</button>
+          <button id="cards-button" type="button" aria-current="false" title="Cards made from the ticked notes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="13" height="11" rx="2"/><path d="M7.5 5h11a2 2 0 0 1 2 2v9"/></svg>Flashcards</button>
+          <button id="guide-button" type="button" aria-current="false" title="Checked lines from the ticked notes, by section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.5 4.5 4 5v13c3.5-.5 6 0 8 1.5 2-1.5 4.5-2 8-1.5V5c-3.5-.5-6 0-8 1.5zM12 6.5v13"/></svg>Study guide</button>
+          <button id="sheet-button" type="button" title="Definitions, formulas and lists to print on A4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3h13v18h-13zM12 3v18M8 7h1.5M8 11h1.5M8 15h1.5M14.5 7H16M14.5 11H16"/></svg>Cheat sheet</button>
+          <hr>
+          <button id="dates-button" type="button" aria-current="false" title="Deadlines, quizzes and exams written in your sources"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>Important dates</button>
+          <button id="notes-button" type="button" aria-current="false" title="Answers you saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6zM14 3.5V8h5M9 12.5h7M9 16h5"/></svg>Notes</button>
+          <button id="saved-button" type="button" aria-current="false" title="Past questions and answers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Saved questions</button>
+          <button id="reports-button" type="button" aria-current="false" title="Answers you reported as wrong"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg>Wrong answers</button>
+        </div>
       </div>
     </div>
   </header>
