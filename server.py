@@ -462,17 +462,19 @@ def card(sources, used, scope=None, subject=None):
 
 
 def weak_cards(sources, scope=None, subject=None):
-    """The missed flashcards that fit what is chosen now. No model is used."""
+    """The saved flashcards that fit what is chosen now: those due, and those for a later day.
+    No model is used."""
     with corrections.lock:
         sources = in_subject(sources, subject)
         scope, _, empty, _ = scoped(sources, scope)
         if empty:
-            return {"cards": []}
+            return {"cards": [], "later": []}
         added = notes()
         passages = [p for name in sources if name in added for p in added[name][1]]
         chosen = scope.apply(passages, catalog(added)) if scope else passages
-        cards = practice.listed(passages, {(p["source"], p["page"]) for p in chosen})
-    return {"cards": [flag_unsure(item) for item in cards]}
+        due, later = practice.listed(passages, {(p["source"], p["page"]) for p in chosen})
+    return {"cards": [flag_unsure(item) for item in due],
+            "later": [flag_unsure(item) for item in later]}
 
 
 def mark_card(card, right):
@@ -481,7 +483,7 @@ def mark_card(card, right):
         added = notes().get(card.get("source")) if isinstance(card, dict) else None
         if not added:
             raise ValueError("That file is no longer in your notes.")
-        return {"weak": practice.mark(card, right, added[1])}
+        return practice.mark(card, right, added[1])
 
 
 def cheat_sheet(sources, scope=None, subject=None):

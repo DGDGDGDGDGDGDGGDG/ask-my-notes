@@ -45,8 +45,14 @@ Flashcards, in the Studio menu, are questions from the ticked and filtered pages
 check as quiz questions, each with its page. A page that fails the check gives no card. They are
 made one page at a time, ten in a go, and can be stopped. Turn a card and mark it **Got it** or
 **Missed it**: a missed card comes back after two other cards, and after seven once you get it
-right; get it right twice in a row and it takes its normal turn again. Missed cards are kept on
-this computer and open the deck next time, without the model, while their page is unchanged. **Save for Anki** saves the cards made
+right; get it right twice in a row and it takes its normal turn again.
+
+The cards you mark are kept on this computer and come back over the days. A missed card is due
+at once. Once you have got it right twice in a row it is due the next day, then after 3, 7, 16, 35
+and 90 days, each time you get it right on or after that day; a card never missed starts at 3 days,
+and a miss starts a card again. Due cards open the deck, without the model, while their page is
+unchanged. **Show cards not due yet** brings the others into the deck early. **Save for Anki** saves
+the cards made
 so far as `flashcards.txt`; in Anki, choose File, then Import. The cards go to a deck called Ask My
 Notes, and importing a card again (same file, page and question) updates it. Your own cards are
 left alone, even where the question is the same.

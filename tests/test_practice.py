@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -35,27 +36,70 @@ class Missed(Notes):
                 "corrected": False}
 
     def weak(self, sources=("a.pdf", "b.pdf"), scope=None):
-        return [(c["source"], c["page"], c["weak"])
+        return [(c["source"], c["page"], c.get("weak"))
                 for c in server.weak_cards(list(sources), scope)["cards"]]
 
     def test_a_missed_card_stays_until_got_right_twice_in_a_row(self):
         card = self.card()
-        self.assertIsNone(server.mark_card(card, True)["weak"])  # never missed: nothing kept
-        self.assertEqual(self.weak(), [])
         self.assertEqual(server.mark_card(card, False)["weak"], 0)
         self.assertEqual(server.mark_card(card, True)["weak"], 1)
         self.assertEqual(server.mark_card(card, False)["weak"], 0)  # the count starts again
         self.assertEqual(server.mark_card(card, True)["weak"], 1)
         self.assertEqual(self.weak(), [("a.pdf", 1, 1)])
-        self.assertIsNone(server.mark_card(card, True)["weak"])
-        self.assertEqual(self.weak(), [])
+        self.assertEqual(server.mark_card(card, True), {"weak": None, "days": 1})
+        self.assertEqual(self.weak(), [])  # due tomorrow
+
+    def on(self, day):
+        """Act as if it is this many days from now."""
+        fake = mock.Mock(wraps=date, min=date.min)
+        fake.today.return_value = date.today() + timedelta(day)
+        return mock.patch.object(practice, "date", fake)
+
+    def due_and_later(self):
+        reply = server.weak_cards(["a.pdf", "b.pdf"])
+        return ([c["page"] for c in reply["cards"]],
+                [(c["page"], c["days"]) for c in reply["later"]])
+
+    def test_a_known_card_comes_back_after_longer_gaps(self):
+        card = self.card()
+        self.assertEqual(server.mark_card(card, True), {"weak": None, "days": 3})
+        self.assertEqual(self.due_and_later(), ([], [(1, 3)]))
+        day = 0
+        for wait, next_gap in ((3, 7), (7, 16), (16, 35), (35, 90), (90, 90)):
+            day += wait
+            with self.on(day):
+                self.assertEqual(self.due_and_later(), ([1], []))
+                self.assertEqual(server.mark_card(card, True)["days"], next_gap)
+
+    def test_right_before_it_is_due_changes_nothing_and_a_miss_starts_again(self):
+        card = self.card()
+        server.mark_card(card, True)
+        with self.on(1):
+            self.assertEqual(server.mark_card(card, True)["days"], 2)
+        with self.on(3):
+            self.assertEqual(server.mark_card(card, True)["days"], 7)
+            self.assertEqual(server.mark_card(card, False), {"weak": 0, "days": None})
+            self.assertEqual(self.due_and_later(), ([1], []))
+            server.mark_card(card, True)
+            self.assertEqual(server.mark_card(card, True)["days"], 1)
+
+    def test_missed_cards_come_first_and_cards_saved_without_a_date_are_due(self):
+        server.mark_card(self.card("a.pdf", 2), True)
+        server.mark_card(self.card("a.pdf", 1), False)
+        path = self.data / "weak_cards.json"
+        saved = json.loads(path.read_text(encoding="utf-8"))["cards"]
+        for entry in saved:
+            del entry["due"]  # as written by the version before
+        path.write_text(json.dumps({"cards": saved}), encoding="utf-8")
+        self.assertEqual(self.due_and_later(), ([1, 2], []))
+        self.assertEqual(self.weak(), [("a.pdf", 1, 0), ("a.pdf", 2, None)])
 
     def test_a_card_made_with_a_kind_filter_on_can_be_marked(self):
         mixed = {"source": "a.pdf", "page": 1, "text": "Printed words.\nWords in a picture.",
                  "lines": [1, 2], "kinds": [[1, 1, "text"], [2, 2, "picture"]]}
         for kind, shown in (("text", "Printed words."), ("picture", "Words in a picture.")):
             card = dict(self.card(), question=kind, text=shown, quote=shown)
-            self.assertEqual(practice.mark(card, False, [mixed]), 0, kind)
+            self.assertEqual(practice.mark(card, False, [mixed])["weak"], 0, kind)
         self.assertEqual(len(practice.load()), 2)
         with self.assertRaises(ValueError):
             practice.mark(dict(self.card(), text="Printed"), False, [mixed])
