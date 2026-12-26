@@ -27,6 +27,7 @@ from scope import catalog  # noqa: E402
 DATA = Path(__file__).parent / "data"
 OLLAMA = "http://127.0.0.1:11434/api/embed"
 EMBED_MODEL = "nomic-embed-text"
+EMBED_BATCH = 100  # texts sent to Ollama in one request
 TOP_K = 5  # how many passages to show
 PER_PAGE = 2  # most passages taken from one page
 FUSION = 60  # standard constant for combining rankings; larger evens out the ranks
@@ -35,6 +36,12 @@ REPEAT = 0.8  # a passage with this share of its words in a better-ranked one ad
 
 
 def embed(texts):
+    """A few at a time: Ollama refuses (Bad Request) a whole long file in one request."""
+    return [vector for start in range(0, len(texts), EMBED_BATCH)
+            for vector in _embed(texts[start:start + EMBED_BATCH])]
+
+
+def _embed(texts):
     switch.require()
     body = json.dumps({"model": EMBED_MODEL, "input": texts, **switch.request_options()}).encode()
     request = urllib.request.Request(OLLAMA, body, {"Content-Type": "application/json"})

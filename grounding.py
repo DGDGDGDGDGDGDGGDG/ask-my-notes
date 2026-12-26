@@ -1408,6 +1408,23 @@ def formula(claim, question, passage):
     return False
 
 
+# "P(X > 15)", "Pr(2 < X <= 5)": one event with numbers in it, and nothing else.
+EVENT = re.compile(r"(?:(?:the\s+)?(?:probability|answer)\s+is\s+)?"
+                   r"Pr?\s*\((?=[^()]*(?:[<>=\u2264\u2265]\s*-?\.?\d|\d\s*[<>\u2264\u2265]))[^()]*\)", re.I)
+ASKS_PROBABILITY = re.compile(r"\b(?:what(?:\s+is|['\u2019]s)|find|calculate|compute|determine|evaluate)\s+"
+                              r"(?:the\s+)?probability\b", re.I)
+# These ask how the probability is put, so the expression itself answers.
+ASKS_WORDING = re.compile(r"\b(?:notation|symbols?|writ\w*|express\w*|denot\w*|formula|equivalent|"
+                          r"used|needed|need\s+to|we\s+(?:need|compute|calculate|find))\b", re.I)
+
+
+def unvalued(claim, question):
+    """True if a probability is asked for and the answer only names the event: "P(X > 15)"."""
+    said = re.sub(r"\$|`|\\[()\[\]]", "", _claim(claim)).strip().rstrip(".").strip()
+    return bool(ASKS_PROBABILITY.search(question) and not ASKS_WORDING.search(question)
+                and EVENT.fullmatch(said))
+
+
 TIMES = {"s", "min", "h", "day", "week", "month", "year"}
 # "starts after 15 mins", "is in 2 hours": when something happens.
 AHEAD = re.compile(r"(?i)\b(?:is|are|be|starts?|starting|begins?|beginning|opens?|resumes?|arrives?|due|comes?|happens?)"
@@ -1818,6 +1835,8 @@ def support(answer, question, results, typed=None, beside=True):
     must also hold every one the answer uses. That is a check of its own: they are left out
     of the share, or finding them would hide other words that the passage lacks.
     """
+    if unvalued(answer, question):
+        return 0.0, None
     if bare(_claim(answer)):
         source = named(_claim(answer), question, results)
         return (1.0, source) if source else (0.0, None)
@@ -1886,12 +1905,14 @@ def unbacked(answer, question, results, typed=None):
 
     The spans are the answer's words that the passage checked does not hold, and numbers found
     in none of the passages. An unmarked word is not proven. Reasons: "words", "number",
-    "picture" (a number that only text read from a picture vouches for), "priority" (a priority such as "Could Have" that the page does not name), "bare" (a yes or no, or too short to check), "carried" (a word brought in from an earlier answer is missing), and, when the words are
+    "picture" (a number that only text read from a picture vouches for), "priority" (a priority such as "Could Have" that the page does not name), "bare" (a yes or no, or too short to check), "novalue" (a probability was asked for and only the event is named), "carried" (a word brought in from an earlier answer is missing), and, when the words are
     there, "not" (one says "not" and the other does not) or "pairing" (a number is put with
     a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
     question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
     different statements, or the other way round).
     """
+    if unvalued(answer, question):
+        return {"spans": [], "reasons": ["novalue"]}
     if bare(_claim(answer)):
         return {"spans": [], "reasons": ["bare"]}
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed)

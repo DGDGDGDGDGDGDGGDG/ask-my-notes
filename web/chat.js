@@ -61,6 +61,7 @@ const REASONS = {
     + "or the other way round.",
   second: "The words were found, but when asked again the model did not agree that the passage "
     + "gives this as the answer.",
+  novalue: "It names the probability asked for but does not give its value. Check the page for the number.",
   reference: "It is not clear what the question refers to. Ask again with the name in it.",
 };
 
