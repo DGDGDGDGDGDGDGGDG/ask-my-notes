@@ -26,6 +26,13 @@ class Unvalued(unittest.TestCase):
                          "What is the exact probability of more than 15 calls?"):
             self.assertEqual(unbacked("P(X > 15)", question, [(1.0, PAGE)])["reasons"], ["novalue"], question)
 
+    def test_saying_how_x_is_distributed_gives_no_value(self):
+        question = "What is the probability that there are more than 15 calls in an hour?"
+        for clause in (", where X ∼ Poisson(9).", ", where $X \\sim Poisson(9)$.", " where X follows a Poisson(9) distribution."):
+            answer = "The probability that some calls have to wait is P(X > 15)" + clause
+            self.assertTrue(unvalued(answer, question, PAGE["text"]), answer)
+        self.assertFalse(unvalued("It is P(X > 15), where X ∼ Poisson(9), which is 0.0487.", question, PAGE["text"]))
+
     def test_the_value_may_end_a_line_of_working(self):
         for text in ("P(X > 15) = 1 - P(X <= 15)\n= 1 - 0.9513\n= 0.0487", "P(X>15) is about 4.87%.",
                      "$P(X > 15)$, is 0.0487"):

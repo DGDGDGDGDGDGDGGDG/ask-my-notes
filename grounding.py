@@ -1,5 +1,6 @@
 """Check an answer against the passages it was supposedly taken from."""
 import re
+from difflib import SequenceMatcher
 
 # Common words that say nothing about whether a claim came from the notes.
 STOP = set("a an and are as at be because been being by can could do does for from has have how "
@@ -1431,12 +1432,17 @@ def _event_text(text):
     return re.sub(r"[^\S\n]", "", text).casefold().replace("pr(", "p(")
 
 
+# ", where X ~ Poisson(9)" after an event: it says what X is, and gives no value.
+DISTRIBUTED = re.compile(r",?\s*\b(?:where|with)\s+[A-Z]\s*(?:\u223c|~|\\sim\b|follows\b|has\b)\s*(?:an?\s+)?"
+                         r"[A-Za-z]+\s*(?:\([^()]*\))?(?:\s+distribution)?$")
+
+
 def unvalued(claim, question, page):
     """True if a probability is asked for, the answer only names the event, "P(X > 15)", and
     the cited page gives that event a value. With no value there, the event may be all the
     notes have, or what was asked for."""
     said = re.sub(r"\$|`|\*\*|\\[()\[\]]", "", _claim(claim)).strip().rstrip(".").strip()
-    event = EVENT.fullmatch(said)
+    event = EVENT.fullmatch(DISTRIBUTED.sub("", said))
     if not event or not ASKS_PROBABILITY.search(question) or ASKS_WORDING.search(question):
         return False
     # The event, then "= ... = 0.0487" on the same line or the next.
@@ -1762,9 +1768,34 @@ def _turned(claim, passage):
     return None
 
 
+# "E(aX + b) equals aE(X) + b": one equation, its "=" said as a word.
+SAID_EQUAL = re.compile(r"\W*(?P<left>.*?[^\s=])\s+(?P<word>equals|is equal to)\s+(?P<right>[^=]+?)[\s.]*")
+# Words that may stand before an equation on its line without changing what it says.
+LEADS_IN = r"(?:^|[.:]|\bthen\b|\bhence\b|\bthus\b|\bso\b|\bwe have\b)[ \t,]*"
+
+
+def _quoted_equation(claim, question, passage):
+    """Where "equals" stands in an answer that only reads out one equation of the passage, about
+    what the question names, or None. The line that holds it must give it outright: not as part
+    of a longer sum or chain, and with no "not", "if" or the like."""
+    said = SAID_EQUAL.fullmatch(claim)
+    if not said:
+        return None
+    exact = lambda text: r"[ \t]*".join(map(re.escape, re.sub(r"\s", "", text)))
+    if not re.search(rf"(?<![\w]){exact(said['left'])}(?![\w(])", question):
+        return None
+    equation = rf"(?i:{LEADS_IN})(?P<sum>{exact(said['left'])}[ \t]*=[ \t]*{exact(said['right'])})[ \t]*(?=$|[.;,](?:\s|$))"
+    for line in passage.split("\n"):
+        found = re.search(equation, line.strip())
+        if (found and not NEGATION.search(line) and not DOUBTED.search(line)
+                and not re.search(r"(?i)\b(?:if|when|only|unless|provided|suppose)\b", line)):
+            return said.span("word")
+    return None
+
+
 def _reworded(claim, question, passage):
     """The claim with blanks for wording that says nothing more than the passage does:
-    "but rather" (see _turned), and "people" in "6-7 people" where how big the groups are
+    "equals" for a "=" (see _quoted_equation), "but rather" (see _turned), and "people" in "6-7 people" where how big the groups are
     is asked and the page's one word on it is the line "Form groups of 6-7."; "lasts" and "takes"
     before a number where "how long" is asked; and
     "minutes" where the passage writes the same number with "mins". Numbers are still checked."""
@@ -1773,6 +1804,8 @@ def _reworded(claim, question, passage):
     for number in set(re.findall(r"(?<![\d.,])(\d+) +minutes\b", claim)):
         if re.search(rf"(?<![\d.,]){number} *mins\b", passage):
             claim = re.sub(rf"(?<![\d.,])({number} +)minutes\b", r"\1mins   ", claim)
+    if word := _quoted_equation(claim, question, passage):
+        claim = claim[:word[0]] + " " * (word[1] - word[0]) + claim[word[1]:]
     if turn := _turned(claim, passage):
         claim = claim[:turn[0]] + " " * (turn[1] - turn[0]) + claim[turn[1]:]
     formed = re.findall(r"(?im)^\W*(?:form|get into|work in) groups of (\d+(?:\s*[-\u2013]\s*\d+)?)\s*\.?$",
@@ -1792,6 +1825,19 @@ def _page(passage, results):
     """All that was found of the page a passage is on."""
     return "\n".join(p["text"] for _, p in results
                      if (p.get("source"), p.get("page")) == (passage.get("source"), passage.get("page")))
+
+
+# This many words in a row are taken from one place, not met by chance.
+COPIED = 6
+
+
+def _copied(claim, text):
+    """How many words in a row the answer shares with the text, or 0 for too few to tell where
+    it came from. An equals sign said as a word does not break the run."""
+    said = re.sub(r"(?i)^\W*(?:yes|no)\b[,.]?|\b(?:equals|is equal to)\b", " ", claim)
+    said, held = tokens(plain(said)), tokens(plain(text))
+    run = SequenceMatcher(None, said, held, autojunk=False).find_longest_match(0, len(said), 0, len(held))
+    return run.size if run.size >= COPIED else 0
 
 
 def _compare(answer, question, results, typed):
@@ -1829,12 +1875,15 @@ def _compare(answer, question, results, typed):
                 priorities(claim) <= priorities(passage["text"]),
                 counted <= figures(passage["text"]),
                 not pictured(claim, question, passage, results),
+                _copied(claim, passage["text"]),
                 len(new & words) / len(new),
                 len(asked & {w[:4] for w in words}))
 
     passage = max((p for _, p in results), key=score)
+    equation = _quoted_equation(claim, question, passage["text"])
     claim = _reworded(claim, question, passage["text"])
-    new = (new & set(stems(claim))) or new
+    # A read-out equation may have no word left to look for once "equals" is blanked.
+    new = new & set(stems(claim)) if equation else (new & set(stems(claim))) or new
     # A number with a unit must have that unit in this passage: the question or another
     # passage saying "30 ms" or "30 min" proves nothing about it.
     made_up |= {number for _, _, (number, _unit_name) in lacking(claim, passage["text"])}
@@ -1849,7 +1898,7 @@ def _compare(answer, question, results, typed):
 def _share(new, needed, passage):
     """(whether the passage holds every word it must, share of the new words it holds)."""
     words = set(stems(passage["text"]))
-    return needed <= words, len(new & words) / len(new)
+    return needed <= words, len(new & words) / len(new) if new else 1.0
 
 
 def support(answer, question, results, typed=None, beside=True):
