@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from quiz import acceptable, agrees, parse, usable
+from quiz import acceptable, agrees, parse, usable, vague
 from search import best
 
 PASSAGE = {"source": "a.pdf", "page": 1, "needs_check": False,
@@ -41,6 +41,26 @@ class Quiz(unittest.TestCase):
                                  ("What differs between the two meetings?", "one shows the software")):
             self.assertFalse(acceptable(question, answer, passage), question)
         self.assertTrue(acceptable("What is the second stage of a saga?", "the telling", passage))
+
+    def test_cards_that_say_what_they_mean_are_kept(self):
+        for question, answer in (
+                ("What is discussed at a sprint retrospective?", "How the team worked"),
+                ("What does a speaker convert electrical signals into?", "Sound"),
+                ("Where are alternative paths described?", "In the extensions"),
+                ("In test-driven development, what is the first step?", "Write a failing test"),
+                ("In a user story, what does the first part state?", "The role"),
+                ("What is the SI unit of time?", "The second"),
+                ("Which item does a stack remove first?", "The last one"),
+                ("What are the two types of requirement?", "Functional and non-functional")):
+            self.assertFalse(vague(question, answer), question)
+
+    def test_more_cards_that_only_point_are_vague(self):
+        for question, answer in (("Which meeting shows the software?", "The first meeting"),
+                                 ("Which is faster?", "The latter approach"),
+                                 ("What do the two methods share?", "a goal"),
+                                 ("What is the first step?", "planning"),
+                                 ("At the first meeting, what is shown?", "the software")):
+            self.assertTrue(vague(question, answer), question)
 
     def test_second_answer_must_say_the_same(self):
         answer = "A tale too long for one evening."

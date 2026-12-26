@@ -41,10 +41,17 @@ UNSEEN = re.compile(r"\b(passage|slide|page|above|below|shown|diagram|figure|pic
 ORDINAL = r"(?:first|second|third|fourth|other|last|next|former|latter)"
 UNNAMED = r"(?:approach|kind|meeting|method|option|part|stage|step|thing|type|way)"
 VAGUE = re.compile(rf"\b{ORDINAL} ones?\b|"
-                   rf"\bthe {ORDINAL} {UNNAMED}(?:e?s)?\b(?! (?:of|in|for|to|after|before|when)\b)|"
-                   rf"\bthe (?:two|three|four) {UNNAMED}(?:e?s)(?: described| mentioned| discussed)?\s*\?|"
-                   r"\b(?:mentioned|discussed|lecturer|speaker)\b|\bdescribed\s*\?", re.IGNORECASE)
-POINTER = re.compile(rf"\W*(?:the )?{ORDINAL}(?: ones?)?\W*", re.IGNORECASE)  # a whole answer
+                   rf"\bthe (?:two|three|four) {UNNAMED}(?:e?s)(?: described| mentioned| discussed)?"
+                   r"\s*(?:\?|share\b|differ\b|have in common\b|for\s*\?)", re.IGNORECASE)
+STEP = re.compile(rf"\bthe {ORDINAL} {UNNAMED}(?:e?s)?\b(?! (?:of|in|for|to|after|before|when)\b)",
+                  re.IGNORECASE)
+# "In test-driven development, what is the first step?" names its topic before the step.
+TOPIC_FIRST = re.compile(r"(?:in|for|during|under|at) (?!the (?:lecture|example|notes)\b)[^,]+,",
+                         re.IGNORECASE)
+# An order word as the whole answer is vague only if the question does not say what is counted:
+# "Which meeting?" answered "The first one", but not "The SI unit of time?" answered "The second".
+POINTER = re.compile(rf"\W*(?:the )?{ORDINAL}(?: ones?| {UNNAMED})?\W*", re.IGNORECASE)
+WHICH = re.compile(rf"\b(?:which|what) {UNNAMED}\b(?! of\b)|\bwhich (?:one )?is\b", re.IGNORECASE)
 PICTURE_TEXT = re.compile(r"\n*\[(Text read from the page picture|Links and notes|Part of this page)"
                           r".*?(?=\n+\[|\Z)", re.DOTALL)  # fragments make poor questions
 CLASSWORK = re.compile(r"\bactivity \d|\(\d+ ?mins?\)|\bbreak\b|learning outcomes|agenda|"
@@ -107,7 +114,9 @@ def question_backed(question, text):
 
 def vague(question, answer):
     """True if the question or the whole answer only points at something in the notes."""
-    return bool(VAGUE.search(question) or POINTER.fullmatch(answer))
+    topic = TOPIC_FIRST.match(question)
+    return bool(VAGUE.search(question) or STEP.search(topic.group() if topic else question)
+                or POINTER.fullmatch(answer) and WHICH.search(question))
 
 
 def acceptable(question, answer, passage):
