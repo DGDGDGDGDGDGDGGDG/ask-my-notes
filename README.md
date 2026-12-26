@@ -481,6 +481,15 @@ app loads none until you turn it on again (the choice is remembered). Answers, q
 flashcards and study guides then say the model is off. Find in notes and Important dates still
 work. Files can still be added, except those with pictures that a model has to read.
 
+### The converter
+
+The **Converter** button controls the converter from the app:
+
+- **Graphics card:** read scans and pictures on the graphics card (Windows, and the converter needs
+  `onnxruntime-directml`). Files already added are not read again.
+- **Convert a file now:** make Markdown from a file without adding it to your sources.
+- **Watched folder:** while on, convert every file put in a folder. It stops when the app closes.
+
 ### Settings
 
 | Setting | Effect |

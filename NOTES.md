@@ -8,6 +8,7 @@
 - `backfill.py`: Add page titles, sections, line numbers and kinds to notes saved before they were recorded.
 - `cheatsheet.py`: Cheat sheet: definitions, formulas and lists, quoted from the pages. No model is used.
 - `compare_readers.py`: Compare local picture-reading models on hard pages whose correct text you have typed out.
+- `converter.py`: The Converter dialog: the converter's graphics card setting, converting a file without adding it, and its watched folder.
 - `corrections.py`: The student's corrections to pages that were read wrongly.
 - `dates.py`: Important dates: deadlines, quizzes, exams and submissions written in the notes.
 - `evaluate.py`: Step 4: score search and answers against questions with known results.

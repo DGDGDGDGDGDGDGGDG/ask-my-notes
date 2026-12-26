@@ -28,6 +28,7 @@
   <script src="/reports.js" defer></script>
   <script src="/dates.js" defer></script>
   <script src="/model.js" defer></script>
+  <script src="/converter.js" defer></script>
   <script src="/checks.js" defer></script>
   <script src="/transcribing.js" defer></script>
   <script src="/watching.js" defer></script>
@@ -49,6 +50,7 @@
       <button id="subject-new" type="button">+ New subject</button>
     </div>
     <button id="model-switch" type="button" role="switch" aria-checked="true" hidden></button>
+    <button id="converter-button" type="button" title="Settings and tools of the file converter">Converter</button>
     <button id="exam-mode-button" type="button" title="Remove the language models before an exam" hidden>Exam mode</button>
     <button id="theme" class="icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" class="to-light"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1 1M17 17l1 1M18 6l-1 1M7 17l-1 1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="to-dark"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg></button>
     <div id="studio">
@@ -375,6 +377,25 @@
       <button id="exam-mode-leftover" type="button" hidden>Delete what is left</button>
       <button id="exam-mode-close" type="button">Close</button>
     </div>
+  </dialog>
+  <dialog id="converter" aria-labelledby="converter-title">
+    <h2 id="converter-title">Converter</h2>
+    <p id="converter-state" class="muted" role="status"></p>
+    <h3>Graphics card</h3>
+    <p><label><input id="converter-gpu" type="checkbox"> Use the graphics card to read scans and pictures</label></p>
+    <p id="converter-card" class="muted" role="status"></p>
+    <h3>Convert a file now</h3>
+    <p class="muted">Makes Markdown without adding the file to your sources. Questions wait until it is done.</p>
+    <p><label>Files <input id="converter-files" type="file" multiple
+      accept=".pdf,.docx,.doc,.odt,.rtf,.pptx,.ppt,.xlsx,.xlsm,.xls,.csv,.tsv,.png,.jpg,.jpeg,.gif,.tif,.tiff,.bmp,.webp,.html,.htm,.epub"></label></p>
+    <ul id="converter-results"></ul>
+    <h3>Watched folder</h3>
+    <p class="muted">While on, every file put in this folder is converted beside itself, and the places
+      to check are listed in "To check.md" there. It stops when the app closes.</p>
+    <p><label>Folder <input id="converter-folder" autocomplete="off" spellcheck="false"></label></p>
+    <p><button id="converter-watch" type="button"></button></p>
+    <p id="converter-error" class="check" role="alert"></p>
+    <div class="buttons"><button id="converter-close" type="button">Close</button></div>
   </dialog>
   <dialog id="confirm" aria-labelledby="confirm-title">
     <h2 id="confirm-title">Remove these notes?</h2>

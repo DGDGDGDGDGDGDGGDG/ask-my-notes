@@ -210,6 +210,9 @@ select, #name-input, #record-name, #watch-folder, #link-url {
 #preset-mode label { display: block; }
 #name-dialog .buttons { display: flex; justify-content: end; gap: 0.5rem; }
 #name-dialog form { display: block; }
+#converter h3 { margin-bottom: 0.25rem; }
+#converter-folder { width: 100%; box-sizing: border-box; }
+#converter .buttons { display: flex; justify-content: end; }
 
 button, .button {
   font: inherit;

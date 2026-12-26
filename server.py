@@ -24,6 +24,7 @@ ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
 import appwindow  # noqa: E402
 import cheatsheet  # noqa: E402
+import converter  # noqa: E402
 import corrections  # noqa: E402
 import dates  # noqa: E402
 import exam_job  # noqa: E402
@@ -70,7 +71,7 @@ MAX_MEDIA = 4 * 1024 * 1024 * 1024  # a long video lecture; written to disk as i
 HISTORY = DATA / "history.json"  # questions and answers, kept for revision
 MAX_HISTORY = 500  # oldest are dropped beyond this
 SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "find", "quiz", "anki", "practice", "cards", "guide", "sheet", "notebook",
-           "reports", "dates", "model",
+           "reports", "dates", "model", "converter",
            "checks",
            "transcribing", "watching", "linking", "recording", "sound", "studio", "exammode", "start")
 FILES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -196,6 +197,30 @@ def set_model(on):
         free_models()
         threading.Thread(target=finish_switching_off, daemon=True).start()
     return {"on": on}
+
+
+def change_converter(method, parts, query, body):
+    """Under /api/converter: see converter.py. Converting holds busy like adding a file, so the
+    app does not quit under it and only one large thing is worked on at a time."""
+    if method == "GET" and not parts:
+        return converter.view(DATA)
+    if method == "GET" and parts == ["card"]:
+        return converter.graphics_card()
+    if method == "POST" and parts == ["convert"]:
+        with busy:
+            return converter.convert(DATA, query["name"], body)
+    if method == "DELETE" and parts == ["watch"]:
+        converter.stop_watch()
+        return converter.view(DATA)
+    request = json.loads(body or b"{}")
+    request = request if isinstance(request, dict) else {}
+    if method == "PUT" and parts == ["gpu"]:
+        converter.set_gpu(DATA, request.get("on"))
+    elif method == "PUT" and parts == ["watch"]:
+        converter.start_watch(DATA, request.get("folder"))
+    else:
+        raise ValueError("The request could not be read.")
+    return converter.view(DATA)
 
 
 def stop_when_idle():
@@ -1396,6 +1421,16 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 <= length <= MAX_UPLOAD:
                     raise ValueError("The request could not be read.")
                 return self.send(200, change_subjects(method, parts[2:], self.rfile.read(length)))
+            if parts[:2] == ["api", "converter"]:
+                if method == "GET" and parts[2:] == ["file"]:
+                    name, markdown_text = converter.converted(DATA, query["id"])
+                    return self.send(200, markdown_text, "text/markdown; charset=utf-8", [
+                        ("Content-Disposition", f"attachment; filename*=UTF-8''{quote(name)}")])
+                length = int(self.headers.get("Content-Length", 0))
+                if not 0 <= length <= MAX_UPLOAD:
+                    return self.send(413, {"error": "That file is too large."})
+                return self.send(200, change_converter(method, parts[2:], query,
+                                                       self.rfile.read(length)))
             if parts[:2] == ["api", "watch"]:
                 if method == "PUT" and len(parts) == 2:
                     length = int(self.headers.get("Content-Length", 0))
@@ -1635,6 +1670,7 @@ def main(args):
     fetch.clear()  # and by a download that was cut off
     switch.on = switch.load(SETTINGS)
     switch.keep_alive = KEEP_LOADED
+    converter.apply(DATA)
     threading.Thread(target=stop_when_idle, daemon=True).start()
     threading.Thread(target=load_models, daemon=True).start()
     if show():
@@ -1650,6 +1686,7 @@ def main(args):
         pass
     finally:
         recordings.stop()
+        converter.stop_watch()
         fetch.clear()
         with contextlib.suppress(ValueError):
             jobs.stop()
