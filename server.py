@@ -440,10 +440,11 @@ def quiz(sources, asked, scope=None, subject=None):
     return noted(dict(item, scope_text=scope_text), warnings) if scope else item
 
 
-def card(sources, used, scope=None, subject=None):
+def card(sources, used, scope=None, subject=None, have=()):
     """One try at a flashcard, on one page not yet used: {"card": a checked question or None,
     "page": the page tried or None, "left": pages still untried}. One page at a time, so that
-    the browser can show progress and stop between pages."""
+    the browser can show progress and stop between pages. have is the cards there already are, as
+    (source, page, question, answer): a page asked again must give a different one."""
     with busy:
         sources = in_subject(sources, subject)
         scope, scope_text, empty, warnings = scoped(sources, scope)
@@ -454,7 +455,9 @@ def card(sources, used, scope=None, subject=None):
             index = load_index(sources, scope)
             pages = unused_pages(index[0], used)
             page = random.choice(pages) if pages else None
-            item = flag_unsure(next_question(index, used, page=page)) if page else None
+            item = flag_unsure(next_question(index, used, page=page, have=[
+                (question, answer) for source, number, question, answer in have
+                if (source, number) == page])) if page else None
         finally:
             engine["last_used"] = time.time()
     return noted({"card": item, "page": page, "left": max(len(pages) - 1, 0),
@@ -893,9 +896,13 @@ def read_request(path, body):
         if path == "/api/find":
             return (request,)
         if path in ("/api/quiz", "/api/card"):
-            return (names(request["sources"]),
-                    [(str(a[0]), int(a[1])) for a in request.get("asked", [])[-5000:]],
-                    request.get("scope"), subject_id(request))
+            asked = (names(request["sources"]),
+                     [(str(a[0]), int(a[1])) for a in request.get("asked", [])[-5000:]],
+                     request.get("scope"), subject_id(request))
+            if path == "/api/quiz":
+                return asked
+            return (*asked, [(str(a[0]), int(a[1]), str(a[2])[:400], str(a[3])[:500])
+                             for a in request.get("have", [])[-5000:]])
         if path == "/api/weak-cards":
             return names(request["sources"]), request.get("scope"), subject_id(request)
         if path == "/api/card-mark":

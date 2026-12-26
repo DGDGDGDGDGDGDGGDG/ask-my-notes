@@ -44,6 +44,7 @@ CLASSWORK = re.compile(r"\bactivity \d|\(\d+ ?mins?\)|\bbreak\b|learning outcome
 MIN_WORDS = 25  # shorter passages are mostly titles
 SAME_ANSWER = 0.7  # share of the drafted answer's words the second answer must also use
 TRIES = 8  # passages tried before giving up
+HAVE_SHOWN = 8  # earlier questions of a page shown to the model, so that the passage still fits
 
 
 def usable(passages):
@@ -129,11 +130,22 @@ def unused_pages(passages, asked):
     return sorted({(p["source"], p["page"]) for p in usable(passages)} - {tuple(a) for a in asked})
 
 
-def next_question(index, asked=(), rng=random, page=None):
+def words(text):
+    """A text without case, spacing or punctuation, to tell whether two are the same."""
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def repeats(question, answer, have):
+    """True if a question in have, a list of (question, answer), asks or answers the same."""
+    return any(words(question) == words(q) or set(stems(answer)) == set(stems(a)) for q, a in have)
+
+
+def next_question(index, asked=(), rng=random, page=None, have=()):
     """A checked question from pages not yet asked about, or None if none could be made.
 
     index is (passages, vectors); asked is a list of (source, page) already used. With page,
-    only that (source, page) is tried.
+    only that (source, page) is tried. have is the (question, answer) pairs already made from it, which
+    are not to be made again.
     """
     candidates = usable(index[0])
     used = {tuple(a) for a in asked}
@@ -142,8 +154,14 @@ def next_question(index, asked=(), rng=random, page=None):
     else:
         fresh = [p for p in candidates if (p["source"], p["page"]) not in used] or candidates
     for passage in rng.sample(fresh, min(TRIES, len(fresh))):
-        parsed = parse(chat(INSTRUCTIONS, f"Passage:\n{passage['text']}"))
-        if not parsed or not acceptable(*parsed, passage):
+        message = f"Passage:\n{passage['text']}"
+        if have:  # the same message would get the same question again
+            message += ("\n\nDo not ask these again, or anything with the same answer:\n"
+                        + "\n".join(f"- {q}" for q, _ in have[-HAVE_SHOWN:])
+                        + "\nWrite one question about a different sentence of the passage, in the same "
+                        "two lines.")
+        parsed = parse(chat(INSTRUCTIONS, message))
+        if not parsed or repeats(*parsed, have) or not acceptable(*parsed, passage):
             continue
         question, answer = parsed
         if agrees(answer, question, generate(question, search(question, *index))):

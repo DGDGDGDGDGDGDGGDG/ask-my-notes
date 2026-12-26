@@ -104,6 +104,17 @@ class Missed(Notes):
         with self.assertRaises(ValueError):
             practice.mark(dict(self.card(), text="Printed"), False, [mixed])
 
+    def test_past_the_cap_missed_cards_are_kept(self):
+        card = self.card()
+        with mock.patch.object(practice, "MAX_CARDS", 3):
+            for question, right in (("missed", False), ("known", True), ("later", True), ("new", True)):
+                server.mark_card(dict(card, question=question), right)
+            self.assertEqual([e["card"]["question"] for e in practice.load()], ["missed", "later", "new"])
+            for question in ("m2", "m3", "m4"):  # all missed: the oldest of them goes
+                server.mark_card(dict(card, question=question), False)
+            server.mark_card(dict(card, question="just marked"), True)
+            self.assertEqual([e["card"]["question"] for e in practice.load()], ["m3", "m4", "just marked"])
+
     def test_only_cards_of_what_is_chosen_are_given(self):
         server.mark_card(self.card("a.pdf", 2), False)
         server.mark_card(self.card("b.pdf"), False)

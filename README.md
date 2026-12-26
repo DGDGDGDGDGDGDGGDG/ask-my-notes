@@ -51,7 +51,9 @@ The cards you mark are kept on this computer and come back over the days. A miss
 at once. Once you have got it right twice in a row it is due the next day, then after 3, 7, 16, 35
 and 90 days, each time you get it right on or after that day; a card never missed starts at 3 days,
 and a miss starts a card again. Due cards open the deck, without the model, while their page is
-unchanged. **Show cards not due yet** brings the others into the deck early. **Save for Anki** saves
+unchanged; a window left open overnight brings them in when you come back to it. Once every page has
+been tried, **Make more cards** asks the pages that have a card for a different question. Past 2,000
+kept cards, those you are not missing are dropped first. **Show cards not due yet** brings the others into the deck early. **Save for Anki** saves
 the cards made
 so far as `flashcards.txt`; in Anki, choose File, then Import. The cards go to a deck called Ask My
 Notes, and importing a card again (same file, page and question) updates it. Your own cards are

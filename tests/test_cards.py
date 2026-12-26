@@ -74,6 +74,24 @@ class Cards(Notes):
         _, cards, used = self.deck()
         self.assertEqual((cards, len(used)), ([], 3))
 
+    def test_a_page_asked_again_gives_a_different_question(self):
+        first = server.card(["b.pdf"], [])["card"]
+        have = [("b.pdf", 1, first["question"], first["answer"])]
+        again = server.card(["b.pdf"], [], have=have)
+        self.assertEqual((again["card"], again["page"]), (None, ("b.pdf", 1)))  # the model repeated it
+        sent = []
+
+        def other(instructions, message):
+            sent.append(message)
+            self.drafting = "third"
+            return "Q: What releases energy for the cell?\nA: The third organelle."
+
+        with mock.patch.object(quiz, "chat", other), mock.patch.object(
+                quiz, "generate", lambda *a: {"status": "supported", "text": "The third organelle."}):
+            card = server.card(["b.pdf"], [], have=have)["card"]
+        self.assertEqual(card["question"], "What releases energy for the cell?")
+        self.assertIn(first["question"], sent[0])
+
     def test_cards_stay_inside_the_scope(self):
         reply, cards, _ = self.deck(scope={"files": ["b.pdf"]})
         self.assertEqual([(c["source"], c["page"]) for c in cards], [("b.pdf", 1)])
@@ -89,6 +107,8 @@ class Cards(Notes):
     def test_the_request_is_checked(self):
         body = json.dumps({"sources": ["a.pdf"], "asked": [["a.pdf", 1]]})
         self.assertEqual(server.read_request("/api/card", body)[:2], (["a.pdf"], [("a.pdf", 1)]))
+        body = json.dumps({"sources": ["a.pdf"], "have": [["a.pdf", 1, "q", "a"]]})
+        self.assertEqual(server.read_request("/api/card", body)[4], [("a.pdf", 1, "q", "a")])
         with self.assertRaises(ValueError):
             server.read_request("/api/card", b"[1]")
 
