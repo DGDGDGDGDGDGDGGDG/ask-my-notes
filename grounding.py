@@ -514,6 +514,43 @@ def in_column(number, word, claim, question, passage):
     return set(values) == {number}
 
 
+# "XY1234": letters and four digits. "L2" or "H2O" are too short to be taken for one.
+COURSE_CODE = re.compile(r"\b([A-Z]{2,4})\d{4}[A-Z]?\b", re.IGNORECASE)
+
+
+def without_course_code(claim, question, passage, results):
+    """The claim without a course code repeated from the question, whose digits are no amount:
+    "40% of the XY1234 grade" does not put 1234 with "grade".
+
+    This is narrow, as the pairing of 1234 with "grade" was all that stopped some wrong
+    percentages. The cited page must name no other code with those letters, the passages
+    searched from its file must name this one at least twice and more often than any other,
+    and the claim's numbers must be percentages: the only ones on the page's lines that hold
+    all the question's words the page has.
+    """
+    asked = {found[0].upper() for found in COURSE_CODE.finditer(question)}
+    theirs = "\n".join(p["text"] for _, p in results if p.get("source") == passage.get("source"))
+    rest = claim
+    for found in list(COURSE_CODE.finditer(claim)):
+        code, letters = found[0].upper(), found[1].upper()
+        def alike(text):
+            return [c[0].upper() for c in COURSE_CODE.finditer(text) if c[1].upper() == letters]
+        named = alike(theirs)
+        others = max((named.count(c) for c in set(named) - {code}), default=0)
+        if code in asked and set(alike(passage["text"])) <= {code} and named.count(code) > max(others, 1):
+            rest = rest[:found.start()] + " " * len(found[0]) + rest[found.end():]
+    if rest == claim:
+        return claim
+    def percentages(text):
+        return {_number(n) for n in re.findall(r"(\d+(?:\.\d+)?)\s*%", text)}
+    subject = set(stems(question)) & set(stems(passage["text"]))
+    lines = [line for line in passage["text"].split("\n") if subject <= set(stems(line)) and percentages(line)]
+    given = percentages(rest)
+    if subject and lines and given == figures(rest) and all(percentages(line) == given for line in lines):
+        return rest
+    return claim
+
+
 def misplaced_number(claim, question, passage):
     """True if the claim puts a number with a word from the question ("15 marks") but the
     passage never does: "Group Work (15 mins)" does not say how many marks it is worth."""
@@ -704,6 +741,12 @@ def swapped(claim, passage):
     return turned > agreed  # no statement holding as much has them the way the claim does
 
 
+_MONTH = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december"
+          r"|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b")
+# A line that is a date and nothing else: "Thursday, 5 November".
+DATE_ALONE = re.compile(rf"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day\b,?\s*)?"
+                        rf"(?:\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH}|{_MONTH}\s+\d{{1,2}}(?:st|nd|rd|th)?)"
+                        rf"(?:,?\s+\d{{4}})?\.?", re.IGNORECASE)
 ROW_WORDS = 8  # a line this short, holding a number, is taken for a table row or a labelled value
 FREQUENCY = re.compile(r"\d[ \t\u00a0]*[kMG]?Hz\b")
 
@@ -712,6 +755,7 @@ def wrong_row(claim, question, passage):
     """True if the answer's number is on a short row that has less of the question than
     another row with a number: the final's 50% given for the project."""
     rows, label = [], False  # label: the last row may still be waiting for its value
+    dated = []  # rows that open with a bare date
     for line in re.split(r"\n|,\s+(?=[^,;:\n]{1,30}:\s*\d)", printed({"text": passage})):
         line = BULLET.sub("", line.strip())
         if not line:
@@ -720,9 +764,23 @@ def wrong_row(claim, question, passage):
         if value and label:
             rows[-1] += " " + line  # the value set under its label
         else:
+            if rows and DATE_ALONE.fullmatch(line):
+                dated.append(len(rows))
             rows.append(line)
         label = not value and not re.search(r"[:%.|]", line)
+    # A bare date has no name of its own: the line ending in a colon just above names it.
     given = figures(claim) - figures(question)
+    # Only for the date the claim gives: its weekday, day and month together.
+    def said(text):
+        return " ".join(re.findall(r"\w+", text.casefold()))
+    weekday = re.search(r"(?i)\b\w+day\b", claim)
+    labels = {}
+    for i in dated:
+        date = DATE_ALONE.match(rows[i])[0]
+        compared = date if weekday else re.sub(r"(?i)^\w+day,?\s*", "", date)
+        if (rows[i - 1].endswith(":") and given <= figures(date)
+                and f" {said(compared)} " in f" {said(claim)} "):
+            labels[rows[i]] = rows[i - 1]
     def words(text):  # "L1" is too short for stems(), and can be all that tells two rows apart
         return {w[:4] for w in stems(text)} | set(re.findall(r"\b[a-z]\d\b", text.casefold()))
     asked = words(question) - UNASSERTED
@@ -730,7 +788,7 @@ def wrong_row(claim, question, passage):
     if not given or not holding or any(len(row.split()) > ROW_WORDS for row in holding):
         return False
     def score(row):
-        return len(asked & words(row))
+        return len(asked & words(f"{labels.get(row, '')} {row}"))
     best = max(map(score, holding))
     others = [row for row in rows if score(row) > best and figures(row) and len(row.split()) <= ROW_WORDS]
     # The one exception: "How big is RAM?" is not answered by the speed of the RAM.
@@ -2017,7 +2075,8 @@ def support(answer, question, results, typed=None, beside=True):
     summed = formula(claim, question, printed(passage))
     if (negated(claim, question, passage["text"])
             or misplaced_not(claim, question, passage["text"], _all(results))
-            or not summed and misplaced_number(claim, question, passage["text"])
+            or not summed and misplaced_number(without_course_code(claim, question, passage, results),
+                                               question, passage["text"])
             or not_a_length(_claim(answer), question, passage["text"])
             or other_limit(claim, question, passage["text"])
             or at_the_edge(claim, question, passage["text"])
@@ -2112,7 +2171,7 @@ def unbacked(answer, question, results, typed=None):
         if (negated(claim, question, passage["text"]) or misplaced_not(claim, question, passage["text"], _all(results))
                 or turned_extreme(claim, passage["text"])):
             reasons.append("not")
-        if (misplaced_number(claim, question, passage["text"])
+        if (misplaced_number(without_course_code(claim, question, passage, results), question, passage["text"])
                 or not_a_length(_claim(answer), question, passage["text"])
                 or other_limit(claim, question, passage["text"])
                 or at_the_edge(claim, question, passage["text"])
