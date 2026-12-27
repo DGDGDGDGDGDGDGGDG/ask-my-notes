@@ -2,6 +2,8 @@
 import re
 from difflib import SequenceMatcher
 
+from events import other_event
+
 # Common words that say nothing about whether a claim came from the notes.
 STOP = set("a an and are as at be because been being by can could do does for from has have how "
            "if in into is it its no not of on or should so such than that the their them there "
@@ -2078,6 +2080,7 @@ def support(answer, question, results, typed=None, beside=True):
             or not summed and misplaced_number(without_course_code(claim, question, passage, results),
                                                question, passage["text"])
             or not_a_length(_claim(answer), question, passage["text"])
+            or other_event(_claim(answer), question, passage["text"])
             or other_limit(claim, question, passage["text"])
             or at_the_edge(claim, question, passage["text"])
             or other_point(claim, question, passage["text"])
@@ -2173,6 +2176,7 @@ def unbacked(answer, question, results, typed=None):
             reasons.append("not")
         if (misplaced_number(without_course_code(claim, question, passage, results), question, passage["text"])
                 or not_a_length(_claim(answer), question, passage["text"])
+                or other_event(_claim(answer), question, passage["text"])
                 or other_limit(claim, question, passage["text"])
                 or at_the_edge(claim, question, passage["text"])
                 or other_point(claim, question, passage["text"])

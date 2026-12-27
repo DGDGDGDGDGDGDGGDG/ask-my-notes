@@ -11,6 +11,7 @@
 - `converter.py`: The Converter dialog: the converter's graphics card setting, converting a file without adding it, and its watched folder.
 - `corrections.py`: The student's corrections to pages that were read wrongly.
 - `dates.py`: Important dates: deadlines, quizzes, exams and submissions written in the notes.
+- `events.py`: Refuse a date, time or room that the page ties to another event than the one asked about.
 - `evaluate.py`: Step 4: score search and answers against questions with known results.
 - `exam_job.py`: Run exam_mode.py for the app's Exam mode dialog, and keep what it says for the page.
 - `exam_mode.py`: Exam mode: take local language models off this Windows computer, and put them back.
