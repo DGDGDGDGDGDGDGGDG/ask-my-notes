@@ -64,7 +64,10 @@ def remember(convert, inbox, record):
 
 def main(inbox_path, folder, record):
     tool = inbox_path.parent
-    sys.path[0] = str(tool)  # the converter's modules, not the app's of the same names
+    # The converter's modules, not the app's of the same names. Take out only the app's folder: the
+    # converter's bundled Python does not add it, and its first entry is the standard library.
+    app = Path(__file__).resolve().parent
+    sys.path[:] = [str(tool), *(entry for entry in sys.path if Path(entry).resolve() != app)]
     sys.argv = [str(inbox_path), folder, "--watch"]
     # A converter without these is run as it is.
     if not all(part in (tool / name).read_text(encoding="utf-8", errors="replace")
