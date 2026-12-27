@@ -56,3 +56,39 @@ def test_the_asked_events_date_is_kept(question, text, answer):
 def test_the_reason_is_a_wrong_pairing():
     found = unbacked("The final exam is on 3 March.", "When is the final exam?", [passage(LIST)])
     assert "pairing" in found["reasons"]
+
+
+# An event held for another one: "X for the Y" is a date of X.
+FOR = [
+    ("Consultation for the final exam: 20 May", "consultation for the final exam"),
+    ("Office hours for the midterm: 20 May", "consultation for the midterm"),
+    ("Revision lecture for the final exam: 20 May", "revision lecture for the final exam"),
+    ("Mock exam for the final: 20 May", "mock exam"),
+    ("Briefing on the project: 20 May", "project briefing"),
+    ("Project briefing for the final exam: 20 May", "briefing for the final exam"),
+    ("Make-up for the midterm test: 20 May", "makeup midterm test"),
+    ("Consultation slot for Quiz 2: 20 May", "consultation for Quiz 2"),
+]
+
+
+@pytest.mark.parametrize("line, asked", FOR)
+def test_the_date_of_an_event_held_for_another_is_kept(line, asked):
+    assert not other_event("20 May", f"When is the {asked}?", line)
+
+
+@pytest.mark.parametrize("line, asked", [
+    *[(line, "final exam") for line, _ in FOR[:3]],
+    (FOR[4][0], "project report deadline"),
+    (FOR[5][0], "final exam"),
+    (FOR[6][0], "midterm test"),
+    # What it is for still tells it from the same thing held for another.
+    (FOR[0][0], "consultation for the midterm"),
+    (FOR[2][0], "revision lecture for the midterm"),
+    (FOR[6][0], "makeup final exam"),
+])
+def test_the_date_of_an_event_held_for_another_is_not_the_others(line, asked):
+    assert other_event("20 May", f"When is the {asked}?", line)
+
+
+def test_a_date_something_is_due_on_stays_the_exams():
+    assert not other_event("5 May", "When is the final exam?", "Report due on the final exam: 5 May")

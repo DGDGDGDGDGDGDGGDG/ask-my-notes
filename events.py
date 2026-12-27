@@ -62,6 +62,8 @@ CLAUSE = re.compile(r"[;\n]|(?<![A-Z])[.!?](?=\s|$)|,(?=\s)|\band\b(?!\s+(?i:moc
 # "Final exam on 27 Nov, after revision week": the event after such a word is only a point in time.
 ASIDE = re.compile(r"(?i)\b(?:during|after|before|from|until|since|following)[ \t]+(?:(?:the|your|our|a|an)[ \t]+)?"
                    r"(?:\w+[ \t]+)?$")
+# "Consultation for the final exam": the first name is the event, the second what it is for.
+PURPOSE = re.compile(r"[ \t]+(?:(?!due\b)[a-z]+[ \t]+)?(?:for|of|on)[ \t]+(?:(?:the|your|our)[ \t]+)?", re.I)
 
 
 def _values(text):
@@ -144,6 +146,16 @@ def _other(asked, label):
     return bool(asked["number"] and label["number"] and asked["number"] != label["number"])
 
 
+def _for(event, purpose):
+    """The label for an event held for another: the first name, with what tells apart the second's."""
+    kinds = event["kinds"]
+    if not kinds or event["marks"] & NOT_THE_EVENT:
+        kinds = kinds | purpose["kinds"]
+    grouped = {MARKS[m][0] for m in event["marks"]}
+    return dict(event, kinds=kinds, number=event["number"] or purpose["number"],
+                marks=event["marks"] | {m for m in purpose["marks"] if MARKS[m][0] not in grouped})
+
+
 def _labels(text, events, start, end):
     """The events that the value at start:end may belong to."""
     left = max((m.end() for m in CLAUSE.finditer(text, 0, start)), default=0)
@@ -160,6 +172,8 @@ def _labels(text, events, start, end):
         near = named(before)
     if not near:
         return []
+    if len(near) > 1 and PURPOSE.fullmatch(text, near[1]["end"], near[0]["at"]):
+        near = [_for(near[1], near[0])] + near[2:]
     found = near[:1]
     last = near[0]
     # "Briefing and Mock PE in Week 11": either name will do.
