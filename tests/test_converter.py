@@ -143,7 +143,8 @@ class Converter(unittest.TestCase):
         folder = self.data.parent / "inbox"
         converter.start_watch(self.data, str(folder))
         for _ in range(100):
-            if (folder / "started").exists():
+            # The file is there a moment before its words are.
+            if (folder / "started").exists() and (folder / "started").read_text():
                 break
             time.sleep(0.1)
         self.assertEqual((folder / "started").read_text(), "--watch")

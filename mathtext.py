@@ -25,6 +25,13 @@ NAMED = set("overline underline hat tilde dot ddot bar vec check acute grave bre
 TOKEN = re.compile(r"\\\\|\\[A-Za-z]+|\\.|\S|\s+")
 
 
+# Marks left while reading, so that _settled can see what ends up beside what: the end of a power
+# or index, the two ends of a fraction, and the start of a function's name.
+END, TOP, BOTTOM, NAME = "\x01", "\x02", "\x03", "\x04"
+# One character, or a number.
+ONE = r"\d+(?:\.\d+)?|."
+
+
 class _Unread(Exception):
     pass
 
@@ -40,11 +47,28 @@ def _group(tokens, at):
     return _one(tokens, at)
 
 
+def _bare(text):
+    """text without the marks."""
+    return re.sub(f"[{END}{TOP}{BOTTOM}{NAME}]", "", text)
+
+
+def _enclosed(text):
+    """Whether one pair of brackets holds all of text: "(a+b)", but not "(a)(b)"."""
+    if text[:1] != "(":
+        return False
+    depth = 0
+    for at, char in enumerate(text):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if not depth:
+            return at == len(text) - 1
+    return False
+
+
 def _bracketed(text):
     """text, in brackets unless it is one thing."""
     text = text.strip()
-    if re.fullmatch(r"[^\W_]+|.|\d+(?:\.\d+)?", text) or (
-            text[:1] == "(" and text[-1:] == ")" and text.count("(") == 1):
+    said = _bare(text)
+    if re.fullmatch(rf"[^\W_]+|{ONE}", said) or _enclosed(said):
         return text
     return f"({text})"
 
@@ -59,7 +83,10 @@ def _one(tokens, at):
         inner = inner.strip()
         if token == "^" and inner == "∘":
             return "°", at
-        return token + (inner if re.fullmatch(r"[^\W_]+|.", inner) else f"({inner})"), at
+        # x^(2n), not x^2n, which is x^2 times n. A named index such as x_max stays as it is.
+        alone = ONE + (r"|[^\W\d_]+" if token == "_" else "")
+        said = _bare(inner)
+        return token + (inner if re.fullmatch(alone, said) else f"({inner})") + END, at
     if token == "{":
         return _run(tokens, at, "}")
     if token in ("}", "&", "$"):
@@ -71,11 +98,15 @@ def _one(tokens, at):
         char = SYMBOLS[name]
         return (f" {char} " if char in SPACED else char), at
     if name in FUNCTIONS:
-        return name + " ", at
+        return NAME + name + " ", at
     if name == "frac":
         top, at = _group(tokens, at)
         bottom, at = _group(tokens, at)
-        return f"{_bracketed(top)}/{_bracketed(bottom)}", at
+        bottom = bottom.strip()
+        if not re.fullmatch(ONE, _bare(bottom)):
+            # 1/(2n), not 1/2n
+            bottom = bottom if _enclosed(_bare(bottom)) else f"({bottom})"
+        return f"{TOP}{_bracketed(top)}/{bottom}{BOTTOM}", at
     if name == "sqrt":
         degree = ""
         while at < len(tokens) and tokens[at].isspace():
@@ -116,6 +147,8 @@ def _one(tokens, at):
         between = ", " if kind == "matrix" else " "
         return "[" + "; ".join(between.join(row) for row in rows) + "]", at
     if len(name) == 1 and not name.isalpha():
+        if name == "|":
+            return "‖", at
         return (" " if name in ",;: !" else name), at
     raise _Unread
 
@@ -132,13 +165,30 @@ def _run(tokens, at, end):
     return text, at
 
 
+def _settled(text):
+    """text with its marks taken out, and a space or brackets put in wherever two formulas would
+    otherwise read the same: x^2 n beside x^(2n), a(b/c) beside ab/c."""
+    # Brackets round a fraction that has something against it, the innermost first.
+    while found := re.search(f"{TOP}([^{TOP}{BOTTOM}]*){BOTTOM}", text):
+        before = text[:found.start()].rstrip(" " + TOP)
+        after = text[found.end():].lstrip(" " + TOP + BOTTOM + NAME)
+        beside = (before[-1:] in (")", "]", "/", "°", END, BOTTOM) or before[-1:].isalnum()
+                  or after[:1] in ("(", "[", "^", "_", "/", "!", "'", "∑", "∏", "∫") or after[:1].isalnum())
+        # A function's name before it is not against it: "ln (a/b)".
+        said = f"({found[1]})" if beside else found[1]
+        text = text[:found.start()] + said + text[found.end():]
+    text = re.sub(rf"(?<=[^\W_]){NAME}", " ", text).replace(NAME, "")
+    text = re.sub(rf"{END}+(?=[^\W_])", " ", text)
+    return text.replace(END, "")
+
+
 def plain(latex):
     """One equation's LaTeX as plain text, or None if any of it is not understood."""
     try:
         text, _ = _run(TOKEN.findall(latex), 0, None)
     except (_Unread, RecursionError):
         return None
-    text = " ".join(text.split())
+    text = " ".join(_settled(text).split())
     text = re.sub(r"(?<=[^\s(\[=+-]) ([+-])(?=\w)", r" \1 ", text)
     return re.sub(r"([(\[]) | ([)\],;])", r"\1\2", text)
 

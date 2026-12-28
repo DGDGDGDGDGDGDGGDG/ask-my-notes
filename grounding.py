@@ -325,7 +325,7 @@ def written(claim, question, results):
     whole formula, and the question must name what stands left of its "="."""
     said = "".join(claim.split()).rstrip(".")
     left, sign, right = said.partition("=")
-    alnum = lambda text: "".join(re.findall(r"[^\W_]", text)).casefold()
+    alnum = lambda text: "".join(re.findall(r"[^\s_^{}?.,;:\"\u201c\u201d]", text))
     if not (sign and right and alnum(left)) or set(stems(claim)) - AGREEING:
         return None
     if alnum(left) not in {alnum(word) for word in question.split()}:
@@ -2164,7 +2164,11 @@ def struck(claim, question, passage):
     said = f"{claim} {question}" if AGREES.match(claim) or bare(claim) else claim
     words = lambda text: " ".join(re.findall(r"[^\W_]+", plain(text).casefold()))
     held = f" {words(said)} "
-    return any(words(item) and f" {words(item)} " in held for item in passage.get("struck", ()))
+    if any(words(item) and f" {words(item)} " in held for item in passage.get("struck", ())):
+        return True
+    # The same thing said in other words: all that the answer adds to the question is struck out.
+    new = set(stems(claim)) - set(stems(question))
+    return bool(new) and any(new <= set(stems(item)) for item in passage.get("struck", ()))
 
 
 def support(answer, question, results, typed=None, beside=True, only=None):

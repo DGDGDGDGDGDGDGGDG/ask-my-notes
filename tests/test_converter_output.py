@@ -29,6 +29,22 @@ class Equations(unittest.TestCase):
             self.assertEqual(mathtext.readable(text), text)
 
 
+class Grouping(unittest.TestCase):
+    def test_formulas_that_differ_do_not_read_the_same(self):
+        for latex, said in (
+            (r"x^{2}n", "x^2 n"), (r"{x^{2}}n", "x^2 n"), (r"x^{2n}", "x^(2n)"),
+            (r"a_{n}1", "a_n 1"), (r"a_{n1}", "a_(n1)"), (r"x_{max}", "x_max"),
+            (r"\frac{n}{2}", "n/2"), (r"\frac{1}{2n}", "1/(2n)"), (r"\frac{1}{2}n", "(1/2)n"),
+            (r"a\frac{b}{c}", "a(b/c)"), (r"\frac{ab}{c}", "ab/c"),
+            (r"\frac{a}{b}\frac{c}{d}", "(a/b)(c/d)"), (r"x/\frac{a}{b}", "x/(a/b)"),
+            (r"\frac{\frac{a}{b}}{c}", "(a/b)/c"), (r"\frac{a}{\frac{b}{c}}", "a/(b/c)"),
+            (r"{\frac{a}{b}}^{2}", "(a/b)^2"), (r"\frac{a}{b^{2}}", "a/(b^2)"),
+            (r"f^{(n)}", "f^((n))"), (r"a\sin x", "a sin x"), (r"\|x\|", "‖x‖"),
+            (r"\frac{1}{n}\sum_{i}x_{i}", "(1/n)∑_i x_i"),
+        ):
+            self.assertEqual(mathtext.plain(latex), said, latex)
+
+
 class BareFormula(unittest.TestCase):
     PAGE = [(1, {"text": "Queue formulas\nW_q = λ/(μ (μ - λ))\nThe busy share is ρ = λ/μ"})]
 
@@ -43,6 +59,10 @@ class BareFormula(unittest.TestCase):
         self.assertFalse(self.backed("W_q = λ/μ", "What is the formula for Wq?"))
         self.assertFalse(self.backed("ρ = λ/μ", "What is the formula for Wq?"))
         self.assertFalse(self.backed("λ = λ/μ", "What is λ?"))
+
+    def test_a_symbol_that_differs_is_not_backed(self):
+        page = [(1, {"text": "P(A|B) = P(A∩B)/P(B)"})]
+        self.assertEqual(grounding.support("P(A∩B) = P(A∩B)/P(B)", "What is P(A∩B)?", page)[0], 0)
 
 
 class StruckOut(unittest.TestCase):
@@ -62,6 +82,13 @@ class StruckOut(unittest.TestCase):
         self.assertEqual(grounding.unbacked("The lab fee is 20 dollars.", "What is the lab fee?",
                                             [(1, passage)])["reasons"], ["struck"])
         self.assertFalse(grounding.struck("The lab opens at 9.", "When?", passage))
+
+    def test_part_of_a_struck_phrase_or_a_rewording_is_refused(self):
+        rule = "Phones are allowed with permission"
+        passage = {"struck": [rule], "text": rule}
+        for answer in ("Permission.", "Allowed with permission."):
+            self.assertTrue(grounding.struck(answer, "When may phones be used?", passage), answer)
+        self.assertFalse(grounding.struck("Phones must stay in bags.", "When may phones be used?", passage))
 
 
 class Notes(unittest.TestCase):
