@@ -25,6 +25,7 @@
 - `jobs.py`: Audio and video files being transcribed.
 - `inbox_watch.py`: Starts the converter's watched folder, so that a file stopped partway goes back into the same "PDF check" folder. Runs in the converter's Python.
 - `markdown.py`: Sources as one Markdown text, to copy or save and use elsewhere. No model and no converter.
+- `mathtext.py`: Equations the converter writes as LaTeX (PowerPoint, Word), as one line of plain text for answers, search and checks.
 - `misheard.py`: Words in a transcript that may have been heard wrongly, with the word that may have been said.
 - `notebook.py`: Notes the student saved from answers, kept in data/notes.json.
 - `ollama_service.py`: Run Ollama only while it is needed, without stopping it under another program.
@@ -61,6 +62,8 @@
 - While a question is answered, the page shows the step reached (`server.progress`, `GET /api/progress`).
 - Recording a trace never changes an answer, and a trace that cannot be saved is dropped. A new check in `grounding.support` or `mixed_by` goes in its named list, with a sentence in `grounding.REFUSALS`.
 - A passage the student picks is checked like any answer: the model writes from it alone and only it can be cited, but the checks still see everything that was searched. It is also refused "Supported" when the picked page lacks a word of the question that another searched passage has (`grounding.passed_over`), as the model may then answer a different question. This turns some right picked answers into "Not verified"; do not loosen it without rerunning picks with the model.
+- Struck-through and deleted words of a Word file are left out of the passages (`ingest.current`). Where the converter could not tell which printed copy was meant, the converter's note stays in the text, the words are kept on the passage as `struck`, and no answer that says them is "Supported".
+- A table the converter's OCR read from a picture (`"source": "ocr"`) is picture text, like the rest of what is read from pictures.
 - Accuracy comes first. An answer is marked as supported only when the checks in `grounding.py` find it in the cited page. A rejected right answer is preferred to a wrong one marked as supported.
 - Everything runs on the user's computer. Nothing from the notes is sent elsewhere.
 - Test pages are English only for now.

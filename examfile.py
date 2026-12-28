@@ -21,6 +21,7 @@ import pdfdoc
 import scope
 import sections
 import transcript
+import mathtext
 from ingest import structured_pages
 
 WIDTH, HEIGHT = 595, 842  # A4, for the pages made here
@@ -255,7 +256,7 @@ def _source(name, folder, passages, font, ai=()):
                 text = ""  # a part that runs on is indexed and shown once
     notes = []
     for record in structured_pages(folder) or []:
-        found = [n for n in record.get("notes", []) if n.startswith(EXTRA_NOTES)]
+        found = [mathtext.readable(n) for n in record.get("notes", []) if n.startswith(EXTRA_NOTES)]
         if found:
             notes.append((record["page"], found))
     if notes and document:

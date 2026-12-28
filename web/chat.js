@@ -46,6 +46,8 @@ const correctionText = (kind, source) => (source && isTranscript(source)
 // Why an answer is not verified, as found by grounding.py. History saved before has none.
 const REASONS = {
   words: "Marked words were not found in the passage checked. Unmarked words are not proven.",
+  struck: "The file crosses out or deletes words this answer says, so it may be out of date. "
+    + "Check the page.",
   number: "A number or unit in the answer or question is not what the notes checked say.",
   carried: "It uses a word from an earlier answer that the passage checked does not hold.",
   not: "The closest lines in the passage checked and this answer do not agree on “not”.",

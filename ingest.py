@@ -20,6 +20,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import mathtext  # noqa: E402
 import pdfdoc  # noqa: E402
 import transcript  # noqa: E402
 from ollama_service import NO_WINDOW  # noqa: E402
@@ -126,25 +127,90 @@ def structured_pages(out):
     return pages if pages and isinstance(pages[0], dict) else None
 
 
+# What the converter writes for struck-through words of a Word file, with a sign or unit left
+# outside the marks, and the notes it adds where it could not mark them in the text.
+STRUCK = re.compile(r"[$£€]?~~(?=\S)(?:(?!~~)[^\n])+?(?<=\S)~~%?")
+NOT_PLACED = re.compile(r"^\[(?:Struck out in the Word file, so not current|Deleted in the Word file with "
+                        r"tracked changes, so not current, though the text above may still show it): "
+                        r"[^\n]*~~[^\n]*\]$", re.MULTILINE)
+
+
+def without_struck(text):
+    """text without its struck-through words, which are no longer current. The converter's notes
+    of words it could not mark are kept whole, so that the student sees them."""
+    lines = []
+    for line in text.split("\n"):
+        kept = line if NOT_PLACED.match(line) else STRUCK.sub("", line)
+        if kept != line:
+            kept = re.sub(r"(?<=\S)  +", " ", kept).rstrip()
+            if not re.search(r"\w", kept):
+                continue
+        lines.append(kept)
+    return "\n".join(lines)
+
+
+def struck_out(record):
+    """Words a page still shows as current although its file strikes them out or deletes them:
+    the converter could not tell which printed copy it was. An answer that says one of them
+    cannot be backed up (see grounding.struck)."""
+    return [words.strip() for note in NOT_PLACED.findall(record["text"])
+            for words in re.findall(r"~~(.+?)~~", note)]
+
+
+def current(text):
+    """The converter's text as it is kept: equations readable, struck-out words gone."""
+    return mathtext.readable(without_struck(text))
+
+
+# The page copy's own readings of where an equation's parts stood. They repeat, less well, an
+# equation the converter has put back as LaTeX.
+EQUATION_NOTES = ("Stacked fraction: ", "Whole equation line: ", "Equation line: ",
+                  "Sum, product or limit: ", "Brace with rows: ")
+
+
+def page_notes(record):
+    """The page's notes worth keeping. Colour and bold notes repeat the page."""
+    notes = [n for n in record["notes"] if not n.startswith(("colour", "bold"))]
+    text = record["text"]
+    if mathtext.readable(text) == text:  # no LaTeX: a PDF, or a page with no equation
+        return notes
+    return [n for n in notes if not n.startswith(EQUATION_NOTES)
+            and not (n.startswith("Superscript/subscript text: ") and "=" in n)]
+
+
+def repeats_row(line, rows):
+    """Whether a line of a page is one of its table rows. The converter leaves the blanks of a
+    merged cell empty there, and repeats the cell's words in the row."""
+    cells = [c.strip() for c in line.split("|")]
+    return len(cells) > 1 and any(cells) and any(
+        len(row) == len(cells) and all(c in ("", r) for c, r in zip(cells, row)) for row in rows)
+
+
 def page_parts(record):
-    """One page's blocks as (kind, text): its words, then table rows, then links and notes.
+    """One page's blocks as (kind, text): its words, then table rows, then links and notes, then
+    tables the converter's OCR read from a picture, whose numbers nothing vouches for.
 
     The converter's own picture text is left out: converter_picture_text adds it.
     """
-    rows, joined = [], set()
+    rows, pictured, printed = [], [], []
     for table in record["tables"]:
-        header = table["header"]
-        joined.update(" | ".join(row) for row in [header, *table["rows"]])
-        rows += ["; ".join(f"{h}: {c}" if h else c for h, c in zip(header, row) if c) for row in table["rows"]]
-    parts = [("text", "\n".join(line for line in record["text"].splitlines() if line not in joined))]
-    # Colour and bold notes repeat the page; anything else is extra content.
-    extra = [("notes" if n.startswith("speaker notes:") else "text", n)
-             for n in record["notes"] if not n.startswith(("colour", "bold"))]
+        header, *body = [[current(c) for c in row] for row in [table["header"], *table["rows"]]]
+        ocr = table.get("source") == "ocr"
+        if not ocr:
+            printed += [[c.strip() for c in row] for row in [header, *body]]
+        (pictured if ocr else rows).extend(
+            "; ".join(f"{h}: {c}" if h else c for h, c in zip(header, row) if c) for row in body)
+    parts = [("text", "\n".join(line for line in current(record["text"]).splitlines()
+                                if not repeats_row(line, printed)))]
+    extra = [("notes" if n.startswith("speaker notes:") else "text", current(n))
+             for n in page_notes(record)]
     if rows:
         parts.append(("table", "\n\n[Table rows]\n" + "\n".join(rows)))
     if extra:
         parts.append((extra[0][0], "\n\n[Links and notes]\n" + extra[0][1]))
         parts += [(kind, "\n" + note) for kind, note in extra[1:]]
+    if pictured:
+        parts.append(("picture", f"\n\n{PICTURE_MARK}\n" + "\n".join(pictured)))
     return parts
 
 
@@ -336,13 +402,14 @@ def ingest(pdf, progress=lambda step: None):
     pages = [(r["page"], page_text(r)) for r in records]
     own = dict(pages)
     # Rows read straight from the PDF replace the ones a model read from the picture.
-    for number in (r["page"] for r in records if r["tables"]):
+    for number in (r["page"] for r in records if any(t.get("source") != "ocr" for t in r["tables"])):
         if number in read:
             read[number] = MODEL_ROWS.sub("", read[number]).strip()
     # What the converter's OCR found beyond the page's own words and what the models read.
     for record in records:
         number = record["page"]
-        extra = converter_picture_text(record, own[number] + "\n" + read.get(number, ""))
+        # The words as converted count as known too, or a struck-out line would come back.
+        extra = converter_picture_text(record, f"{own[number]}\n{record.get('text', '')}\n{read.get(number, '')}")
         if extra:
             read[number] = f"{read.get(number, '')}\n\n{PICTURE_MARK}\n{extra}".strip()
     lines = pdfdoc.page_lines(shown)
@@ -373,6 +440,10 @@ def ingest(pdf, progress=lambda step: None):
                       "title": title, "section": sections.section_of(found, number),
                       "lines": [first, last], "kinds": kind_runs(kinds, first, last)}
                      for passage, first, last in chunk_lines(text)]
+    struck = {r["page"]: struck_out(r) for r in records}
+    for passage in passages:
+        if struck.get(passage["page"]):
+            passage["struck"] = struck[passage["page"]]
     import corrections  # here, as corrections imports this module in turn
     passages = corrections.apply(out, passages)
     (out / "passages.json").write_text(json.dumps(passages, indent=2, ensure_ascii=False), encoding="utf-8")
