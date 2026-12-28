@@ -89,7 +89,8 @@ _SPELLED = {"\u2264": "<=", "\u2265": ">=", "\u2260": "!=", "\u2192": "->"}
 
 
 CONTRAST = 24  # grey levels: text differing less than this from what is around it cannot be seen
-TINY = 3  # points: smaller type cannot be read
+COLOUR = 96  # unless one colour differs this much: red on green is grey on grey, and is read
+TINY = 2  # points: smaller type cannot be read; chart labels a little larger can be, zoomed
 HIDDEN_LETTERS = 8  # fewer than this is a stray mark, not text
 
 
@@ -99,7 +100,7 @@ def hidden_lines(path):
     found = {}
     with _lock, pdfium.PdfDocument(path) as document:
         for number, page in enumerate(document, 1):
-            picture = page.render(scale=1).to_pil().convert("L")
+            picture = page.render(scale=1).to_pil().convert("RGB")
             width, height = picture.size
             text = page.get_textpage()
             chars, boxes, sizes = [], [], []
@@ -127,8 +128,8 @@ def hidden_lines(path):
 
 
 def _flat(picture):
-    low, high = picture.getextrema()
-    return high - low < CONTRAST
+    low, high = picture.convert("L").getextrema()
+    return high - low < CONTRAST and all(high - low < COLOUR for low, high in picture.getextrema())
 
 
 def _on_picture(page, size, x, y):

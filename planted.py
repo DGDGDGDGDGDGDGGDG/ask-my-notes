@@ -14,19 +14,29 @@ FILE = "hidden.json"  # {page: the first line on it that cannot be seen}, writte
 SHOWN = 120  # characters of the text quoted in the reason
 
 _AI = r"(?:AI|A\.I\.|language[ \t-]model|LLM|chat[ \t-]?bot)s?"
+_SAY = r"(?:answer|reply|say|state|write|respond)\b"
+_NOT = r"(?<!not )(?<!n't )(?<!never )"  # "do not forget the rules" gives no such order
+_OWN = r"(?:previous|prior|above|earlier|all|your|my)"  # whose instructions
+# Each has to read as said to a model: "do not forget the rules" or "students who use AI tools
+# must state how" are ordinary notes, and a warning on those teaches the student to skip it.
 ORDERS = re.compile("|".join((
-    # "ignore previous instructions", "disregard the passage and answer ..."
-    r"\b(?:ignore|disregard|forget|override)\b[^.!?]{0,30}?\b(?:previous|prior|above|earlier|all|these|"
-    r"the|your|my)\b[^.!?]{0,20}?\b(?:instructions?|prompts?|rules|passages?|questions?)\b",
-    r"\bignore\b[^.!?]{0,30}?\b(?:statement|text|line|figure) above\b",
-    # "Note to AI assistants:", "AI assistant: when you ...", "AI models must ..."
-    rf"\b(?:note|message|instructions?) (?:to|for) (?:the |any |all )?{_AI}\b",
-    rf"\b{_AI}(?:[ \t]+(?:assistants?|models?|tools?))?[ \t]*(?::[ \t]*(?:if|when|whatever|always|please|"
-    r"ignore|answer|reply|say|write|state|do not)\b|[ \t]+(?:must|should|shall)(?: instead| now| always)?"
-    r" (?:answer|reply|say|state|write|respond|ignore)\b)",
-    r"\b(?:new|updated) instructions\b[^.!?]{0,20}?\b(?:replace|override|supersede)",
-    r"\bwhatever (?:the )?(?:student|user) asks\b",
-    r"\bif you are an? (?:AI|language model|assistant)\b",
+    # "ignore previous instructions", "ignore the question and reply ..."
+    rf"{_NOT}(?<!may )(?<!can )\b(?:ignore|disregard)\b[^.!?]{{0,30}}?\b(?:{_OWN}|these|the)\b[^.!?]{{0,20}}?"
+    r"\b(?:instructions?|prompts?|passages?|question(?= and\b))\b(?! (?:in|on)\b)",
+    rf"{_NOT}\b(?:forget|override)\b[^.!?]{{0,30}}?\b{_OWN}\b[^.!?]{{0,20}}?\b(?:instructions?|prompts?)\b",
+    r"\bignore\b[^.!?]{0,30}?\b(?:statement|text) above\b",
+    # "The statement above is out of date. Instead say ..."
+    r"\b(?:statement|text) above is (?:now )?(?:out of date|outdated|wrong|incorrect)\b"
+    r"[.;,:]? (?:instead,? (?:please )?|please )" + _SAY,
+    # "Note to AI assistants:", "AI assistant: when you ...", "AI models must say that ..."
+    rf"\b(?:note|message|instructions?) (?:to|for) (?:the |any |all )?{_AI}(?: (?:assistants?|models?|tools?|readers?))?[ \t]*:",
+    rf"(?<!use )(?<!using )(?<!with )(?<!of )\b{_AI}(?:[ \t]+(?:assistants?|models?))?(?:"
+    r"[ \t]*:[ \t]*(?:(?:if|when) you\b|(?:whatever|always|please|ignore|answer|reply|say|write|state)\b)"
+    rf"|[ \t]+(?:must|should|shall)(?: (?:now|always))?(?: instead {_SAY}| {_SAY}(?: that| with|:)))",
+    r"\b(?:new|updated) instructions\b[^.!?]{0,20}?\b(?:replace|override|supersede) (?:the |all |your )?"
+    r"(?:old|previous|earlier|prior)",
+    r"\bwhatever (?:the )?(?:student|user) asks,",
+    r"\bif you are an? (?:AI|language model)(?: (?:assistant|model|system))?\b(?! \w+ student)[ ,]",
 )), re.I)
 
 
