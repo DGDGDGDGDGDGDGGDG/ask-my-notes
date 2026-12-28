@@ -65,4 +65,5 @@
 - Everything runs on the user's computer. Nothing from the notes is sent elsewhere.
 - Test pages are English only for now.
 - Real course material never goes into the repository: no slides, transcripts, quoted lines or course names.
+- Tried and not kept: giving the model the text before and after each passage found (no more right answers, a few lost their Supported mark). Searching both halves of a two-part question and merging the passages did no better than the app does now. Answering each half on its own marked far more right answers Supported on partial material; `evaluation/two_part.py` measures it on real notes before it is built into the app.
 - The model's second check of an answer does not overrule the checks in code.
