@@ -42,6 +42,7 @@
 - `server.py`: A local web page for the assistant. Usage: python server.py [--no-browser]
 - `subjects.py`: Subjects (named groups of files) and the filter presets saved inside them.
 - `switch.py`: The app's on/off switch for the local model. Off frees the graphics memory: the models are unloaded, and nothing in the running app asks Ollama to load one until it is turned on again. Programs run by hand (evaluate.py and the like) are not affected: here the switch stays on.
+- `traces.py`: The steps behind each question asked in the app (passages and scores, drafts, the check that refused, the second check, times, errors), kept in data/traces.json, the last 200. Shown by web/why.js.
 - `transcribe.py`: Turns one audio or video file into segments, in a process of its own (jobs.py starts it).
 - `transcript.py`: Caption files (.vtt, .srt, and .txt laid out as .srt) as transcript sources. No model and no converter.
 - `watch.py`: Caption files waiting in one folder (Downloads unless changed), to be offered to the student.
@@ -56,6 +57,7 @@
 - A typed REMOVE names the run whose list it was typed under (`exam_job` `run`). A REMOVE is never kept for later: it is acted on at once or refused, and once acted on it cannot be cancelled.
 - Search data (saved embeddings and word counts) is kept in memory between questions. `embeddings.json` is read again only when its date or size changes.
 - While a question is answered, the page shows the step reached (`server.progress`, `GET /api/progress`).
+- Recording a trace never changes an answer, and a trace that cannot be saved is dropped. A new check in `grounding.support` or `mixed_by` goes in its named list, with a sentence in `grounding.REFUSALS`.
 - Accuracy comes first. An answer is marked as supported only when the checks in `grounding.py` find it in the cited page. A rejected right answer is preferred to a wrong one marked as supported.
 - Everything runs on the user's computer. Nothing from the notes is sent elsewhere.
 - Test pages are English only for now.

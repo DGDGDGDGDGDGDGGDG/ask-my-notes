@@ -3,6 +3,7 @@ import re
 from difflib import SequenceMatcher
 
 from events import other_event
+import traces
 
 # Common words that say nothing about whether a claim came from the notes.
 STOP = set("a an and are as at be because been being by can could do does for from has have how "
@@ -1373,19 +1374,37 @@ def mixed(claim, question, passage, beside=True):
     what was asked about, as answers in notes often do, so a model's reading may overrule them
     (answer.generate). The others see something definite and are never overruled."""
     claim = re.sub(r"^\s*yes\b[,.]?", "", claim, flags=re.I)
-    if (misfiled(claim, passage) or mislabelled(claim, question, passage) or undrawn(question, passage)
-            or unheld_name(question, passage) or unsized(claim, question)):
-        return True
+    return mixed_by(claim, question, passage, beside) is not None
+
+
+def _first(*checks):
+    """The name of the first (name, check) whose check is true, or None. Later ones are not run."""
+    return next((name for name, check in checks if check()), None)
+
+
+def mixed_by(claim, question, passage, beside=True):
+    """Which part of mixed() found the claim put together wrongly, or None."""
+    claim = re.sub(r"^\s*yes\b[,.]?", "", claim, flags=re.I)
+    found = _first(("misfiled", lambda: misfiled(claim, passage)),
+                   ("mislabelled", lambda: mislabelled(claim, question, passage)),
+                   ("undrawn", lambda: undrawn(question, passage)),
+                   ("unheld_name", lambda: unheld_name(question, passage)),
+                   ("unsized", lambda: unsized(claim, question)))
+    if found:
+        return found
     claim = _marked(claim)
     asked = _marked(WHERE.sub(" ", question))
     passage = _marked(passage)
     # A term's own definition is not beside the point, however the question opens.
     defined = defines(claim, question, passage)
-    return (beside and not defined and (crossed(claim, asked, passage) or stray(claim, asked, passage))
-            or swapped(claim, passage) or wrong_row(claim, asked, passage)
-            or other_doer(claim, asked, passage) or wrong_step(claim, asked, passage)
-            or wrong_slot(claim, question, passage)
-            or turned_comparison(claim, passage))
+    return _first(("crossed", lambda: beside and not defined and crossed(claim, asked, passage)),
+                  ("stray", lambda: beside and not defined and stray(claim, asked, passage)),
+                  ("swapped", lambda: swapped(claim, passage)),
+                  ("wrong_row", lambda: wrong_row(claim, asked, passage)),
+                  ("other_doer", lambda: other_doer(claim, asked, passage)),
+                  ("wrong_step", lambda: wrong_step(claim, asked, passage)),
+                  ("wrong_slot", lambda: wrong_slot(claim, question, passage)),
+                  ("turned_comparison", lambda: turned_comparison(claim, passage)))
 
 
 # "How do I check whether a loaf counts as proved?", "What decides if it is considered proved?"
@@ -2050,6 +2069,54 @@ def _share(new, needed, passage):
     return needed <= words, len(new & words) / len(new) if new else 1.0
 
 
+# What a trace says about each check that can refuse an answer.
+REFUSALS = {
+    "bare": "A yes or no, or an answer this short, with nothing found that it can be checked against.",
+    "made_up": "A number in the answer is not in the passages or the question, or not in the cited page.",
+    "pictured": "A number was only read from a picture.",
+    "unvalued": "A probability was asked for and the answer only names it, though the page gives its value.",
+    "carried": "A word brought in from an earlier answer is not in the passage.",
+    "renamed": "The answer names a priority that the page does not.",
+    "negated": "The answer and the closest lines do not agree on \"not\".",
+    "misplaced_not": "A \"not\" has been dropped or moved.",
+    "misplaced_number": "A number is put with a word that the passage does not put it with.",
+    "not_a_length": "A number is given as a length of time when the passage means something else by it.",
+    "other_event": "A date, time or room belongs to another event than the one asked about.",
+    "other_limit": "The rule used is about a different limit from the one asked about.",
+    "at_the_edge": "The question is exactly at a limit, and the passage does not say which side that falls.",
+    "other_point": "The passage is about a different point from the one asked about.",
+    "swapped_order": "The answer turns the question's order round.",
+    "turned_extreme": "A word such as most or least is turned round.",
+    "unconfirmed": "It only agrees with the question, and the passage lacks part of what was asked.",
+    "circular": "It answers how to check for something with that thing's own name.",
+    "short_list": "Several things were asked for and only part of a list was given.",
+    "misfiled": "The words are put under a different heading or row from the passage's.",
+    "mislabelled": "The words are given a label that the passage gives to something else.",
+    "undrawn": "The question asks about a drawing or arrow that the text does not hold.",
+    "unheld_name": "The question names something that the passage does not.",
+    "unsized": "A size was asked for and the answer does not give one.",
+    "crossed": "The answer comes from a statement beside the one asked about.",
+    "stray": "The answer stands beside what was asked about.",
+    "swapped": "Two parts of a statement have changed places.",
+    "wrong_row": "It comes from a different row from the one asked about.",
+    "other_doer": "The action belongs to someone or something else.",
+    "wrong_step": "It is a different step from the one asked about.",
+    "wrong_slot": "It fills a different place in the statement from the one asked about.",
+    "turned_comparison": "A comparison is turned round.",
+}
+
+
+def _refuse(check, passage, detail=""):
+    """support()'s reply for an answer a check refused, noted in the trace."""
+    traces.note(f"Check refused it: {check}",
+                REFUSALS.get(check, "") + (f" ({detail})" if detail else "") + _checked(passage))
+    return 0.0, passage
+
+
+def _checked(passage):
+    return f"\nChecked against {passage.get('source')}, page {passage.get('page')}." if passage else ""
+
+
 def support(answer, question, results, typed=None, beside=True):
     """Return (share of new words found together in one passage, that passage).
 
@@ -2062,35 +2129,48 @@ def support(answer, question, results, typed=None, beside=True):
     """
     if bare(_claim(answer)):
         source = named(_claim(answer), question, results)
-        return (1.0, source) if source else (0.0, None)
+        return (1.0, source) if source else _refuse("bare", None)
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed)
     if made_up:
-        return 0.0, None  # a number that appears nowhere was made up
+        # a number that appears nowhere was made up
+        return _refuse("made_up", None, ", ".join(sorted(made_up)))
     if seen:
-        return 0.0, None  # a number only a picture reader saw may be its guess
+        return _refuse("pictured", None)  # a number only a picture reader saw may be its guess
     if unvalued(answer, question, _page(passage, results)):
-        return 0.0, passage
+        return _refuse("unvalued", passage)
     complete, share = _share(new, needed, passage)
-    if not complete or renamed:
-        return 0.0, passage
+    if not complete:
+        return _refuse("carried", passage)
+    if renamed:
+        return _refuse("renamed", passage, ", ".join(sorted(map(str, renamed))))
     # A sum put into words excuses the words and numbers the signs stand for, and no more.
     summed = formula(claim, question, printed(passage))
-    if (negated(claim, question, passage["text"])
-            or misplaced_not(claim, question, passage["text"], _all(results))
-            or not summed and misplaced_number(without_course_code(claim, question, passage, results),
-                                               question, passage["text"])
-            or not_a_length(_claim(answer), question, passage["text"])
-            or other_event(_claim(answer), question, passage["text"])
-            or other_limit(claim, question, passage["text"])
-            or at_the_edge(claim, question, passage["text"])
-            or other_point(claim, question, passage["text"])
-            or swapped_order(claim, question)
-            or turned_extreme(claim, passage["text"])
-            or unconfirmed(claim, question, passage["text"])
-            or circular(claim, question) or short_list(claim, question, passage["text"])
-            or mixed(claim, question, passage["text"], beside)):
-        return 0.0, passage
-    return 1.0 if summed else share, passage
+    # Each check by name, so that a trace can say which one refused. They are run in this
+    # order, and none after the first that refuses.
+    text = passage["text"]
+    refused = _first(
+        ("negated", lambda: negated(claim, question, text)),
+        ("misplaced_not", lambda: misplaced_not(claim, question, text, _all(results))),
+        ("misplaced_number", lambda: not summed and misplaced_number(
+            without_course_code(claim, question, passage, results), question, text)),
+        ("not_a_length", lambda: not_a_length(_claim(answer), question, text)),
+        ("other_event", lambda: other_event(_claim(answer), question, text)),
+        ("other_limit", lambda: other_limit(claim, question, text)),
+        ("at_the_edge", lambda: at_the_edge(claim, question, text)),
+        ("other_point", lambda: other_point(claim, question, text)),
+        ("swapped_order", lambda: swapped_order(claim, question)),
+        ("turned_extreme", lambda: turned_extreme(claim, text)),
+        ("unconfirmed", lambda: unconfirmed(claim, question, text)),
+        ("circular", lambda: circular(claim, question)),
+        ("short_list", lambda: short_list(claim, question, text)))
+    refused = refused or mixed_by(claim, question, text, beside)
+    if refused:
+        return _refuse(refused, passage)
+    share = 1.0 if summed else share
+    traces.note("Checks passed" if share >= MIN_SUPPORT else "Check refused it: too few words",
+                f"{share:.0%} of the answer's new words are in one passage. "
+                f"{MIN_SUPPORT:.0%} are needed." + _checked(passage))
+    return share, passage
 
 
 def correction_used(reply, question, results, marked=lambda p: p.get("corrected")):

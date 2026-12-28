@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from grounding import MIN_SUPPORT, best_lines, support, unbacked, unnamed
 import switch
+import traces
 from ollama_service import ollama
 from search import load_index, search
 
@@ -122,6 +123,8 @@ def confirmed(question, answer, passage):
     Anything but a plain yes counts as no: "Yes, but it is about a different step" is a no."""
     reply = chat(VERIFY, f"Passage:\n{passage['text']}\n\nQuestion: {question}\n\n"
                          f"Proposed answer: {answer}")
+    traces.note("Second check by the model", f"It was asked whether the cited passage gives this "
+                f"answer, and replied: {reply}\nOnly a plain yes counts.")
     return re.fullmatch(r"\W*yes\W*", reply, re.IGNORECASE) is not None
 
 
@@ -139,7 +142,10 @@ def standalone(question, history):
     lines = [line.strip().strip('"').strip() for line in text.splitlines() if line.strip()]
     rewritten = re.sub(r"^(follow-up question|question|rewritten( question)?):\s*", "", lines[0],
                        flags=re.I) if lines else ""
-    return rewritten if 0 < len(rewritten) <= 400 else question
+    used = rewritten if 0 < len(rewritten) <= 400 else question
+    traces.note("Read the follow-up question", f"You typed: {question}\nThe model replied: {text}\n"
+                                              f"Searched as: {used}")
+    return used
 
 
 def generate(question, results, typed=None, step=lambda text: None):
@@ -157,11 +163,16 @@ def generate(question, results, typed=None, step=lambda text: None):
                 "page": source["page"], "source": source.get("source")}
 
     guess, unclear, disputed, beside = None, unnamed(question), False, None
+    if unclear:
+        traces.note("The question is unclear", "It points at something without saying what, so "
+                                               "no answer to it can be marked as supported.")
     for instructions, writing in ((INSTRUCTIONS, "Writing an answer"),
                                   (SECOND_TRY, "Trying the answer again")):
         step(writing)
         text = draft(question, results, instructions)
+        traces.note(writing, f"The model wrote: {text}")
         if DECLINED.search(text):
+            traces.note("The model declined", "It said the passages do not answer the question.")
             continue
         # The page and the lines shown are chosen by the code, never by the model.
         share, source = support(text, question, results, typed)
@@ -174,6 +185,8 @@ def generate(question, results, typed=None, step=lambda text: None):
             disputed = True
             break
         if not unclear and not beside:
+            traces.note("Checking again", "Leaving out the two rules about neighbouring "
+                                          "statements, which the second check may overrule.")
             share, source = support(text, question, results, typed, beside=False)
             if share >= MIN_SUPPORT:
                 beside = text, source

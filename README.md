@@ -346,6 +346,13 @@ note in `data/reports.json` (for a Not verified answer: the pages searched and w
 verified), to be turned into fixes later. It is sent nowhere. **Wrong answers**,
 in the Studio menu, lists the reports and deletes them.
 
+**Why this answer?** under an answer, or under a failed question, lists the steps taken: the
+passages found with their scores and the next few that just missed, each draft the model wrote,
+which check refused it, the second check's reply, the time each step took and any error. These
+traces are kept for the last 200 questions in `data/traces.json`, hold bits of your notes, and are
+sent nowhere. **Clear all traces**, in the same box, deletes them. When something else in the app
+fails, the full error is written to `data/app.log`.
+
 ## Important dates
 
 Studio, **Important dates**, lists the dates written in your sources with a deadline, quiz, test,
@@ -583,7 +590,7 @@ scans.
 
 Sources, search data, saved notes (`data/notes.json`) and saved questions (`data/history.json`)
 are kept in `data/`, which Git ignores. The trash can under **Saved questions** deletes the saved
-questions; saved notes stay.
+questions and their traces (`data/traces.json`); saved notes stay.
 
 Ollama is shared with any other program on the computer that follows the convention in
 `ollama_service.py`: it stays on while any of them uses it and is stopped by the last one to
