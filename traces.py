@@ -35,12 +35,28 @@ def load():
         return []
 
 
+def log(text):
+    """Write an error to the terminal or data/app.log. On a full disk that write fails too, and it
+    must not take the answer, or the reply saying what went wrong, with it."""
+    with contextlib.suppress(OSError, ValueError):  # ValueError: the stream is closed
+        print(text, file=sys.stderr)
+
+
+def _part(path):
+    return path.with_name(path.name + ".part")
+
+
 def _save(saved):
     path = _path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(path.name + ".part")
-    part.write_text(json.dumps({"traces": saved}), encoding="utf-8")
-    os.replace(part, path)
+    part = _part(path)
+    try:
+        part.write_text(json.dumps({"traces": saved}), encoding="utf-8")
+        os.replace(part, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            part.unlink(missing_ok=True)  # it holds bits of the notes
+        raise
 
 
 def get(wanted):
@@ -54,6 +70,7 @@ def get(wanted):
 def clear():
     with _lock:
         _path().unlink(missing_ok=True)
+        _part(_path()).unlink(missing_ok=True)  # left if the app stopped partway through a save
 
 
 def active():
@@ -74,7 +91,7 @@ def note(title, text="", passages=None):
         record["last"] = now
         record["steps"].append(step)
     except Exception:  # recording must never break an answer
-        traceback.print_exc()
+        log(traceback.format_exc())
 
 
 @contextlib.contextmanager
@@ -98,4 +115,4 @@ def recording(question):
                 _save((load() + [entry])[-MAX_TRACES:])
             saved["id"] = entry["id"]
         except Exception as error:
-            print(f"{when} The trace of a question was not saved: {error}", file=sys.stderr)
+            log(f"{when} The trace of a question was not saved: {error}")
