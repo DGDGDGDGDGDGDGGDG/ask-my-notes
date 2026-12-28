@@ -319,6 +319,27 @@ def named(claim, question, results):
     return None
 
 
+def written(claim, question, results):
+    """The passage that backs an answer that is only a formula ("W_q = λ/μ"), whose letters
+    are too short for stems() to see, or None. A printed line must be, or end with, the
+    whole formula, and the question must name what stands left of its "="."""
+    said = "".join(claim.split()).rstrip(".")
+    left, sign, right = said.partition("=")
+    alnum = lambda text: "".join(re.findall(r"[^\W_]", text)).casefold()
+    if not (sign and right and alnum(left)) or set(stems(claim)) - AGREEING:
+        return None
+    if alnum(left) not in {alnum(word) for word in question.split()}:
+        return None
+    for _, p in results:
+        for line in printed(p).splitlines():
+            line = " ".join(line.split()).rstrip(".")
+            # Where the line holds more, the formula must begin a word of it.
+            if any("".join(line[at:].split()) == said for at in range(len(line))
+                   if not at or line[at - 1] == " " and line[:at].rstrip()[-1:].isalnum()):
+                return p
+    return None
+
+
 def _closest(claim, passage):
     """The passage's sentences that share the most words with the claim."""
     wanted = set(stems(claim))
@@ -2073,6 +2094,7 @@ def _share(new, needed, passage):
 
 # What a trace says about each check that can refuse an answer.
 REFUSALS = {
+    "struck": "The answer says words that the file strikes out or deletes.",
     "bare": "A yes or no, or an answer this short, with nothing found that it can be checked against.",
     "passed_over": "The page of the picked passage lacks a word of the question that another "
                    "passage searched has.",
@@ -2136,6 +2158,15 @@ def passed_over(question, only, results):
     return bool(asked & words(_all(results)) - words(_page(only, results)))
 
 
+def struck(claim, question, passage):
+    """Whether the claim says words that the passage's page shows but its file strikes out or
+    deletes (ingest.struck_out). "Yes" says the question's words too."""
+    said = f"{claim} {question}" if AGREES.match(claim) or bare(claim) else claim
+    words = lambda text: " ".join(re.findall(r"[^\W_]+", plain(text).casefold()))
+    held = f" {words(said)} "
+    return any(words(item) and f" {words(item)} " in held for item in passage.get("struck", ()))
+
+
 def support(answer, question, results, typed=None, beside=True, only=None):
     """Return (share of new words found together in one passage, that passage).
 
@@ -2151,9 +2182,14 @@ def support(answer, question, results, typed=None, beside=True, only=None):
     if only and passed_over(question, only, results):
         return _refuse("passed_over", only)
     if bare(_claim(answer)):
-        source = named(_claim(answer), question, [(0, only)] if only else results)
+        among = [(0, only)] if only else results
+        source = named(_claim(answer), question, among) or written(_claim(answer), question, among)
+        if source and struck(_claim(answer), question, source):
+            return _refuse("struck", source)
         return (1.0, source) if source else _refuse("bare", None)
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed, only)
+    if struck(claim, question, passage):
+        return _refuse("struck", passage)
     if made_up:
         # a number that appears nowhere was made up
         return _refuse("made_up", None, ", ".join(sorted(made_up)))
@@ -2241,12 +2277,14 @@ def unbacked(answer, question, results, typed=None, only=None):
     a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
     question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
     different statements, or the other way round).
-    "passed_over" (only for a picked passage: see passed_over()).
+    "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
     """
     passed = ["passed_over"] if only and passed_over(question, only, results) else []
     if bare(_claim(answer)):
         return {"spans": [], "reasons": ["bare", *passed]}
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed, only)
+    if struck(claim, question, passage):
+        return {"spans": [], "reasons": ["struck", *passed]}
     if unvalued(answer, question, _page(passage, results)):
         return {"spans": [], "reasons": ["novalue", *passed]}
     held = set(stems(passage["text"]))
