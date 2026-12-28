@@ -8,6 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import answer  # noqa: E402
+import grounding  # noqa: E402
 import reports  # noqa: E402
 import server  # noqa: E402
 
@@ -36,6 +37,24 @@ class Generate(unittest.TestCase):
         reply, _ = self.ask(RIGHT, RIGHT, only=FIRST)
         self.assertEqual((reply["status"], reply["page"]), ("unverified", None))
         self.assertIn("words", reply["unbacked"]["reasons"])
+
+    def test_a_page_lacking_a_word_found_elsewhere_is_not_enough(self):
+        late = dict(FIRST, text="Late quizzes cannot be handed in late.")
+        reports_page = dict(SECOND, text="Reports lose 5% for each day late.")
+        results = ((2, late), (1, reports_page))
+        with mock.patch.object(answer, "chat", side_effect=["5% for each day late."] * 2):
+            reply = answer.generate("What is the penalty for a late quiz?", list(results),
+                                    only=reports_page)
+        self.assertEqual(reply["status"], "unverified")
+        self.assertIn("passed_over", reply["unbacked"]["reasons"])
+
+    def test_the_rest_of_the_picked_page_counts(self):
+        heading = dict(SECOND, text="Shape")
+        body = dict(SECOND, text="The wall does that for the cell.")
+        elsewhere = [(2, dict(FIRST, text="Shape")), (1, body)]
+        self.assertTrue(grounding.passed_over("What shape is the cell?", body, elsewhere))
+        self.assertFalse(grounding.passed_over("What shape is the cell?", body,
+                                               [*elsewhere, (1, heading)]))
 
     def test_the_second_check_still_decides(self):
         reply, _ = self.ask(RIGHT, "NO")

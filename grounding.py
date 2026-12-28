@@ -2074,6 +2074,8 @@ def _share(new, needed, passage):
 # What a trace says about each check that can refuse an answer.
 REFUSALS = {
     "bare": "A yes or no, or an answer this short, with nothing found that it can be checked against.",
+    "passed_over": "The page of the picked passage lacks a word of the question that another "
+                   "passage searched has.",
     "made_up": "A number in the answer is not in the passages or the question, or not in the cited page.",
     "pictured": "A number was only read from a picture.",
     "unvalued": "A probability was asked for and the answer only names it, though the page gives its value.",
@@ -2119,18 +2121,35 @@ def _checked(passage):
     return f"\nChecked against {passage.get('source')}, page {passage.get('page')}." if passage else ""
 
 
+# Words that shape a question without saying what it is about: "How much ...?" and "the
+# difference between ...". A picked page need not hold them. "Happens" looks like one, but
+# leaving it out let wrong picked answers through.
+SHAPING = {"much", "betw"}  # cut to four letters, as passed_over() compares
+
+
+def passed_over(question, only, results):
+    """True if the page of a passage the student picked lacks a word of the question that was
+    found elsewhere in what was searched. An answer from it may then be to another question:
+    the 5% for late reports, when late quizzes were asked about."""
+    words = lambda text: {w[:4] for w in stems(text)}
+    asked = words(WHERE.sub(" ", question)) - UNASSERTED - SHAPING
+    return bool(asked & words(_all(results)) - words(_page(only, results)))
+
+
 def support(answer, question, results, typed=None, beside=True, only=None):
     """Return (share of new words found together in one passage, that passage).
 
     typed is what the student wrote, where question is a rewrite of it using earlier answers.
     beside: see mixed().
     only: the passage the student picked. No other may back the answer, but what was searched
-    with it still counts against it.
+    with it still counts against it, and see passed_over().
 
     Words the rewrite brought in may come from outside what was searched, so the passage
     must also hold every one the answer uses. That is a check of its own: they are left out
     of the share, or finding them would hide other words that the passage lacks.
     """
+    if only and passed_over(question, only, results):
+        return _refuse("passed_over", only)
     if bare(_claim(answer)):
         source = named(_claim(answer), question, [(0, only)] if only else results)
         return (1.0, source) if source else _refuse("bare", None)
@@ -2222,12 +2241,14 @@ def unbacked(answer, question, results, typed=None, only=None):
     a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
     question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
     different statements, or the other way round).
+    "passed_over" (only for a picked passage: see passed_over()).
     """
+    passed = ["passed_over"] if only and passed_over(question, only, results) else []
     if bare(_claim(answer)):
-        return {"spans": [], "reasons": ["bare"]}
+        return {"spans": [], "reasons": ["bare", *passed]}
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed, only)
     if unvalued(answer, question, _page(passage, results)):
-        return {"spans": [], "reasons": ["novalue"]}
+        return {"spans": [], "reasons": ["novalue", *passed]}
     held = set(stems(passage["text"]))
     wrong = lacking(claim, passage["text"])
     spans = []
@@ -2274,7 +2295,7 @@ def unbacked(answer, question, results, typed=None, only=None):
             reasons.append("partial")
         if mixed(claim, question, passage["text"]):
             reasons.append("mixed")
-    return {"spans": spans, "reasons": reasons}
+    return {"spans": spans, "reasons": reasons + passed}
 
 
 def best_lines(answer, passage, question="", size=3):

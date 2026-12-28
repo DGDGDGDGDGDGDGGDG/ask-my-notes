@@ -6,10 +6,15 @@ function rankedPassages(holder, reply, question, report) {
   const box = element("details", "ranked");
   box.append(element("summary", "", `Not what you expected? See the passages found, best first`));
   const list = element("ol");
+  // One passage is marked as cited, though its page may have given several.
+  const lines = (reply.quote ?? "").split("\n");
+  const citedAt = reply.picked ? (reply.page ? reply.picked - 1 : -1) : reply.passages.findIndex((passage) =>
+    passage.page === reply.page && passage.source === reply.source
+      && lines.every((line) => passage.text.includes(line)));
   reply.passages.forEach((passage, index) => {
     const rank = index + 1;
     const item = element("li");
-    const cited = passage.page === reply.page && passage.source === reply.source;
+    const cited = index === citedAt;
     const head = element("p", "report-question",
       `${ordinal(rank)} · ${citeLabel(passage)}${cited ? " · cited above" : ""}`);
     head.title = passage.source;
