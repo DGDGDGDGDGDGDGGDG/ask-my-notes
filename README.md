@@ -346,6 +346,11 @@ note in `data/reports.json` (for a Not verified answer: the pages searched and w
 verified), to be turned into fixes later. It is sent nowhere. **Wrong answers**,
 in the Studio menu, lists the reports and deletes them.
 
+**Not what you expected?** under an answer lists the passages search found, best first. **Answer
+from this passage** has the model write a new answer from that one passage, checked like any other:
+only that passage can be cited, and picking it never makes an answer count as supported.
+**Report this as the right passage** saves a report that names the passage and its rank.
+
 **Why this answer?** under an answer, or under a failed question, lists the steps taken: the
 passages found with their scores and the next few that just missed, each draft the model wrote,
 which check refused it, the second check's reply, the time each step took and any error. These

@@ -74,7 +74,7 @@ MAX_UPLOAD = 100 * 1024 * 1024
 MAX_MEDIA = 4 * 1024 * 1024 * 1024  # a long video lecture; written to disk as it arrives
 HISTORY = DATA / "history.json"  # questions and answers, kept for revision
 MAX_HISTORY = 500  # oldest are dropped beyond this
-SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "find", "quiz", "anki", "practice", "cards", "guide", "sheet", "notebook",
+SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "passages", "find", "quiz", "anki", "practice", "cards", "guide", "sheet", "notebook",
            "reports", "why", "dates", "model", "converter",
            "checks",
            "transcribing", "watching", "linking", "recording", "sound", "studio", "exammode", "start")
@@ -430,6 +430,7 @@ def flag_unsure(item):
 def ask(question, sources, history=(), scope=None, subject=None, turn=None):
     with busy:
         sources = in_subject(sources, subject)
+        chosen = scope
         scope, scope_text, empty, warnings = scoped(sources, scope)
         if empty:  # nothing to answer from: no model is asked
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
@@ -445,15 +446,24 @@ def ask(question, sources, history=(), scope=None, subject=None, turn=None):
                 results = search(question, *load_index(sources, scope))
                 reply = generate(question, results, asked,
                                  lambda doing: progress.update(asking=doing))
-                reasons = (reply.get("unbacked") or {}).get("reasons") or []
-                traces.note(f"Result: {reply.get('status')}",
-                            f"Why: {', '.join(reasons)}" if reasons else "")
+                note_result(reply)
         except (Exception, SystemExit) as error:
             error.trace = trace["id"]  # so that the failure can be looked into
             raise
         finally:
             progress["asking"] = None
             engine["last_used"] = time.time()
+    return finish(reply, asked, question, results, chosen, scope_text, warnings, trace)
+
+
+def note_result(reply):
+    reasons = (reply.get("unbacked") or {}).get("reasons") or []
+    traces.note(f"Result: {reply.get('status')}", f"Why: {', '.join(reasons)}" if reasons else "")
+
+
+def finish(reply, asked, question, results, chosen, scope_text, warnings, trace):
+    """An answer with what the page shows beside it, saved with the earlier questions.
+    asked: the student's own words. chosen: the filters as the page sent them."""
     reply = dict(reply, read_as=question if question != asked else None,
                  passages=[{k: p[k] for k in ("source", "page", "text", "needs_check", "start", "end")
                             if k in p} for _, p in results])
@@ -468,8 +478,9 @@ def ask(question, sources, history=(), scope=None, subject=None, turn=None):
     note = correction_used(reply, asked, results)
     if note:
         reply["corrected"] = note
-    if scope:
+    if scope_text:
         reply["scope_text"] = scope_text
+        reply["scope"] = chosen
     reply = noted(reply, warnings)
     if trace["id"]:
         reply["trace"] = trace["id"]
@@ -479,6 +490,48 @@ def ask(question, sources, history=(), scope=None, subject=None, turn=None):
         except (OSError, ValueError) as error:  # the answer is still shown
             reply = noted(reply, [*warnings, f"This question was not saved. {error}"])
     return reply
+
+
+def ask_passage(question, asked, passages, pick, scope=None, turn=None):
+    """Answer again from the one passage the student picked, of those searched for an earlier
+    answer. passages: [(source, page, text)] as that answer listed them. Nothing is searched,
+    and the text is taken from the notes, not from the request."""
+    with busy:
+        added = notes()
+        kept = [p for _, group in added.values() for p in group]
+        chosen = scope
+        scope = Scope.from_dict(scope)
+        if scope.filtered:
+            kept = scope.apply(kept, catalog(added))
+        kept = {(p["source"], p["page"], p["text"]): p for p in kept}
+        try:
+            results = [(0, kept[key]) for key in passages]
+        except KeyError:
+            raise ValueError("Those notes have changed since this was asked. "
+                             "Ask the question again.") from None
+        only = results[pick][1]
+        scope_text, warnings = None, []
+        if scope.filtered:
+            scope_text = scope.describe(catalog(added))
+        try:
+            with traces.recording(question) as trace:
+                progress.update(asking="Starting the model", turn=turn)
+                use_ollama()
+                traces.note("Started the model")
+                traces.note("Answering from the passage you picked",
+                            f"{only['source']}, page {only['page']}, number {pick + 1} of those "
+                            "searched. Nothing was searched again.")
+                reply = generate(question, results, asked,
+                                 lambda doing: progress.update(asking=doing), only=only)
+                note_result(reply)
+        except (Exception, SystemExit) as error:
+            error.trace = trace["id"]
+            raise
+        finally:
+            progress["asking"] = None
+            engine["last_used"] = time.time()
+    return finish(dict(reply, picked=pick + 1), asked, question, results, chosen, scope_text,
+                  warnings, trace)
 
 
 def quiz(sources, asked, scope=None, subject=None):
@@ -929,7 +982,7 @@ def change_reports(method, parts, body):
         request = json.loads(body or b"{}")
         if method == "POST" and not parts:
             reports.add(request["question"], request["answer"], request["label"], request["cites"],
-                        request.get("note", ""), request.get("reasons", []))
+                        request.get("note", ""), request.get("reasons", []), request.get("better"))
         elif method == "DELETE" and len(parts) == 1:
             reports.delete(parts[0])
         else:
@@ -954,6 +1007,15 @@ def read_request(path, body):
             raise TypeError
         if path == "/api/find":
             return (request,)
+        if path == "/api/ask-passage":
+            listed = [(str(p["source"]), int(p["page"]), str(p["text"]))
+                      for p in request["passages"][:20]]
+            pick = request["pick"]
+            if type(pick) is not int or not 0 <= pick < len(listed):
+                raise TypeError
+            question = request["question"].strip()[:1000]
+            return (question, str(request.get("asked") or question).strip()[:1000], listed, pick,
+                    request.get("scope"), str(request.get("turn") or "")[:60] or None)
         if path in ("/api/quiz", "/api/card"):
             asked = (names(request["sources"]),
                      [(str(a[0]), int(a[1])) for a in request.get("asked", [])[-5000:]],
@@ -1661,7 +1723,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST" and url.path in ("/api/ask", "/api/quiz", "/api/notes",
                                                   "/api/find", "/api/card", "/api/guide",
                                                   "/api/cheatsheet", "/api/weak-cards",
-                                                  "/api/card-mark"):
+                                                  "/api/card-mark", "/api/ask-passage"):
                 length = int(self.headers.get("Content-Length", 0))
                 if length < 0:
                     raise ValueError("The request could not be read.")
@@ -1674,7 +1736,7 @@ class Handler(BaseHTTPRequestHandler):
                 handle = {"/api/find": find_in_notes, "/api/quiz": quiz, "/api/ask": ask,
                           "/api/card": card, "/api/guide": study_guide,
                           "/api/cheatsheet": cheat_sheet, "/api/weak-cards": weak_cards,
-                          "/api/card-mark": mark_card}[url.path]
+                          "/api/card-mark": mark_card, "/api/ask-passage": ask_passage}[url.path]
                 return self.send(200, handle(*read_request(url.path, body)))
             self.send(404, {"error": "Not found"})
         except corrections.Conflict as error:
