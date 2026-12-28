@@ -80,6 +80,13 @@ A source with pictures the app could not read in full, or with arrows in a diagr
 corrected from its view. Find, answers and quizzes then use your text and say so. Undo puts the
 app's reading back, and the original file is never changed.
 
+A page is also listed there when it holds words that read as an order to an AI ("ignore the previous
+instructions"), or, in a file added from now on, text that cannot be seen on the page (white on white,
+too small, off the page). The app reads such text like any other, so an answer citing that page says
+so too. This finds only some wordings. A false statement planted in a file that gives no order cannot
+be told from your notes, so take care with files from people you do not know. Hidden text in Word
+files, and text placed off a slide, may not be noticed.
+
 | Label | Meaning |
 |---|---|
 | Supported | Most of the answer's meaningful words are in one passage, it adds no new numbers, the cited page holds every number it states, a "yes", or an answer to a yes-or-no question, that adds nothing to the question has every word asked about behind it, it does not pair a number with the wrong thing ("15 marks" when the notes say "15 mins"), it does not add or drop a "not", it is not taken wholly from a different clause than the one asked about, its numbers do not rest on text read from a picture, it is more than a bare yes or no, and the question says what it is about. After all that, the model is asked once more whether the passage gives this as the answer, and must say yes. Where the only doubt is that the answer stands in a different sentence or point from the one the question is worded like, that second question decides it |

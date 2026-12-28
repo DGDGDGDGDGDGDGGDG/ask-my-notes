@@ -14,6 +14,7 @@ from difflib import SequenceMatcher
 
 import misheard
 import pictures
+import planted
 import transcript
 from ingest import chunk_lines, kind_runs, structured_pages
 from scope import page_total
@@ -161,7 +162,26 @@ def words_unchecked(folder):
     return (folder / transcript.FILE).exists() and heard_wrong(folder, wait=False) is None
 
 
+def planted_reasons(folder):
+    """planted.reasons() for a file as it was read: a page the student corrected is judged as
+    first read, so that it stays listed."""
+    try:
+        fixed = {n: e["reading"] for n, e in load(folder).items() if e["status"] == "fixed"}
+        passages = [p for p in _passages(folder) if p["page"] not in fixed]
+        return planted.reasons(folder, passages + [p for group in fixed.values() for p in group])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}  # the other reasons must still show
+
+
 def reasons(folder, wait=True):
+    """{page: why} for pages to look at: see read_wrongly() and planted.reasons()."""
+    found = read_wrongly(folder, wait)
+    for number, why in planted_reasons(folder).items():
+        found[number] = f"{found[number]}; {why}" if number in found else why
+    return found
+
+
+def read_wrongly(folder, wait=True):
     """{page: why} for pages where text in a picture was left out or could not be read, and
     for parts of a transcript that may be wrong. Judged from what was saved; no model is called."""
     if (folder / transcript.FILE).exists():

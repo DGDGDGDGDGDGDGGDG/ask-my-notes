@@ -24,6 +24,7 @@ import pdfdoc  # noqa: E402
 import transcript  # noqa: E402
 from ollama_service import NO_WINDOW  # noqa: E402
 from grounding import PICTURE_MARK  # noqa: E402
+import planted  # noqa: E402
 import sections  # noqa: E402
 from pictures import NEEDS_PICTURE, new_lines, read_pictures, without_arrows  # noqa: E402
 
@@ -347,6 +348,13 @@ def ingest(pdf, progress=lambda step: None):
     lines = pdfdoc.page_lines(shown)
     found, body = sections.find(pdf, shown, lines), body_size(lines)
     sections.write(out, found)
+    progress("Looking for hidden text")
+    try:
+        hidden = pdfdoc.hidden_lines(shown)
+    except Exception as error:  # a warning that cannot be worked out must not stop a file being added
+        hidden = {}
+        print(f"Could not look for hidden text: {error}")
+    (out / planted.FILE).write_text(json.dumps(hidden, ensure_ascii=False), encoding="utf-8")
     passages = []
     for number, text in clean(pages):
         kinds = line_kinds(parts[number], text)

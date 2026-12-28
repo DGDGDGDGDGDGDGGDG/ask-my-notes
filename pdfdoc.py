@@ -88,6 +88,56 @@ _DASHES = "-\u2010\u2012\u2013\u2212"
 _SPELLED = {"\u2264": "<=", "\u2265": ">=", "\u2260": "!=", "\u2192": "->"}
 
 
+CONTRAST = 24  # grey levels: text differing less than this from what is around it cannot be seen
+TINY = 3  # points: smaller type cannot be read
+HIDDEN_LETTERS = 8  # fewer than this is a stray mark, not text
+
+
+def hidden_lines(path):
+    """{page number: the first line of text on it that cannot be seen}: the same colour as
+    what is behind it, not painted, too small to read, or outside the page."""
+    found = {}
+    with _lock, pdfium.PdfDocument(path) as document:
+        for number, page in enumerate(document, 1):
+            picture = page.render(scale=1).to_pil().convert("L")
+            width, height = picture.size
+            text = page.get_textpage()
+            chars, boxes, sizes = [], [], []
+            for index in range(text.count_chars() + 1):
+                char = ("\n" if index == text.count_chars()
+                        else chr(pdfium.raw.FPDFText_GetUnicode(text, index)))
+                if char not in "\r\n":
+                    chars.append(char)
+                    if not char.isspace() and char.isprintable():
+                        left, bottom, right, top = text.get_charbox(index, loose=True)
+                        xs, ys = zip(*(_on_picture(page, picture.size, x, y)
+                                       for x, y in ((left, bottom), (right, top))))
+                        boxes.append((min(xs), min(ys), max(xs), max(ys)))
+                        sizes.append(top - bottom if right - left else 0)
+                    continue
+                if len(boxes) >= HIDDEN_LETTERS:
+                    box = (max(0, min(b[0] for b in boxes)), max(0, min(b[1] for b in boxes)),
+                           min(width, max(b[2] for b in boxes)), min(height, max(b[3] for b in boxes)))
+                    outside = box[0] >= box[2] or box[1] >= box[3]
+                    if outside or max(sizes) < TINY or _flat(picture.crop(box)):
+                        found[number] = " ".join("".join(chars).split())
+                        break
+                chars, boxes, sizes = [], [], []
+    return found
+
+
+def _flat(picture):
+    low, high = picture.getextrema()
+    return high - low < CONTRAST
+
+
+def _on_picture(page, size, x, y):
+    """Where a point of the page falls on its picture, whatever its rotation and crop."""
+    across, down = ctypes.c_int(), ctypes.c_int()
+    pdfium.raw.FPDF_PageToDevice(page, 0, 0, size[0], size[1], 0, x, y, across, down)
+    return across.value, down.value
+
+
 def _mathematical(inside):
     """Whether what stands just inside a bracket is a number, a sign or a letter on its own,
     as in [0,1), f(x) and (-inf, 0], and not a word."""
