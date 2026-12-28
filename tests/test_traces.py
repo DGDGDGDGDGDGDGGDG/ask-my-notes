@@ -121,11 +121,53 @@ class Traces(unittest.TestCase):
             self.addCleanup(patch.stop)
         with mock.patch.object(answer, "chat", side_effect=[BACKED, "YES"]):
             reply = server.ask(QUESTION, ["a.pdf"])
+        self.assertEqual(titles(traces.get(reply["trace"]))[0], "Started the model")
         self.assertIn("Result: supported", titles(traces.get(reply["trace"])))
         with mock.patch.object(answer, "chat", side_effect=RuntimeError("model broke")):
             with self.assertRaises(RuntimeError) as raised:
                 server.ask(QUESTION, ["a.pdf"])
         self.assertEqual(titles(traces.get(raised.exception.trace))[-1], "Error: model broke")
+
+    def test_a_full_disk_loses_neither_the_answer_nor_the_error_reply(self):
+        class Full(io.StringIO):
+            def write(self, text):
+                raise OSError(28, "No space left on device")
+
+        full = OSError(28, "No space left on device")
+        with mock.patch.object(traces, "_save", side_effect=full), \
+                contextlib.redirect_stderr(Full()):
+            reply, trace = None, None
+            with traces.recording(QUESTION) as trace:
+                reply = generate(BACKED, "YES")
+            self.assertEqual(reply, generate(BACKED, "YES"))
+            self.assertIsNone(trace["id"])
+            with self.assertRaisesRegex(RuntimeError, "model broke"):
+                with traces.recording(QUESTION):
+                    raise RuntimeError("model broke")
+
+    def test_an_error_recording_the_search_keeps_its_results(self):
+        passages = [PAGE]
+        with mock.patch.object(search, "embed", lambda texts: [[1.0, 0.0]]):
+            plain = search.search("membrane", passages, [[1.0, 0.0]])
+            with mock.patch.object(search, "note_search", side_effect=RuntimeError("broke")), \
+                    contextlib.redirect_stderr(io.StringIO()) as log:
+                with traces.recording("membrane"):
+                    self.assertEqual(search.search("membrane", passages, [[1.0, 0.0]]), plain)
+        self.assertIn("broke", log.getvalue())
+
+    def test_no_half_written_file_is_left_behind(self):
+        with traces.recording(QUESTION):
+            pass
+        part = traces._part(traces._path())
+        with mock.patch.object(traces.os, "replace", side_effect=OSError("stopped")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            with traces.recording(QUESTION):
+                pass
+        self.assertFalse(part.exists())
+        part.write_text("bits of the notes", encoding="utf-8")  # the app stopped during a save
+        traces.clear()
+        self.assertFalse(part.exists())
+        self.assertFalse(traces._path().exists())
 
 
 if __name__ == "__main__":

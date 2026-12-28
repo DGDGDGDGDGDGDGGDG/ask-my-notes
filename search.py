@@ -14,6 +14,7 @@ import math
 import re
 from collections import Counter
 import sys
+import traceback
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -202,7 +203,10 @@ def search(question, passages, vectors, top_k=TOP_K, keywords=True, per_page=PER
                 combined[i] += weight / (FUSION + rank)
     results = best(zip(combined, passages), top_k, per_page)
     if traces.active():
-        note_search(question, passages, meaning, combined, results, per_page)
+        try:
+            note_search(question, passages, meaning, combined, results, per_page)
+        except Exception:  # recording must never break an answer
+            traces.log(traceback.format_exc())
     return results
 
 

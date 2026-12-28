@@ -437,6 +437,7 @@ def ask(question, sources, history=(), scope=None, subject=None, turn=None):
             with traces.recording(question) as trace:
                 progress.update(asking="Starting the model", turn=turn)
                 use_ollama()
+                traces.note("Started the model")  # so that this time is not counted as searching
                 if history:
                     progress["asking"] = "Working out what your question refers to"
                 asked, question = question, standalone(question, list(history))
@@ -1686,8 +1687,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(400, {"error": str(error)})
         except (Exception, SystemExit) as error:  # library code exits with a message
             # The whole error goes to data/app.log (or the terminal), to find the cause by.
-            print(f"{time.strftime('%Y-%m-%d %H:%M')} {method} {url.path} failed\n"
-                  f"{traceback.format_exc()}", file=sys.stderr)
+            traces.log(f"{time.strftime('%Y-%m-%d %H:%M')} {method} {url.path} failed\n"
+                       f"{traceback.format_exc()}")
             traced = getattr(error, "trace", None)
             self.send(500, {"error": str(error) or type(error).__name__,
                             **({"trace": traced} if traced else {})})
