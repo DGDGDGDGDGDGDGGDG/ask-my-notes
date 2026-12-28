@@ -26,6 +26,7 @@
   <script src="/sheet.js" defer></script>
   <script src="/notebook.js" defer></script>
   <script src="/reports.js" defer></script>
+  <script src="/why.js" defer></script>
   <script src="/dates.js" defer></script>
   <script src="/model.js" defer></script>
   <script src="/converter.js" defer></script>
@@ -511,9 +512,20 @@
     </form>
   </dialog>
 
+  <dialog id="why" aria-labelledby="why-title">
+    <h2 id="why-title">Why this answer?</h2>
+    <p class="muted">The steps taken, saved only on this computer. The last 200 questions are kept.</p>
+    <p id="why-status" role="status"></p>
+    <ol id="why-steps"></ol>
+    <form method="dialog">
+      <button id="why-clear" type="button" class="danger">Clear all traces</button>
+      <button value="close" autofocus>Close</button>
+    </form>
+  </dialog>
+
   <dialog id="confirm-history" aria-labelledby="confirm-history-title">
     <h2 id="confirm-history-title">Clear saved questions?</h2>
-    <p>All saved questions and answers are deleted. Your notes are not affected.</p>
+    <p>All saved questions, answers and their traces are deleted. Your notes are not affected.</p>
     <form method="dialog">
       <button value="cancel" autofocus>Keep</button>
       <button value="clear" class="danger">Clear</button>

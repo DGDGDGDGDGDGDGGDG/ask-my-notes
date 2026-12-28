@@ -15,6 +15,7 @@ function showFailure(holder, error) {
   holder.className = "answer failed";
   holder.replaceChildren(element("p", "badge", error.body?.off ? "– The model is off" : "! Something went wrong"),
     element("p", "", error.message));
+  if (error.body?.trace) holder.append(whyButton(error.body.trace));
 }
 
 const tickedSources = () => [...document.querySelectorAll("#note-list input:checked")].map((box) => box.value);
@@ -136,6 +137,7 @@ function showReply(holder, reply, question, showCited = true) {
   }
   holder.append(reportWrong({ question: title, answer: reply.text, label: reply.status,
     cites: [...reported.values()], reasons: reply.unbacked?.reasons ?? [] }));
+  if (reply.trace) holder.append(whyButton(reply.trace));
   const heard = reply.passages.some((passage) => isTranscript(passage.source));
   holder.append(element("p", "muted", heard ? "Passages searched" : "Pages searched"), pages);
   if (cited && showCited) showPage(...cited);

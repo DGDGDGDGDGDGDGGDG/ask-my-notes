@@ -56,6 +56,7 @@ class Scoped(Notes):
         before = server.ask("What is a sprint?", self.all)
         everything = {"files": self.all, "sections": [], "kinds": []}
         after = server.ask("What is a sprint?", self.all, scope=everything)
+        self.assertNotEqual(before.pop("trace"), after.pop("trace"))  # each asking has its own
         self.assertEqual(before, after)
         self.assertNotIn("scope_text", after)
         passages = search.search("What is a sprint?", *search.load_index(self.all))

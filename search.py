@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from grounding import NEGATION, tokens
 import switch
+import traces
 from ollama_service import ollama
 from scope import catalog  # noqa: E402
 
@@ -199,7 +200,29 @@ def search(question, passages, vectors, top_k=TOP_K, keywords=True, per_page=PER
         for rank, i in enumerate(order):
             if scores[i] > 0:
                 combined[i] += weight / (FUSION + rank)
-    return best(zip(combined, passages), top_k, per_page)
+    results = best(zip(combined, passages), top_k, per_page)
+    if traces.active():
+        note_search(question, passages, meaning, combined, results, per_page)
+    return results
+
+
+def note_search(question, passages, meaning, combined, results, per_page):
+    """For the trace: the passages found, and the next few that just missed."""
+    words_scores = keyword_scores(question, passages)
+    place = {id(p): i for i, p in enumerate(passages)}
+
+    def scored(pairs, **extra):
+        return [{"source": p.get("source"), "page": p.get("page"), "score": round(score, 4),
+                 "meaning": round(meaning[place[id(p)]], 3),
+                 "words": round(words_scores[place[id(p)]], 2), **extra} for score, p in pairs]
+
+    found = scored(results)
+    for row, (_, p) in zip(found, results):
+        row["text"] = p["text"]
+    missed = best(zip(combined, passages), len(results) + 5, per_page)[len(results):]
+    traces.note("Searched your notes", f"Searched for: {question}\nPassages looked through: "
+                f"{len(passages)}. These were used, then the next best, which the model did not see.",
+                found + scored(missed, missed=True))
 
 
 def show(results):

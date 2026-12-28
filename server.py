@@ -14,6 +14,7 @@ import shutil
 import sys
 import threading
 import time
+import traceback
 import webbrowser
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -50,6 +51,7 @@ import record  # noqa: E402
 import recordings  # noqa: E402
 import transcript  # noqa: E402
 import switch  # noqa: E402
+import traces  # noqa: E402
 import watch  # noqa: E402
 import uuid  # noqa: E402
 import answer  # noqa: E402
@@ -73,7 +75,7 @@ MAX_MEDIA = 4 * 1024 * 1024 * 1024  # a long video lecture; written to disk as i
 HISTORY = DATA / "history.json"  # questions and answers, kept for revision
 MAX_HISTORY = 500  # oldest are dropped beyond this
 SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "find", "quiz", "anki", "practice", "cards", "guide", "sheet", "notebook",
-           "reports", "dates", "model", "converter",
+           "reports", "why", "dates", "model", "converter",
            "checks",
            "transcribing", "watching", "linking", "recording", "sound", "studio", "exammode", "start")
 FILES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -432,15 +434,22 @@ def ask(question, sources, history=(), scope=None, subject=None, turn=None):
         if empty:  # nothing to answer from: no model is asked
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
         try:
-            progress.update(asking="Starting the model", turn=turn)
-            use_ollama()
-            if history:
-                progress["asking"] = "Working out what your question refers to"
-            asked, question = question, standalone(question, list(history))
-            progress["asking"] = "Searching your notes"
-            results = search(question, *load_index(sources, scope))
-            reply = generate(question, results, asked,
-                             lambda doing: progress.update(asking=doing))
+            with traces.recording(question) as trace:
+                progress.update(asking="Starting the model", turn=turn)
+                use_ollama()
+                if history:
+                    progress["asking"] = "Working out what your question refers to"
+                asked, question = question, standalone(question, list(history))
+                progress["asking"] = "Searching your notes"
+                results = search(question, *load_index(sources, scope))
+                reply = generate(question, results, asked,
+                                 lambda doing: progress.update(asking=doing))
+                reasons = (reply.get("unbacked") or {}).get("reasons") or []
+                traces.note(f"Result: {reply.get('status')}",
+                            f"Why: {', '.join(reasons)}" if reasons else "")
+        except (Exception, SystemExit) as error:
+            error.trace = trace["id"]  # so that the failure can be looked into
+            raise
         finally:
             progress["asking"] = None
             engine["last_used"] = time.time()
@@ -461,6 +470,8 @@ def ask(question, sources, history=(), scope=None, subject=None, turn=None):
     if scope:
         reply["scope_text"] = scope_text
     reply = noted(reply, warnings)
+    if trace["id"]:
+        reply["trace"] = trace["id"]
     with busy:
         try:
             save_history({"question": asked, "time": time.strftime("%Y-%m-%d %H:%M"), "reply": reply})
@@ -1516,6 +1527,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 <= length <= MAX_UPLOAD:
                     raise ValueError("The request could not be read.")
                 return self.send(200, change_reports(method, parts[2:], self.rfile.read(length)))
+            if parts[:2] == ["api", "traces"]:
+                if method == "GET" and len(parts) == 3:
+                    return self.send(200, traces.get(parts[2]))
+                if method == "DELETE" and len(parts) == 2:
+                    traces.clear()
+                    return self.send(200, {})
+                return self.send(404, {"error": "Not found"})
             if url.path == "/api/checks":
                 if method in ("GET", "DELETE"):
                     return self.send(200, checks(method, query))
@@ -1582,6 +1600,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "DELETE" and url.path == "/api/history":
                 with busy:
                     HISTORY.unlink(missing_ok=True)
+                    traces.clear()  # they hold the same questions
                 return self.send(200, [])
             if url.path == "/api/battery":
                 if method == "GET":
@@ -1666,7 +1685,12 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError) as error:
             self.send(400, {"error": str(error)})
         except (Exception, SystemExit) as error:  # library code exits with a message
-            self.send(500, {"error": str(error) or type(error).__name__})
+            # The whole error goes to data/app.log (or the terminal), to find the cause by.
+            print(f"{time.strftime('%Y-%m-%d %H:%M')} {method} {url.path} failed\n"
+                  f"{traceback.format_exc()}", file=sys.stderr)
+            traced = getattr(error, "trace", None)
+            self.send(500, {"error": str(error) or type(error).__name__,
+                            **({"trace": traced} if traced else {})})
 
     def do_GET(self):
         self.handle_request("GET")
