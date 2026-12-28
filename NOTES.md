@@ -30,6 +30,7 @@
 - `ollama_service.py`: Run Ollama only while it is needed, without stopping it under another program.
 - `web/passages.js`: under an answer, the passages searched in rank order; answering from one (`server.ask_passage`, `generate(only=...)`) and reporting one as the right one.
 - `pdfdoc.py`: The few PDF jobs the converter's output does not cover, done with pypdfium2: whether a file can be opened, how many pages it has, and a picture of a page.
+- `planted.py`: Orders written to an AI, and text that cannot be seen on the page, listed as pages to check. Nothing is removed. Measurements: `evaluation/prompt_injection.py`.
 - `pictures.py`: Read text from page pictures with two local models that can see images.
 - `power.py`: Battery saver: whether Windows says the computer is on battery, and the setting. What it holds back is in `server.rest`, `server.load_models`, `server.list_notes`, `switch.request_options` and `converter.hold`.
 - `practice.py`: Flashcards the student marked, kept in data/weak_cards.json with the day each is due again, so that they can be practised later without the model. A missed card is due at once; a known one after growing gaps. Past the 2,000 cap, missed cards are kept longest. web/cards.js reloads due cards when the date changes, and goes over carded pages again with their earlier questions so the model writes different ones.

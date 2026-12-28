@@ -478,6 +478,12 @@ def finish(reply, asked, question, results, chosen, scope_text, warnings, trace)
     note = correction_used(reply, asked, results)
     if note:
         reply["corrected"] = note
+    # A planted order or hidden text on the cited page passes the checks, as the words are there.
+    if reply.get("status") == "supported" and reply["source"] in (added := notes()):
+        folder = added[reply["source"]][0]
+        why = corrections.planted_reasons(folder).get(reply["page"])
+        if why and reply["page"] not in corrections.states(folder):
+            reply["planted"] = why
     if scope_text:
         reply["scope_text"] = scope_text
         reply["scope"] = chosen

@@ -52,7 +52,7 @@ function drawList(listed) {
   const heard = isTranscript(checking);
   $("check-intro").textContent = listed.length
     ? (heard ? "Parts of this transcript that may be wrong. Listen to each at the time given."
-      : "Pages in this source that the app may have read wrongly. Compare each with the original.")
+      : "Pages in this source to look at: they may have been read wrongly, or hold text to be wary of. Compare each with the original.")
     : `Nothing was flagged in this source. You can still correct this ${isTranscript(checking) ? "part" : "page"}.`;
   $("check-list").replaceChildren(...listed.map(({ page, reason, status }) => {
     const button = element("button", status ? "done" : "");

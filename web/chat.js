@@ -107,6 +107,7 @@ function showReply(holder, reply, question, showCited = true) {
   if (reply.quote) holder.append(element("blockquote", "", quoteText(reply.quote)));
   if (reply.corrected) holder.append(correctedNote(correctionText(reply.corrected, reply.source)));
   if (reply.transcript) holder.append(heardNote(HEARD[reply.transcript]));
+  if (reply.planted) holder.append(heardNote(`Check the page this cites. ${reply.planted}`));
 
   const pages = element("div", "pages");
   const seen = new Set();
