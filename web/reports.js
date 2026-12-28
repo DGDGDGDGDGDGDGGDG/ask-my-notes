@@ -1,8 +1,8 @@
 // Answers reported as wrong: the button under each answer, and the list in the right panel.
 // They are kept in the data folder on this computer and sent nowhere.
-function reportWrong(report) {
+function reportWrong(report, words = "Report as wrong") {
   const box = element("div", "report");
-  const open = element("button", "report-open", "Report as wrong");
+  const open = element("button", "report-open", words);
   open.type = "button";
   const form = element("form", "report-form");
   form.hidden = true;
@@ -55,9 +55,17 @@ function reportItem(report) {
   if (report.label === "unverified" && report.cites.length) {
     item.append(element("p", "muted", "Pages searched"));
   }
+  if (report.better) {
+    item.append(element("p", "muted", `You said the ${ordinal(report.better.rank)} passage found is the right one`),
+      element("blockquote", "ranked-text", report.better.quote));
+  }
   if (report.note) item.append(element("blockquote", "", report.note));
   const foot = element("div", "note-foot");
-  for (const cite of report.cites) {
+  const shown = [...report.cites];
+  if (report.better && !shown.some((c) => c.source === report.better.source && c.page === report.better.page)) {
+    shown.push(report.better);
+  }
+  for (const cite of shown) {
     foot.append(textButton(`${cite.source} ${placeText(cite, true)}`, () => openCitation(cite)));
   }
   foot.append(element("span", "muted", report.time));

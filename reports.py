@@ -39,8 +39,9 @@ def _save(saved):
     os.replace(part, DATA / "reports.json")
 
 
-def add(question, answer, label, cites, note="", reasons=()):
-    """reasons: why the answer was Not verified, as answer.generate() codes them."""
+def add(question, answer, label, cites, note="", reasons=(), better=None):
+    """reasons: why the answer was Not verified, as answer.generate() codes them.
+    better: the searched passage the student says is the right one, with its rank."""
     if not (all(isinstance(value, str) for value in (question, answer, note))
             and label in LABELS and isinstance(cites, list) and isinstance(reasons, (list, tuple))
             and all(isinstance(code, str) and len(code) <= 40 for code in reasons)):
@@ -53,6 +54,10 @@ def add(question, answer, label, cites, note="", reasons=()):
               "cites": [clean_cite(cite) for cite in cites[:MAX_CITES]], "note": note.strip()}
     if reasons:
         report["reasons"] = list(reasons[:10])
+    if better is not None:
+        if not (type(better["rank"]) is int and better["rank"] > 0 and isinstance(better["text"], str)):
+            raise TypeError
+        report["better"] = dict(clean_cite({**better, "quote": better["text"]}), rank=better["rank"])
     with _lock:
         _save(load() + [report])
 

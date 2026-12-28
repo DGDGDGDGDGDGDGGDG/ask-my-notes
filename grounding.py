@@ -2004,11 +2004,13 @@ def _copied(claim, text):
     return run.size if run.size >= COPIED else 0
 
 
-def _compare(answer, question, results, typed):
+def _compare(answer, question, results, typed, only=None):
     """What support() and unbacked() both look at: the claim, with page references and list
     numbers blanked out, its new words, the words a rewrite brought in that it must keep,
     whether it has a number found nowhere, the passage it is checked against, and the numbers
-    for which only a picture reader vouches."""
+    for which only a picture reader vouches.
+
+    only: check against this passage, one of the results, instead of the one that fits best."""
     claim = _claim(answer)
     said = set(stems(question))
     added = said - set(stems(typed)) if typed is not None else set()
@@ -2043,7 +2045,7 @@ def _compare(answer, question, results, typed):
                 len(new & words) / len(new),
                 len(asked & {w[:4] for w in words}))
 
-    passage = max((p for _, p in results), key=score)
+    passage = only or max((p for _, p in results), key=score)
     equation = _quoted_equation(claim, question, passage["text"])
     claim = _reworded(claim, question, passage["text"])
     # A read-out equation may have no word left to look for once "equals" is blanked.
@@ -2117,20 +2119,22 @@ def _checked(passage):
     return f"\nChecked against {passage.get('source')}, page {passage.get('page')}." if passage else ""
 
 
-def support(answer, question, results, typed=None, beside=True):
+def support(answer, question, results, typed=None, beside=True, only=None):
     """Return (share of new words found together in one passage, that passage).
 
     typed is what the student wrote, where question is a rewrite of it using earlier answers.
     beside: see mixed().
+    only: the passage the student picked. No other may back the answer, but what was searched
+    with it still counts against it.
 
     Words the rewrite brought in may come from outside what was searched, so the passage
     must also hold every one the answer uses. That is a check of its own: they are left out
     of the share, or finding them would hide other words that the passage lacks.
     """
     if bare(_claim(answer)):
-        source = named(_claim(answer), question, results)
+        source = named(_claim(answer), question, [(0, only)] if only else results)
         return (1.0, source) if source else _refuse("bare", None)
-    claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed)
+    claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed, only)
     if made_up:
         # a number that appears nowhere was made up
         return _refuse("made_up", None, ", ".join(sorted(made_up)))
@@ -2208,7 +2212,7 @@ def _words(text):
             yield start, end, stems(found[0])
 
 
-def unbacked(answer, question, results, typed=None):
+def unbacked(answer, question, results, typed=None, only=None):
     """Why support() did not back an answer: {"spans": [[start, end]], "reasons": [code]}.
 
     The spans are the answer's words that the passage checked does not hold, and numbers found
@@ -2221,7 +2225,7 @@ def unbacked(answer, question, results, typed=None):
     """
     if bare(_claim(answer)):
         return {"spans": [], "reasons": ["bare"]}
-    claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed)
+    claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed, only)
     if unvalued(answer, question, _page(passage, results)):
         return {"spans": [], "reasons": ["novalue"]}
     held = set(stems(passage["text"]))

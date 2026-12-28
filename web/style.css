@@ -413,6 +413,16 @@ mark.unbacked {
 .note-foot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .note-foot button { font-size: 0.8125rem; padding: 0.2rem 0.6rem; }
 .note-foot button.icon { margin-inline-start: auto; }
+.ranked { margin-top: 0.5rem; }
+.ranked summary, .ranked button { font-size: 0.8125rem; }
+.ranked summary { cursor: pointer; color: var(--muted); }
+.ranked ol { padding-inline-start: 0; list-style: none; }
+.ranked li { padding: 0.6rem 0; border-top: 1px solid var(--soft); }
+.ranked-text { max-height: 9rem; overflow: auto; overflow-wrap: anywhere; }
+.ranked-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ranked-actions button { padding: 0.2rem 0.6rem; }
+.ranked-actions .report { margin: 0; }
+.ranked-actions .report:has(form:not([hidden])), .ranked-actions .report:has(p:not(:empty)) { flex-basis: 100%; }
 .report { margin-top: 0.4rem; }
 .report button { font-size: 0.8125rem; padding: 0.2rem 0.6rem; }
 .report-form { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }

@@ -84,9 +84,14 @@ function markWords(answer, text, spans) {
 function showReply(holder, reply, question, showCited = true) {
   const title = reply.read_as || question;  // a follow-up is saved as the full question asked
   const style = LABELS[reply.status][0];
-  const label = labelWords(reply.status, (reply.passages ?? []).map((p) => p.source));
+  let label = labelWords(reply.status, (reply.passages ?? []).map((p) => p.source));
+  if (reply.picked && reply.status === "not found") label = "– Not found in that passage";
   holder.className = `answer ${style}`;
   holder.replaceChildren(element("p", "badge", label));
+  if (reply.picked) {
+    holder.append(element("p", "muted", `Written from the ${ordinal(reply.picked)} passage, which you `
+      + "picked. It is checked like any other answer."));
+  }
   if (reply.read_as) holder.append(element("p", "muted read-as", `Read as: ${reply.read_as}`));
   if (reply.scope_text) {
     const only = reply.status === "not found" ? "Only the chosen scope was searched" : "Searched only in";
@@ -135,11 +140,13 @@ function showReply(holder, reply, question, showCited = true) {
         quote: cited ? reply.quote : null });
     }
   }
-  holder.append(reportWrong({ question: title, answer: reply.text, label: reply.status,
-    cites: [...reported.values()], reasons: reply.unbacked?.reasons ?? [] }));
+  const report = { question: title, answer: reply.text, label: reply.status,
+    cites: [...reported.values()], reasons: reply.unbacked?.reasons ?? [] };
+  holder.append(reportWrong(report));
   if (reply.trace) holder.append(whyButton(reply.trace));
   const heard = reply.passages.some((passage) => isTranscript(passage.source));
   holder.append(element("p", "muted", heard ? "Passages searched" : "Pages searched"), pages);
+  if (reply.passages.length > 1) holder.append(rankedPassages(holder, reply, question, report));
   if (cited && showCited) showPage(...cited);
 }
 

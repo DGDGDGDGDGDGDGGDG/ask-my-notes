@@ -148,10 +148,12 @@ def standalone(question, history):
     return used
 
 
-def generate(question, results, typed=None, step=lambda text: None):
+def generate(question, results, typed=None, step=lambda text: None, only=None):
     """Return an answer marked "supported", "unverified" (with why) or "not found".
     typed: the student's own words, where question is a rewrite of them.
     step: told in a few words what is about to be done, to show while the student waits.
+    only: a passage the student picked from results. The model writes from it alone and only it
+    can be cited; the checks still see everything in results, so picking makes none easier.
 
     "supported" needs both the code's checks and then confirmed(), which can take the label away:
     when it disagrees, no other draft is tried. One exception gives it: where no draft passes the
@@ -169,13 +171,13 @@ def generate(question, results, typed=None, step=lambda text: None):
     for instructions, writing in ((INSTRUCTIONS, "Writing an answer"),
                                   (SECOND_TRY, "Trying the answer again")):
         step(writing)
-        text = draft(question, results, instructions)
+        text = draft(question, [(0, only)] if only else results, instructions)
         traces.note(writing, f"The model wrote: {text}")
         if DECLINED.search(text):
             traces.note("The model declined", "It said the passages do not answer the question.")
             continue
         # The page and the lines shown are chosen by the code, never by the model.
-        share, source = support(text, question, results, typed)
+        share, source = support(text, question, results, typed, only=only)
         text = re.sub(r"\s*\(page \d+\)", "", text)
         guess = text
         if share >= MIN_SUPPORT and not unclear:
@@ -187,7 +189,7 @@ def generate(question, results, typed=None, step=lambda text: None):
         if not unclear and not beside:
             traces.note("Checking again", "Leaving out the two rules about neighbouring "
                                           "statements, which the second check may overrule.")
-            share, source = support(text, question, results, typed, beside=False)
+            share, source = support(text, question, results, typed, beside=False, only=only)
             if share >= MIN_SUPPORT:
                 beside = text, source
     else:  # no draft passed the code's checks
@@ -200,7 +202,7 @@ def generate(question, results, typed=None, step=lambda text: None):
     if disputed:
         reply["unbacked"] = {"spans": [], "reasons": ["second"]}
     elif guess:  # which words the check could not find; no model is asked
-        reply["unbacked"] = unbacked(guess, question, results, typed)
+        reply["unbacked"] = unbacked(guess, question, results, typed, only=only)
         if unclear:
             reply["unbacked"]["reasons"].append("reference")
     return reply
