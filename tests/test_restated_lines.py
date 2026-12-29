@@ -26,3 +26,10 @@ def test_people_in_groups_is_left_to_the_model():
     assert backed("How big should the groups be for tasting?",
                   "The groups should be 6-7 people.",
                   "Tasting activity\nForm groups of 6-7.\nTaste the three soups.", beside=False)
+
+
+def test_groups_of_people():
+    page = "Tasting activity\nForm groups of 6-7.\nTaste the three soups."
+    question = "How big should the groups be for tasting?"
+    assert backed(question, "The groups should be of 6-7 people.", page, beside=False)
+    assert not backed(question, "The groups should be of 5-6 people.", page, beside=False)
