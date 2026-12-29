@@ -265,5 +265,20 @@ class SavedCases(unittest.TestCase):
             self.assertEqual(tuple(got), expected[name], name)
 
 
+class MadeConditionTest(unittest.TestCase):
+    PAGE = ("These jobs are needed for the launch. If even one urgent job is not finished, "
+            "the launch is cancelled.\nAsk whether the launch can happen without the job.")
+
+    def test_words_of_one_rule_made_the_condition_of_something_else(self):
+        self.assertTrue(grounding.made_condition(
+            "A job is urgent if even one is not finished and the launch is cancelled.", self.PAGE))
+
+    def test_the_rule_itself_and_other_conditions_pass(self):
+        for claim in ("The launch is cancelled if even one urgent job is not finished.",
+                      "A job is urgent when it is needed for the launch.",
+                      "The launch is cancelled."):
+            self.assertFalse(grounding.made_condition(claim, self.PAGE), claim)
+
+
 if __name__ == "__main__":
     unittest.main()

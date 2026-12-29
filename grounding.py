@@ -1458,6 +1458,28 @@ TELLS = re.compile(r"\d|\b(?:where|after|before|until|then|that|which|as\s+(?:lo
                    r"nine|ten)\b", re.I)
 
 
+def made_condition(claim, text):
+    """Whether the claim is "X if Y" where Y takes words from both sides of one "If A, B"
+    sentence of the passage and X shares nothing with B: the sentence gives B for A, so the
+    claim has made part of it the condition of something else. A sentence that does say X
+    with Y clears it."""
+    parts = re.split(r"\b(?:if|when|once)\b", claim, maxsplit=1, flags=re.I)
+    if len(parts) < 2 or not parts[0].strip():
+        return False
+    main, condition = set(stems(parts[0])), set(stems(parts[1]))
+    found = False
+    for sentence in re.split(r"(?<=[.!?])\s+|\n(?=[A-Z•-])", text):
+        rule = re.match(r"\W*(?:if|when|once)\b([^,]+),(.+)", " ".join(sentence.split()), re.I)
+        if rule:
+            given, then = set(stems(rule[1])), set(stems(rule[2]))
+            if (len(condition & (given | then)) >= len(condition) * .6 and then and not main & then
+                    and condition & (then - given - main) and condition & (given - main)):
+                found = True
+        elif len(set(stems(sentence)) & (main | condition)) >= .8 * len(main | condition):
+            return False
+    return found
+
+
 def circular(claim, question):
     """True if "How do I check whether X is Y?" is answered with Y again: "it is hardy if
     it shows hardiness". That gives no way to tell, whatever page holds the words."""
@@ -2332,6 +2354,7 @@ REFUSALS = {
     "swapped_order": "The answer turns the question's order round.",
     "turned_extreme": "A word such as most or least is turned round.",
     "unconfirmed": "It only agrees with the question, and the passage lacks part of what was asked.",
+    "made_condition": "It makes part of one rule in the passage the condition of something else.",
     "circular": "It answers how to check for something with that thing's own name.",
     "short_list": "Several things were asked for and only part of a list was given.",
     "misfiled": "The words are put under a different heading or row from the passage's.",
@@ -2455,6 +2478,7 @@ def support(answer, question, results, typed=None, beside=True, only=None):
         ("turned_extreme", lambda: turned_extreme(claim, text)),
         ("unconfirmed", lambda: unconfirmed(claim, question, text)),
         ("circular", lambda: circular(claim, question)),
+        ("made_condition", lambda: made_condition(claim, text)),
         ("short_list", lambda: short_list(claim, question, text)))
     refused = refused or mixed_by(claim, question, text, beside)
     if refused:
