@@ -226,7 +226,9 @@ async function showSaved() {
     $("saved-list").replaceChildren(...saved.reverse().map(({ question, time, reply }) => {
       const entry = element("details");
       const summary = element("summary", "", question);
-      summary.append(element("span", "muted", `${labelWords(reply.status, (reply.passages ?? []).map((p) => p.source))} · ${time}`));
+      const labels = (reply.parts ?? [reply])
+        .map((part) => labelWords(part.status, (part.passages ?? []).map((p) => p.source)));
+      summary.append(element("span", "muted", `${labels.join(" · ")} · ${time}`));
       const holder = element("div", "answer");
       showReply(holder, reply, question, false);
       entry.append(summary, holder);

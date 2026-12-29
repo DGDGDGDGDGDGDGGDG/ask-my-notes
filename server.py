@@ -56,7 +56,7 @@ import watch  # noqa: E402
 import uuid  # noqa: E402
 import answer  # noqa: E402
 import search as searching  # noqa: E402
-from answer import generate, standalone  # noqa: E402
+from answer import generate, split, standalone  # noqa: E402
 from grounding import correction_used, stems  # noqa: E402
 from backfill import FIELDS, backfill  # noqa: E402
 from ingest import folder_for, ingest, is_office  # noqa: E402
@@ -443,17 +443,42 @@ def ask(question, sources, history=(), scope=None, subject=None, turn=None):
                     progress["asking"] = "Working out what your question refers to"
                 asked, question = question, standalone(question, list(history))
                 progress["asking"] = "Searching your notes"
-                results = search(question, *load_index(sources, scope))
-                reply = generate(question, results, asked,
-                                 lambda doing: progress.update(asking=doing))
-                note_result(reply)
+                lines = split(question)
+                index = load_index(sources, scope)
+                answered = []  # (question, typed, reply, results): one, or one for each half
+                for number, line in enumerate(lines or [question], 1):
+                    part = f"Part {number} of {len(lines)}: " if lines else ""
+                    if lines:
+                        traces.note(f"Part {number} of {len(lines)}", line)
+                        progress["asking"] = part + "Searching your notes"
+                    results = search(line, *index)
+                    # A half of the student's own words is checked as if it had been typed. After a
+                    # rewrite, the words the rewrite brought in must still be found.
+                    typed = line if lines and question == asked else asked
+                    reply = generate(line, results, typed,
+                                     lambda doing, part=part: progress.update(asking=part + doing))
+                    note_result(reply)
+                    answered.append((line, typed, reply, results))
         except (Exception, SystemExit) as error:
             error.trace = trace["id"]  # so that the failure can be looked into
             raise
         finally:
             progress["asking"] = None
             engine["last_used"] = time.time()
-    return finish(reply, asked, question, results, chosen, scope_text, warnings, trace)
+    if not lines:
+        _, _, reply, results = answered[0]
+        return finish(reply, asked, question, results, chosen, scope_text, warnings, trace)
+    parts = []
+    for line, typed, reply, results in answered:
+        half = dict(described(reply, typed, line, results), read_as=line, part=True)
+        if scope_text:
+            half["scope"] = chosen  # "Answer from this passage" keeps to it
+        parts.append(half)
+    statuses = {half["status"] for half in parts}
+    return keep({"parts": parts, "status": statuses.pop() if len(statuses) == 1 else "unverified",
+                 "text": " ".join(half["text"] for half in parts),
+                 "read_as": question if question != asked else None},
+                asked, chosen, scope_text, warnings, trace)
 
 
 def note_result(reply):
@@ -461,9 +486,8 @@ def note_result(reply):
     traces.note(f"Result: {reply.get('status')}", f"Why: {', '.join(reasons)}" if reasons else "")
 
 
-def finish(reply, asked, question, results, chosen, scope_text, warnings, trace):
-    """An answer with what the page shows beside it, saved with the earlier questions.
-    asked: the student's own words. chosen: the filters as the page sent them."""
+def described(reply, asked, question, results):
+    """An answer with what the page shows beside it. asked: the student's own words."""
     reply = dict(reply, read_as=question if question != asked else None,
                  passages=[{k: p[k] for k in ("source", "page", "text", "needs_check", "start", "end")
                             if k in p} for _, p in results])
@@ -484,6 +508,18 @@ def finish(reply, asked, question, results, chosen, scope_text, warnings, trace)
         why = corrections.planted_reasons(folder).get(reply["page"])
         if why and reply["page"] not in corrections.states(folder):
             reply["planted"] = why
+    return reply
+
+
+def finish(reply, asked, question, results, chosen, scope_text, warnings, trace):
+    """One answer as the page shows it, saved with the earlier questions."""
+    return keep(described(reply, asked, question, results), asked, chosen, scope_text, warnings,
+                trace)
+
+
+def keep(reply, asked, chosen, scope_text, warnings, trace):
+    """Add what belongs to the question as a whole, and save it with the earlier ones.
+    chosen: the filters as the page sent them."""
     if scope_text:
         reply["scope_text"] = scope_text
         reply["scope"] = chosen

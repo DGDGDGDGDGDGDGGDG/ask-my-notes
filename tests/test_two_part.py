@@ -1,0 +1,95 @@
+"""A question that asks two things is answered half by half. No model is used."""
+import contextlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import answer  # noqa: E402
+import server  # noqa: E402
+import traces  # noqa: E402
+
+PAGES = {page: {"page": page, "source": "a.pdf", "needs_check": False, "text": text}
+         for page, text in ((1, "The membrane controls what enters the cell."),
+                            (2, "The nucleus stores genes."))}
+TWO = "What does the membrane control and what does the nucleus store?"
+FIRST, SECOND = "What does the membrane control?", "What does the nucleus store?"
+
+
+def split(question, reply):
+    with mock.patch.object(answer, "chat", return_value=reply):
+        return answer.split(question)
+
+
+class SplitTest(unittest.TestCase):
+    def test_two_separate_questions_are_split(self):
+        self.assertEqual(split(TWO, f"{FIRST}\n{SECOND}"), [FIRST, SECOND])
+
+    def test_a_single_question_a_list_or_a_comparison_is_never_shown_to_the_model(self):
+        for question in (FIRST, "What is the order of push, peek and pop?",
+                         "What is a heap and how is it different from a queue?"):
+            with mock.patch.object(answer, "chat", side_effect=AssertionError):
+                self.assertIsNone(answer.split(question))
+
+    def test_halves_that_cannot_be_trusted_are_refused(self):
+        question = "What is a heap and how is a queue built?"
+        for reply in ("What is a heap?\nHow is it built?",  # points at something
+                      "What is a binary heap?\nHow is a queue built?",  # a word not asked
+                      question,  # one line
+                      "What is a heap?\nWhat is a heap?"):
+            self.assertIsNone(split(question, reply), reply)
+
+
+class AskTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        data = Path(folder.name)
+        found = lambda question, *a: [(1, PAGES[1 if "membrane" in question else 2])]
+        for target, name, value in (
+                (server, "HISTORY", data / "history.json"), (server, "use_ollama", lambda: None),
+                (server, "in_subject", lambda s, subject: s),
+                (server, "scoped", lambda s, d: (None, None, False, [])),
+                (server, "load_index", lambda *a: ([], [])), (server, "search", found),
+                (server, "notes", lambda: {"a.pdf": (data, list(PAGES.values()))}),
+                (traces, "_path", lambda: data / "traces.json")):
+            patched = mock.patch.object(target, name, value)
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def ask(self, question, *said, **kwargs):
+        with mock.patch.object(answer, "chat", side_effect=list(said)), \
+                contextlib.redirect_stderr(None):
+            return server.ask(question, ["a.pdf"], **kwargs)
+
+    def test_each_half_has_its_own_passages_citation_and_label(self):
+        reply = self.ask(TWO, f"{FIRST}\n{SECOND}", PAGES[1]["text"], "YES",
+                         "The nucleus stores ribosomes.", "The nucleus stores ribosomes.")
+        first, second = reply["parts"]
+        self.assertEqual((first["read_as"], first["status"], first["page"]), (FIRST, "supported", 1))
+        self.assertEqual((second["read_as"], second["status"], second["page"]),
+                         (SECOND, "unverified", None))
+        self.assertEqual([[p["page"] for p in half["passages"]] for half in reply["parts"]],
+                         [[1], [2]])
+        self.assertEqual(reply["status"], "unverified")
+        (saved,) = server.load_history()
+        self.assertEqual((saved["question"], saved["reply"]), (TWO, reply))
+
+    def test_a_question_that_is_not_split_is_answered_as_one(self):
+        reply = self.ask(TWO, TWO, PAGES[1]["text"], "YES")
+        self.assertNotIn("parts", reply)
+        self.assertEqual(reply["page"], 1)
+
+    def test_a_follow_up_keeps_the_words_the_rewrite_brought_in_under_check(self):
+        with mock.patch.object(server, "generate", wraps=answer.generate) as generate:
+            self.ask("And what about it and what does the nucleus store?", TWO,
+                     f"{FIRST}\n{SECOND}", PAGES[1]["text"], "YES", PAGES[2]["text"], "YES",
+                     history=[{"question": "a", "answer": "b"}])
+        self.assertEqual({call.args[2] for call in generate.call_args_list},
+                         {"And what about it and what does the nucleus store?"})
+
+
+if __name__ == "__main__":
+    unittest.main()
