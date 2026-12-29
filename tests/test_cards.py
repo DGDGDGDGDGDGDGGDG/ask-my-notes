@@ -104,13 +104,30 @@ class Cards(Notes):
             reply = server.card(["a.pdf"], [], {"kinds": ["table"]})
         self.assertTrue(reply["scope_empty"])
 
+    def test_a_mock_exam_is_planned_by_topic_without_a_model(self):
+        with mock.patch.object(server, "use_ollama", side_effect=AssertionError):
+            plan = server.mock_plan(["a.pdf", "b.pdf"])
+            empty = server.mock_plan(["a.pdf"], {"kinds": ["table"]})
+        self.assertEqual([(t["source"], t["name"], t["pages"]) for t in plan["topics"]],
+                         [("a.pdf", None, [1, 2]), ("b.pdf", None, [1])])
+        self.assertTrue(empty["scope_empty"])
+
+    def test_a_named_page_is_the_only_one_tried(self):
+        reply = server.card(["a.pdf", "b.pdf"], [], wanted=("a.pdf", 2))
+        self.assertEqual((reply["page"], reply["card"]["page"]), (("a.pdf", 2), 2))
+        gone = server.card(["a.pdf"], [], wanted=("a.pdf", 9))
+        self.assertEqual((gone["page"], gone["card"]), (None, None))
+
     def test_the_request_is_checked(self):
         body = json.dumps({"sources": ["a.pdf"], "asked": [["a.pdf", 1]]})
         self.assertEqual(server.read_request("/api/card", body)[:2], (["a.pdf"], [("a.pdf", 1)]))
         body = json.dumps({"sources": ["a.pdf"], "have": [["a.pdf", 1, "q", "a"]]})
         self.assertEqual(server.read_request("/api/card", body)[4], [("a.pdf", 1, "q", "a")])
-        with self.assertRaises(ValueError):
-            server.read_request("/api/card", b"[1]")
+        body = json.dumps({"sources": ["a.pdf"], "page": ["a.pdf", 2]})
+        self.assertEqual(server.read_request("/api/card", body)[5], ("a.pdf", 2))
+        for body in (b"[1]", b'{"sources": ["a.pdf"], "page": 2}'):
+            with self.assertRaises(ValueError):
+                server.read_request("/api/card", body)
 
 
 if __name__ == "__main__":

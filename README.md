@@ -390,6 +390,14 @@ reaches the same answer. You mark yourself against the lines from the notes; no 
 you. In one run of 20 questions every answer matched its page, and about two questions were
 weak (about an example or a class task). A question took about 2 seconds.
 
+## Mock exam
+
+Choose **Mock exam** in the **Studio** menu, then how many questions and minutes. The questions pass
+the same check as quiz questions, are spread across topics (a section of a file, or the whole file
+where it has none) and are all written before the clock starts. You may get fewer than you asked for.
+At the end you mark your own answers, and see the topics you missed most with the pages to go back
+to. Missed questions join your flashcards. The exam is not kept if the app is closed or reloaded.
+
 ## Exam mode (Windows)
 
 For exams that ban having language models installed. Press **Exam mode** at the top of the app.

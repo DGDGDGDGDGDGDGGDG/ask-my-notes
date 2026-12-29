@@ -17,6 +17,10 @@ $("quiz").addEventListener("click", () => {
   showStudio(false);
   openQuiz();
 });
+$("mock-button").addEventListener("click", () => {
+  showStudio(false);
+  openMock();
+});
 $("cards-button").addEventListener("click", () => {
   showStudio(false);
   openCards();
