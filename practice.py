@@ -13,6 +13,7 @@ import threading
 from datetime import date, timedelta
 from itertools import combinations
 
+from quiz import usable
 from scope import KINDS, Scope
 from search import DATA
 
@@ -71,13 +72,15 @@ def page_text(passages, source, page):
     return hashlib.sha256("\n".join(said).encode()).hexdigest()
 
 
-def _shown_as(passage):
-    """The texts a card of this passage may carry: all of it, or what a kind filter leaves."""
-    yield passage["text"]
-    for size in range(1, len(KINDS)):
+def _shown_as(page):
+    """The texts a card may carry, given the passages of its page: a whole passage, or a part that
+    quiz.usable cuts from the page (it leaves out links and picture text, and joins and splits
+    again), each with all kinds of content or only those a filter leaves."""
+    for size in range(len(KINDS)):  # none chosen: nothing is filtered
         for kinds in combinations(KINDS, size):
-            if trimmed := Scope(kinds=kinds)._of_kinds(passage):
-                yield trimmed["text"]
+            trimmed = [t for p in page if (t := Scope(kinds=kinds)._of_kinds(p))]
+            for p in trimmed + usable(trimmed):
+                yield p["text"]
 
 
 def _key(card):
@@ -93,8 +96,8 @@ def mark(card, right, passages):
         raise TypeError
     kept = {name: card[name] for name in FIELDS}
     kept.update({name: card[name] for name in TIMES if type(card.get(name)) in (int, float)})
-    if not any(card["text"] in _shown_as(p) for p in passages
-               if p["source"] == card["source"] and p["page"] == card["page"]):
+    page = [p for p in passages if p["source"] == card["source"] and p["page"] == card["page"]]
+    if card["text"] not in _shown_as(page):
         raise ValueError("That page's text has changed, so the card was not saved.")
     said = page_text(passages, kept["source"], kept["page"])
     today = date.today()

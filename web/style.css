@@ -372,6 +372,8 @@ mark.unbacked {
 .foot { text-align: center; padding: 0 1rem 0.5rem; font-size: 0.75rem; }
 #quiz-view + #quiz-next { margin-block-end: 1rem; }
 #mock-view { margin-block-end: 1rem; max-width: 65ch; }
+#mock-over { position: fixed; inset-block-end: 1rem; inset-inline: 1rem; z-index: 7; margin-inline: auto; width: fit-content; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--panel); border: 1px solid var(--danger); border-radius: 0.75rem; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
+#mock-over[hidden] { display: none; }
 #mock-view h3 { font-size: 0.9375rem; margin: 1.25rem 0 0.25rem; }
 #mock-view select { width: auto; margin-inline-start: 0.5rem; }
 #mock-view .mock-clock { display: flex; justify-content: space-between; gap: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
