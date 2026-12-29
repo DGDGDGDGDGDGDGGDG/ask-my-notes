@@ -396,7 +396,8 @@ Choose **Mock exam** in the **Studio** menu, then how many questions and minutes
 the same check as quiz questions, are spread across topics (a section of a file, or the whole file
 where it has none) and are all written before the clock starts. You may get fewer than you asked for.
 At the end you mark your own answers, and see the topics you missed most with the pages to go back
-to. Missed questions join your flashcards. The exam is not kept if the app is closed or reloaded.
+to. Missed questions join your flashcards. If the time runs out while you are elsewhere in the app,
+it says so. The exam is not kept if the app is closed or reloaded, and the app asks first.
 
 ## Exam mode (Windows)
 

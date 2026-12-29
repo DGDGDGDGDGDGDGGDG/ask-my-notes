@@ -94,7 +94,8 @@ def word_starts(text):
 # Words that only shape a question. Every other word of a question must be in the passage.
 FRAMING = word_starts("describe define explain state give list name call one purpose main primary "
                       "key role function meaning mean happen according difference between type "
-                      "kind does during important involve long many much often way")
+                      "kind does during important involve long many much often way "
+                      "value refer regarding shape formula equals making actually")
 
 
 def question_backed(question, text):

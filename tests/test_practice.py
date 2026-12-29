@@ -11,6 +11,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import practice  # noqa: E402
+import quiz  # noqa: E402
 import search  # noqa: E402
 import server  # noqa: E402
 from test_find import Notes  # noqa: E402
@@ -103,6 +104,21 @@ class Missed(Notes):
         self.assertEqual(len(practice.load()), 2)
         with self.assertRaises(ValueError):
             practice.mark(dict(self.card(), text="Printed"), False, [mixed])
+
+    def test_a_card_from_a_page_with_links_or_a_long_page_can_be_marked(self):
+        words = " ".join(["The nucleus of a made-up cell keeps the plans for every protein."] * 40)
+        self.add("c.pdf", "The quiet vacuole keeps water and salts apart from the rest of the made-up "
+                 "plant cell, and presses outward so that the soft stem holds itself upright in a "
+                 "breeze.\n\n[Links and notes]\nLink: https://example.org/cells", words)
+        passages = search.notes()["c.pdf"][1]
+        parts = quiz.usable(passages)
+        self.assertGreater(len(parts), 2)  # the long page is split
+        for part in parts:
+            card = dict(self.card(), source="c.pdf", page=part["page"], quote=part["text"],
+                        text=part["text"])
+            self.assertEqual(server.mark_card(card, False)["weak"], 0)
+        with self.assertRaisesRegex(ValueError, "text has changed"):
+            server.mark_card(dict(card, text=card["text"] + " More."), False)
 
     def test_past_the_cap_missed_cards_are_kept(self):
         card = self.card()

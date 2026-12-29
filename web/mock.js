@@ -36,6 +36,7 @@ function mockReset(message = "") {
   clearInterval(mock.timer);
   Object.assign(mock, { phase: "setup", questions: [], at: 0, scope: "", scopeText: "",
     warnings: [], tried: 0, message, unsaved: 0 });
+  $("mock-over").hidden = true;
   if (panelMode === "mock") clearPage();
   drawMock();
 }
@@ -94,6 +95,17 @@ function mockPage(topics) {
 const shuffled = (list) => list.map((value) => [Math.random(), value])
   .sort((a, b) => a[0] - b[0]).map(([, value]) => value);
 
+// The topics of a plan, ready to draw pages from. Sections of one file that share a name, such as
+// two "Summary" sections, are told apart by the first page of each, as their scores are by name.
+function mockTopics(planned) {
+  const named = (topic) => topic.name ? `${topic.name} · ${shortName(topic.source)}` : shortName(topic.source);
+  const uses = new Map();
+  for (const topic of planned) uses.set(named(topic), (uses.get(named(topic)) ?? 0) + 1);
+  return planned.map((topic) => ({ source: topic.source,
+    name: uses.get(named(topic)) > 1 ? `${named(topic)} (from page ${Math.min(...topic.pages)})` : named(topic),
+    pages: shuffled(topic.pages), made: 0, tried: 0 }));
+}
+
 async function makeMock() {
   const run = ++mock.run;
   const scope = quizScope();
@@ -106,9 +118,7 @@ async function makeMock() {
     if (run !== mock.run) return;
     mock.scopeText = plan.scope_text ?? "";
     mock.warnings = plan.warnings ?? [];
-    const topics = shuffled(plan.topics ?? []).map((topic) => ({ source: topic.source,
-      name: topic.name ? `${topic.name} · ${shortName(topic.source)}` : shortName(topic.source),
-      pages: shuffled(topic.pages), made: 0, tried: 0 }));
+    const topics = shuffled(mockTopics(plan.topics ?? []));
     for (let topic; mock.questions.length < mock.length && (topic = mockPage(topics));) {
       const page = [topic.source, topic.pages.pop()];
       const mark = textChanges.length;
@@ -166,6 +176,8 @@ function finishMock(message = "") {
   for (const q of mock.questions) q.right = q.typed.trim() ? null : false;
   Object.assign(mock, { phase: "review", message });
   drawMock();
+  // With another panel open, or none, the end of the time would pass unseen.
+  if (message && panelMode !== "mock") $("mock-over").hidden = false;
   $("mock-view").scrollIntoView({ block: "nearest" });
 }
 
@@ -272,7 +284,8 @@ async function showMockResults() {
   drawMock();
 }
 
-// The topics with a missed question, weakest first: by the share missed, then by how many.
+// The topics with the most missed questions first, then by the share missed: with a question or
+// two in each topic, the share alone would put 1 of 1 above 4 of 5.
 function weakTopics(questions) {
   const topics = new Map();
   for (const q of questions) {
@@ -282,7 +295,7 @@ function weakTopics(questions) {
     topics.set(q.topic, topic);
   }
   return [...topics.values()].sort((a, b) =>
-    b.missed.length / b.asked - a.missed.length / a.asked || b.missed.length - a.missed.length);
+    b.missed.length - a.missed.length || b.missed.length / b.asked - a.missed.length / a.asked);
 }
 
 function drawMockResults(holder) {
@@ -290,7 +303,7 @@ function drawMockResults(holder) {
   const topics = weakTopics(mock.questions);
   const weak = topics.filter((topic) => topic.missed.length);
   holder.append(element("p", "badge", `You got ${right} of ${mockCount(mock.questions.length)}.`));
-  if (weak.length) holder.append(element("p", "", "Your weakest topics, weakest first:"));
+  if (weak.length) holder.append(element("p", "", "Topics to go back to, most questions missed first:"));
   for (const topic of weak) {
     const seen = new Set();
     const pages = topic.missed.map((q) => q.item).sort((a, b) => a.page - b.page)
@@ -324,6 +337,7 @@ function drawMock() {
 
 // Chosen in the Studio menu: come back to wherever the exam is.
 function openMock() {
+  $("mock-over").hidden = true;
   clearPage();
   openPanel("mock", true);
   drawMock();
@@ -355,3 +369,12 @@ function forgetMock(source, page) {
   dropMockQuestions(({ item }) => item.source !== source || item.page !== page,
     "A page's text changed, so its question was taken out.");
 }
+
+$("mock-over-open").addEventListener("click", openMock);
+
+// An exam is kept only in this window: ask before a reload or a close loses it.
+addEventListener("beforeunload", (event) => {
+  if (mock.phase !== "exam" && mock.phase !== "review") return;
+  event.preventDefault();
+  event.returnValue = "";
+});

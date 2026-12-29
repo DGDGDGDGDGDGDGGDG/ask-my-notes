@@ -32,6 +32,12 @@ class Quiz(unittest.TestCase):
         self.assertTrue(acceptable("What is the meaning of the term saga?", answer, PASSAGE))
         self.assertTrue(acceptable("Which tales are sagas?", answer, PASSAGE))
 
+    def test_a_word_that_only_shapes_a_question_need_not_be_on_the_page(self):
+        answer = "A tale too long to tell in one evening."
+        for question in ("What does the term saga refer to?", "What is actually meant by a saga?",
+                         "What is a saga, regarding its shape?"):
+            self.assertTrue(acceptable(question, answer, PASSAGE), question)
+
     def test_a_card_that_only_points_at_something_is_dropped(self):
         passage = dict(PASSAGE, text="We hold two meetings. The first one shows the software. "
                                      "The second stage of a saga is the telling.")
