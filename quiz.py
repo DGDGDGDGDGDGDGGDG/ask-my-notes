@@ -18,7 +18,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from answer import chat, generate
 from grounding import (CJK, MIN_SUPPORT, NEGATION, NUMBER, best_lines, lacking, misplaced_number,
-                       plain, quantities, reverses, stems, support)
+                       plain, quantities, reverses, stems, support,
+                       tokens)
 from ingest import chunk
 from ollama_service import ollama
 from search import load_index, search
@@ -42,7 +43,9 @@ ORDINAL = r"(?:first|second|third|fourth|other|last|next|former|latter)"
 UNNAMED = r"(?:approach|kind|meeting|method|option|part|stage|step|thing|type|way)"
 VAGUE = re.compile(rf"\b{ORDINAL} ones?\b|"
                    rf"\bthe (?:two|three|four) {UNNAMED}(?:e?s)(?: described| mentioned| discussed)?"
-                   r"\s*(?:\?|share\b|differ\b|have in common\b|for\s*\?)", re.IGNORECASE)
+                   r"\s*(?:\?|share\b|differ\b|have in common\b|for\s*\?)|"
+                   # A card does not say what a bare letter stands for.
+                   r"\bprobability that (?-i:[A-Z]) (?:equals|is equal to)\b", re.IGNORECASE)
 STEP = re.compile(rf"\bthe {ORDINAL} {UNNAMED}(?:e?s)?\b(?! (?:of|in|for|to|after|before|when)\b)",
                   re.IGNORECASE)
 # "In test-driven development, what is the first step?" names its topic before the step.
@@ -92,17 +95,22 @@ def word_starts(text):
 
 
 # Words that only shape a question. Every other word of a question must be in the passage.
-FRAMING = word_starts("describe define explain state give list name call one purpose main primary "
-                      "key role function meaning mean happen according difference between type "
-                      "kind does during important involve long many much often way "
-                      "value refer regarding shape formula equals making actually")
+# Whole words: cut short, "formula" would let in "formal" and "value" "valuable".
+FRAMING = set("describe describes described description define defines defined definition explain explains "
+              "explained explanation state states stated give gives given list lists listed name names named "
+              "call calls called one purpose purposes main mainly primary key role roles function functions "
+              "meaning meanings mean means meant happen happens according difference differences differ "
+              "different between type types kind kinds does during important importance involve involves "
+              "involved long many much often way ways value values refer refers referred regarding shape "
+              "shapes formula formulas equals making actually".split())
 
 
 def question_backed(question, text):
     """True if the question states nothing the passage does not: only the answer is compared
     with the second answer, so an invented fact in the question would otherwise be shown."""
     asked = word_starts(question)
-    new = asked - word_starts(text) - FRAMING
+    said = " ".join(word for word in tokens(plain(question)) if word not in FRAMING)
+    new = word_starts(said) - word_starts(text)
     # Chinese, Japanese and Korean come as pairs of characters, which also cross word breaks,
     # so most of them must be there rather than all.
     pairs = {w for w in new if re.match(rf"[{CJK}]", w)}
