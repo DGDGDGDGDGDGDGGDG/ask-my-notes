@@ -2093,7 +2093,7 @@ def _all(results):
 # Headings are read whole: "Common mistakes" heads a list of mistakes, but "Learning from past
 # mistakes" and "Strategies to avoid deadlock" do not. Words before the noun:
 _OFTEN = r"(?:common|popular|typical|frequent|usual|classic)"
-_LEAD = (rf"(?:(?:the|some|a few|top|key|main|big|biggest|\d+|{_OFTEN})\s+)*"
+_LEAD = (rf"(?:(?:the|some|a few|top|key|main|big|biggest|\d+|{_OFTEN}|(?:frequently|commonly|often)[\s-]+made)\s+)*"
          r"(?:(?!(?:reducing|avoiding|preventing|fixing|correcting|handling|finding|spotting|detecting|"
          r"learning|reporting|making|standard|no)\b)[\w'\u2019-]+\s+)?")
 # And after it: "students make when ...", or, after "Common", "... in sampling".
@@ -2121,8 +2121,22 @@ NOT_TO_DO = re.compile(
     r"|(?:(?:what|things|habits|practices)\s+)?to\s+avoid(?:\s+(?:when|while)\b.*)?"
     r"|(?:(?:what|things)\s+)?not\s+to\s+do\b.*|what\s+not\s+to\b.*|(?:the\s+)?don['\u2019]?ts?"
     r"|do\s+not(?:\s+do\s+(?:this|these))?|never\s+do\s+(?:this|these)|avoid)", re.I)
-# "Week 3:" before a heading says nothing of what it heads.
-PART_OF = re.compile(r"^\W*(?:(?:unit|week|lecture|chapter|part|topic|section)\s*\d+|\d+(?:\.\d+)+)\W+", re.I)
+# "Common errors" may also list errors by name, each with what it is (see _names_error). Not
+# where the heading says the errors are students' or about something: those list beliefs.
+ERRORS = re.compile(
+    rf"(?:the\s+|some\s+)?{_OFTEN}\s+(?:(?!students?\b|exams?\b|answer)[\w-]+\s+)?errors"
+    r"(?:\s+(?:in|with|when|of)\b(?!.*\b(?:students?|exams?|answers?)\b).*)?", re.I)
+# A standard error or a margin of error is a quantity, not one of the errors.
+STATISTIC = re.compile(r"(?i)\b(?:standard|margin|squared?|absolute|relative|mean)\b")
+# A question for what one named error is, or how it comes about.
+ASKS_ERROR = re.compile(
+    r"\W*(?:(?:what\s+(?:is|are|causes|raises)|define)\s+(?:(?:a|an|the)\s+)?(?P<term>{0})|"
+    r"(?:what\s+does\s+(?:(?:a|an|the)\s+)?(?P<meant>{0})\s+mean)|"
+    r"(?:when\s+does\s+(?:(?:a|an|the)\s+)?(?P<met>{0})\s+(?:occur|happen)))\W*".format(
+        r"(?:[\w-]+\s+){0,4}?[\w-]*(?:error|fault|exception)s?"), re.I)
+# "Week 3:" before a heading, or "(Week 3)" after it, says nothing of what it heads.
+PART_OF = re.compile(r"^\W*(?:(?:unit|week|lecture|chapter|part|topic|section)\s*\d+|\d+(?:\.\d+)+)\W+"
+                     r"|\s*\((?:unit|week|lecture|chapter|part|topic|section)\s*\d+\)(?=[\s#*_:.!]*$)", re.I)
 # "How to avoid mistakes" asks for advice, not for the mistakes.
 ADVICE = re.compile(r"\b(?:how\s+(?:to|do|can|should)\b[^?]*?\b(?:avoid|prevent|fix|spot)|"
                     r"avoiding|preventing|fixing|correcting|handling)\b", re.I)
@@ -2145,9 +2159,13 @@ ASKS_FOR_DENIED = re.compile(
 
 
 def _denies(heading):
-    """"untrue" or "not to do" if the heading says so of the lines under it, else None."""
+    """"untrue", "not to do" or "errors" if the heading says so of the lines under it, else None."""
     heading = PART_OF.sub("", heading).strip(" #*_:.!")
-    return "untrue" if UNTRUE.fullmatch(heading) else "not to do" if NOT_TO_DO.fullmatch(heading) else None
+    if UNTRUE.fullmatch(heading):
+        return "untrue"
+    if ERRORS.fullmatch(heading):
+        return "errors"
+    return "not to do" if NOT_TO_DO.fullmatch(heading) else None
 
 
 def _marked_lines(passage, results):
@@ -2201,6 +2219,16 @@ def _defines(question, line):
         rf"|does\s+{re.escape(found['term'])}\s+mean)\W*$", question))
 
 
+def _names_error(question, line):
+    """True if the question asks about a named error and the line begins with that name."""
+    found = ASKS_ERROR.fullmatch(question)
+    name = found and (found["term"] or found["meant"] or found["met"])
+    if not name or STATISTIC.search(name):
+        return False
+    term = r"\s+".join(map(re.escape, name.split()))
+    return bool(re.match(rf"(?i)(?:(?:a|an|the)\s+)?{term}(?![\w'\u2019-])", line))
+
+
 def denied(claim, question, passage, results):
     """True if what the answer says is found above all on a line that the page gives as a
     mistake, a myth or a thing to avoid, and neither the question nor the answer says so.
@@ -2215,7 +2243,8 @@ def denied(claim, question, passage, results):
     for line, kind in _marked_lines(passage, results):
         words = set(stems(line))
         marked = bool(kind) and not (
-            kind == "not to do" and (OUTCOME.search(question) or _defines(question, line)))
+            kind in ("not to do", "errors") and (OUTCOME.search(question) or _defines(question, line))
+            or kind == "errors" and _names_error(question, line))
         best[marked] = max(best[marked], (len(new & words), len(asked & words), len(said & words)))
     # A plain "yes" adds no word, so there the question's words tell which line it rests on.
     return best[True] > best[False] and bool(best[True][0] or not new and best[True][1])
