@@ -27,9 +27,11 @@ class SplitTest(unittest.TestCase):
     def test_two_separate_questions_are_split(self):
         self.assertEqual(split(TWO, f"{FIRST}\n{SECOND}"), [FIRST, SECOND])
 
-    def test_a_single_question_a_list_or_a_comparison_is_never_shown_to_the_model(self):
+    def test_a_single_question_or_a_list_is_never_shown_to_the_model(self):
         for question in (FIRST, "What is the order of push, peek and pop?",
-                         "What is a heap and how is it different from a queue?"):
+                         "What happens when a test fails and is retried?",
+                         "How does a tree store energy in the day and in the night?",
+                         "Is a stack faster than a queue and why?"):
             with mock.patch.object(answer, "chat", side_effect=AssertionError):
                 self.assertIsNone(answer.split(question))
 
@@ -40,6 +42,35 @@ class SplitTest(unittest.TestCase):
                       question,  # one line
                       "What is a heap?\nWhat is a heap?"):
             self.assertIsNone(split(question, reply), reply)
+
+    def test_a_half_that_lost_what_it_is_about_is_refused(self):
+        for question, first, second in (
+                ("Who was Ada and what was her work?", "Who was Ada?", "What was her work?"),
+                ("What is mitosis and why is the process important?",
+                 "What is mitosis?", "Why is the process important?"),
+                ("What rule covers an unclear need and who must decide?",
+                 "What rule covers an unclear need?", "Who must decide?"),
+                ("When is the midterm and where is the venue?",
+                 "When is the midterm?", "Where is the venue?"),
+                ("In a heap, what is the root and what is the height?",
+                 "In a heap, what is the root?", "What is the height?"),
+                ("What is the worst case of quicksort and what is the best case?",
+                 "What is the worst case of quicksort?", "What is the best case?")):
+            self.assertIsNone(split(question, f"{first}\n{second}"), question)
+
+    def test_a_half_may_use_only_words_of_the_other(self):
+        lines = ["What is a heap?", "How is a heap built?"]
+        self.assertEqual(split("What is a heap and how is it built?", "\n".join(lines)), lines)
+
+    def test_a_comparison_is_split_only_when_it_stays_whole(self):
+        lines = ["What is a heap?", "How is a heap different from a queue?"]
+        self.assertEqual(split("What is a heap and how is it different from a queue?",
+                               "\n".join(lines)), lines)
+        self.assertIsNone(split(
+            "What is the difference between how a cat eats and how a dog eats?",
+            "What is the difference between how a cat eats?\nHow does a dog eat?"))
+        self.assertIsNone(split("How is a heap different from a queue and how is a queue used?",
+                                "How is a heap used?\nHow is a queue used?"))
 
 
 class AskTest(unittest.TestCase):

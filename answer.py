@@ -68,13 +68,38 @@ What is a heap?
 How is a heap built?"""
 
 # Only shown to the model: "and" followed by the start of a second question, or two question marks.
-# A plain "and" often joins two items of one list, which splitting breaks apart.
-MAY_BE_TWO = re.compile(r"\band\s+(?:what|how|when|why|which|who|where|is|are|does|do|can|explain|in)\b"
+# A plain "and" often joins two items of one list, which splitting breaks apart, and so does
+# "and is" or "and in" with no new subject after it: "fails and is retried" is one question.
+MAY_BE_TWO = re.compile(r"\band\s+(?:(?:what|how|when|why|which|who|where|explain)\b"
+                        r"|(?:is|are|does|do|can)\s+(?:it|its|they|the|a|an|there|i|you|we|two|any|all)\b"
+                        r"|in\s+(?:what|which)\b)"
                         r"|\?.*\w.*\?", re.IGNORECASE)
-# Halving a comparison would lose the comparison.
-COMPARES = re.compile(r"\b(differ\w*|compar\w*|versus|vs|between)\b", re.IGNORECASE)
+# "... and why?" asks about the first part, so it cannot stand alone.
+TRAILS = re.compile(r"\band\s+(?:why|how|when|who|where)(?:\s+(?:not|so))?\W*$", re.IGNORECASE)
 # A half that still points at something cannot be searched or checked on its own.
-POINTS = re.compile(r"\b(it|its|they|them|their)\b", re.IGNORECASE)
+POINTS = re.compile(r"\b(it|its|they|them|their|he|him|his|she|her|hers|this|these|those)\b"
+                    r"|\bthe (?:process|method|concept|idea|technique|approach|term|thing)\b(?! of\b)",
+                    re.IGNORECASE)
+# These point back only from the second half. In the first, "the chance that ..." is just grammar.
+POINTS_BACK = re.compile(r"\b(that|one|ones|each|both|such|other|same|former|latter)\b", re.IGNORECASE)
+# A comparison must stay whole in one half: as many of these words as were asked, and "between"
+# or "compare" with both of its sides.
+COMPARES = re.compile(r"\b(differ\w*|compar\w*|versus|vs|between)\b", re.IGNORECASE)
+TWO_SIDED = re.compile(r"\b(?:between|compare[sd]?\b(?!\())", re.IGNORECASE)
+JOINS = re.compile(r"\b(and|with|to|vs|versus)\b", re.IGNORECASE)
+# "In a binary heap, ..." and "For part-time students, ..." hold for both halves.
+SETTING = re.compile(r"\s*(?:in|on|for|under|according to|during|at|with|within)\b[^,?]*,", re.IGNORECASE)
+# A second half that brought nothing from the first part must say what it is about by itself.
+# "What is the best case?" and "Where is the venue?" do not, unless something places them: "a
+# heap", "the penalty for late work", a name or a number. Nor does "Who must decide?".
+BARE = re.compile(r"(?:what|which|where|when|who|why|how(?:\s+\w+)?)(?:\s+(?:is|are|was|were)|'s)\s+"
+                  r"the(?:\s+[\w-]+){1,3}\W*$", re.IGNORECASE)
+PLACED = re.compile(r"(?i:\b(?:a|an|of|for|in|on|about|between|from|with|during|after|before)\s+\w)"
+                    r"|(?<=\s)(?!I\b)(?:[A-Z]|\d)")
+# Words that name no subject of their own, cut as search.words() cuts them.
+GENERIC = set(words("must should could would will shall may might happen happens next then after before "
+                    "decide decides much many long often important matter matters need needed use used "
+                    "required allowed done first last else instead now there here take takes"))
 
 
 # Used to turn a follow-up such as "what about the second one?" into a full question.
@@ -171,20 +196,40 @@ def standalone(question, history):
 
 
 def halves(question, reply):
-    """The two questions in the model's reply, or None if they cannot be trusted."""
+    """The two questions in the model's reply, or None if they cannot be trusted. When in
+    doubt the question is kept whole: a half that lost what it is about is answered wrongly."""
     lines = [line.strip().strip('"').strip() for line in reply.splitlines() if line.strip()]
-    if len(lines) != 2 or any(POINTS.search(line) for line in lines):
+    second_at = MAY_BE_TWO.search(question)
+    if len(lines) != 2 or not second_at or any(POINTS.search(line) for line in lines) \
+            or POINTS_BACK.search(lines[1]):
         return None
     first, second = (set(words(line)) for line in lines)
-    # No word of its own, and two different things asked.
-    if not (first | second) <= set(words(question)) or first <= second or second <= first:
+    # No word of its own, and none dropped but those that pointed.
+    if not set(words(POINTS.sub(" ", question))) <= first | second <= set(words(question)):
+        return None
+    # Two different things asked. Whole questions are compared: "What is a heap?" uses no word
+    # that "How is a heap built?" lacks.
+    asked = lambda line: set(re.findall(r"\w+", line.lower())) - {"a", "an", "the", "is", "are", "do", "does"}
+    if not first or not second or asked(lines[0]) == asked(lines[1]):
+        return None
+    compared = lambda text: [word.lower()[:6] for word in COMPARES.findall(text)]
+    if sorted(compared(question)) != sorted(compared(lines[0]) + compared(lines[1])) \
+            or any(TWO_SIDED.search(line) and not JOINS.search(line) for line in lines):
+        return None
+    setting = SETTING.match(question)
+    if setting and not set(words(setting[0])) <= first & second:
+        return None
+    # The second half must bring its subject from the first part, or name one itself.
+    brought = second & set(words(question[:second_at.start()]))
+    if not brought - set(words(question[second_at.start():])) and not PLACED.search(lines[1]) \
+            and (BARE.match(lines[1]) or not second - GENERIC):
         return None
     return lines
 
 
 def split(question):
     """The two questions that question asks, or None to answer it whole."""
-    if not MAY_BE_TWO.search(question) or COMPARES.search(question):
+    if not MAY_BE_TWO.search(question) or TRAILS.search(question):
         return None
     reply = chat(SPLIT, question)
     lines = halves(question, reply)
