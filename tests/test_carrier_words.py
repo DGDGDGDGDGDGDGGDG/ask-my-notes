@@ -22,6 +22,16 @@ class CarrierWords(unittest.TestCase):
         self.assertFalse(held(question, "Sketching alone takes 20 minutes."))
         self.assertFalse(held(question, "Sketching alone takes 5 hours."))
 
+    def test_lecture_says_is_not_a_claim(self):
+        page = "A seed bed is not a lawn. It is a place for young plants."
+        answer = "The lecture says a seed bed is not a lawn but a place for young plants."
+        question = "What does the lecture say a seed bed is not, and is instead?"
+        self.assertTrue(held(question, answer, page))
+        self.assertFalse(held(question, "The lecture says a seed bed is a lawn.", page))
+        self.assertFalse(held(question, "The lecture says a seed bed is not a place for young plants.", page))
+        # Only for a question about the lecture or the notes.
+        self.assertFalse(held("What is a seed bed not, and what is it instead?", answer, page))
+
     def test_start_time_is_not_a_length(self):
         for line, number in (("The break starts after 15 mins.", "15 minutes"),
                              ("The break is in 15 mins.", "15 minutes"),

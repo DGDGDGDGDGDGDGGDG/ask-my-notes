@@ -1982,8 +1982,11 @@ def _reworded(claim, question, passage):
     """The claim with blanks for wording that says nothing more than the passage does:
     "equals" for a "=" (see _quoted_equation), "but rather" (see _turned), and "people" in "6-7 people" where how big the groups are
     is asked and the page's one word on it is the line "Form groups of 6-7."; "lasts" and "takes"
-    before a number where "how long" is asked; and
+    before a number where "how long" is asked; "The lecture says" in front of an answer to a question
+    about the lecture; and
     "minutes" where the passage writes the same number with "mins". Numbers are still checked."""
+    if re.search(r"(?i)\b(?:lecture|notes|slides?)\b", question):
+        claim = re.sub(r"(?i)\A\W*(?:the|this) (?:lecture|notes|slides?) (?:says?|states?)(?: that)?\b", _blank, claim)
     if re.match(r"(?i)\W*how long\b", question):
         claim = re.sub(r"(?i)\b(?:lasts|takes)\b(?= +\d)", _blank, claim)
     for number in set(re.findall(r"(?<![\d.,])(\d+) +minutes\b", claim)):
@@ -1999,7 +2002,7 @@ def _reworded(claim, question, passage):
                 and not re.match(r"(?i)\W*activity \d+\b", line)]
     if (len(formed) == 1 and len(numbered) == 1
             and re.match(r"(?i)\W*how (?:big|large) (?:should|must|are) (?:the )?groups\b", question)):
-        said = re.fullmatch(rf"(?i)(\W*(?:the )?groups (?:should be|must be|are) {re.escape(formed[0])} )"
+        said = re.fullmatch(rf"(?i)(\W*(?:the )?groups (?:should be|must be|are) (?:of )?{re.escape(formed[0])} )"
                             r"(people)(\W*)", claim)
         if said:
             claim = said[1] + " " * len(said[2]) + said[3]
