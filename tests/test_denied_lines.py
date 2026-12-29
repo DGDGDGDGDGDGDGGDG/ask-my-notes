@@ -160,3 +160,37 @@ def test_other_ways_of_naming_the_activity(question):
 ])
 def test_the_reason_is_given(question, answer, text, code):
     assert code in unbacked(answer, question, [(1, {"page": 1, "text": text})])["reasons"]
+
+
+@pytest.mark.parametrize("question, answer, line", [
+    ("What is a proofing error?", "A proofing error leaves the dough dense.",
+     "A proofing error leaves the dough dense"),
+    ("Define a proofing error.", "A proofing error leaves the dough dense.",
+     "A proofing error leaves the dough dense"),
+    ("What causes an oven fault?", "A broken seal.", "Oven fault: caused by a broken seal"),
+    ("When does a proofing error occur?", "When the dough rises too long.",
+     "A proofing error occurs when the dough rises too long"),
+])
+def test_a_named_error_under_common_errors(question, answer, line):
+    assert supported(answer, question, kitchen("Common errors", line), beside=False)
+
+
+@pytest.mark.parametrize("heading, question, answer, line", [
+    ("Common errors", "What is yeast?", "Yeast is killed by sugar.", "Yeast is killed by sugar"),
+    ("Common errors", "What is a proofing error?", "A proofing error leaves the dough dense.",
+     "Thinking a proofing error leaves the dough dense"),
+    ("Common errors", "What is the standard error?", "The standard error is the spread of the loaves.",
+     "The standard error is the spread of the loaves"),
+    ("Common mistakes", "What is a proofing error?", "A proofing error leaves the dough dense.",
+     "A proofing error leaves the dough dense"),
+    ("Common student errors", "What is a proofing error?", "A proofing error leaves the dough dense.",
+     "A proofing error leaves the dough dense"),
+])
+def test_a_belief_listed_as_an_error_is_still_refused(heading, question, answer, line):
+    assert not supported(answer, question, kitchen(heading, line))
+
+
+@pytest.mark.parametrize("heading", ["Common Mistakes (Week 4)", "Frequently made mistakes"])
+def test_more_headings_of_mistakes(heading):
+    assert not supported("Rice is kept warm overnight on the counter.", "How is rice kept warm?",
+                         kitchen(heading, "Rice is kept warm overnight on the counter"))
