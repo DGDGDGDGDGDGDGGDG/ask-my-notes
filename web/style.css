@@ -261,6 +261,8 @@ button.primary:hover:not(:disabled) { filter: brightness(1.07); }
 .answer > p:not([class]) { font-size: 1.0625rem; line-height: 1.7; }
 .answer { margin-bottom: 1.5rem; max-width: 65ch; }
 .read-as { font-style: italic; }
+.halves > .answer { margin: 1rem 0 0.5rem; }
+.half-question { font-weight: 600; }
 .quiz label { display: block; margin-top: 0.5rem; }
 .quiz textarea {
   display: block;

@@ -91,7 +91,26 @@ function markWords(answer, text, spans) {
   answer.append(piece(done));
 }
 
+// A question that asked two things: each half is shown as an answer of its own.
+function showHalves(holder, reply, question, showCited) {
+  holder.className = "answer halves";
+  holder.replaceChildren(element("p", "muted", "Two questions in one, so each is answered and "
+    + "checked on its own."));
+  if (reply.read_as) holder.append(element("p", "muted read-as", `Read as: ${reply.read_as}`));
+  if (reply.scope_text) holder.append(element("p", "muted", `Searched only in: ${reply.scope_text}`));
+  holder.append(...notices(reply));
+  let opened = false;  // the panel shows one page: the first that is cited
+  for (const part of reply.parts) {
+    const half = element("div", "answer");
+    holder.append(half);
+    showReply(half, part, question, showCited && !opened);
+    opened ||= Boolean(part.page);
+  }
+  if (reply.trace) holder.append(whyButton(reply.trace));
+}
+
 function showReply(holder, reply, question, showCited = true) {
+  if (reply.parts) return showHalves(holder, reply, question, showCited);
   const title = reply.read_as || question;  // a follow-up is saved as the full question asked
   const style = LABELS[reply.status][0];
   let label = labelWords(reply.status, (reply.passages ?? []).map((p) => p.source));
@@ -102,7 +121,8 @@ function showReply(holder, reply, question, showCited = true) {
     holder.append(element("p", "muted", `Written from the ${ordinal(reply.picked)} passage, which you `
       + "picked. It is checked like any other answer."));
   }
-  if (reply.read_as) holder.append(element("p", "muted read-as", `Read as: ${reply.read_as}`));
+  if (reply.part) holder.prepend(element("p", "half-question", reply.read_as));
+  else if (reply.read_as) holder.append(element("p", "muted read-as", `Read as: ${reply.read_as}`));
   if (reply.scope_text) {
     const only = reply.status === "not found" ? "Only the chosen scope was searched" : "Searched only in";
     holder.append(element("p", "muted", `${only}: ${reply.scope_text}`));
