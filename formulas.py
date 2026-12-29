@@ -24,6 +24,8 @@ STRONG = set("=+^<>≤≥±√∑")
 BEFORE, AFTER = set("+-/*^"), set("+-/*^!'")
 DASH_BEFORE = re.compile(r"(?:(?<=[A-Za-z]{3})|^)[ \t]*-$", re.M)
 DASH_AFTER = re.compile(r"^- *(?=[A-Za-z]{3})")
+# The converter's mark for a power or subscript beside a bracket that it could not place.
+UNPLACED = re.compile(r"[\^_]\s*\{?\s*\?")
 
 
 def _normal(text):
@@ -106,6 +108,24 @@ def _written(run, page):
             continue
         return True
     return False
+
+
+def _bones(text):
+    """The letters, numbers and operators of a formula, without its brackets and spaces."""
+    return re.sub(r"[\s()\[\]?]", "", _plain(text))
+
+
+def unplaced(claim, page):
+    """The first formula of the answer that rests on a line of the page with a power or
+    subscript the converter could not place, or None. Where it belongs, and so what the
+    formula is, is not known."""
+    marked = [_bones(_normal(line)) for line in page.split("\n") if UNPLACED.search(line)]
+    if not marked:
+        return None
+    if UNPLACED.search(claim):
+        return claim
+    return next((run for run in _runs(claim)
+                 if any(_bones(run) in line for line in marked)), None)
 
 
 def miscopied(claim, question, page):

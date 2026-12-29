@@ -80,6 +80,33 @@ class Formulas(unittest.TestCase):
         self.assertEqual(unbacked(answer, question, results)["reasons"], ["formula"])
 
 
+
+class Unplaced(unittest.TestCase):
+    """The converter writes ^{?} or _{?} where it could not place a power or subscript."""
+    TEXT = ("The score of a sample is\na + b 3\nK =\n(c)/(d) + 1\n[Links and notes]\n"
+            "Whole equation line: K=((a+b)/(c/d+1))^{?}\nWhole equation line: T=(p/q)_{?}\n"
+            "Whole equation line: A=P(1+r/m)^{mt}")
+
+    def checked(self, answer):
+        results = [(1.0, {"source": "q.pdf", "page": 1, "text": self.TEXT})]
+        return support(answer, "What is the formula?", results)[0], unbacked(answer, "What is the formula?", results)
+
+    def test_an_answer_with_that_formula_is_not_supported(self):
+        for answer in ["K = ((a+b)/(c/d+1))", "K = ((a+b)/(c/d+1))^{?}", "K = ((a+b)/(c/d+1))^?",
+                       "T = (p/q)", "T = (p/q)_{?}"]:
+            share, why = self.checked(answer)
+            self.assertLess(share, MIN_SUPPORT, answer)
+            if answer.startswith("K"):  # "T = (p/q)" is too short to get that far: "bare"
+                self.assertIn("unplaced", why["reasons"], answer)
+
+    def test_a_very_short_formula_is_checked_too(self):
+        text = "Charge\nK = a\n3\n[Links and notes]\nWhole equation line: K=a^{?}"
+        results = [(1.0, {"source": "q.pdf", "page": 1, "text": text})]
+        self.assertLess(support("K = a", "What is K =", results)[0], MIN_SUPPORT)
+
+    def test_another_formula_of_the_page_still_is(self):
+        self.assertGreaterEqual(self.checked("A = P(1+r/m)^{mt}")[0], MIN_SUPPORT)
+
 if __name__ == "__main__":
     unittest.main()
 
