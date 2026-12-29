@@ -67,6 +67,8 @@ const REASONS = {
   passed_over: "The page of the passage you picked lacks a word of your question that another "
     + "passage found has, so it may be about something else.",
   novalue: "It names the probability asked for but does not give its value. Check the page for the number.",
+  formula: "A formula in the answer is not written that way on the page checked. Compare the signs "
+    + "and powers with the page.",
   reference: "It is not clear what the question refers to. Ask again with the name in it.",
 };
 

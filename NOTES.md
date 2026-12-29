@@ -18,6 +18,7 @@
 - `examfile.py`: All the ticked sources as one file to take into an open-book exam: a PDF or a web page.
 - `fetch.py`: Downloading the sound of one lecture from a link, with yt-dlp, to be transcribed.
 - `find.py`: Find in notes: list the passages that hold the typed words. No model is used.
+- `formulas.py`: A formula in an answer must be written as the cited page writes it (signs, powers, letters). A PDF page that scrambles a stacked formula can leave a right one Not verified, on purpose.
 - `grounding.py`: Check an answer against the passages it was supposedly taken from.
 - `guide.py`: Study guide: short lines written from the notes, under headings taken from the files.
 - `ics.py`: The Important dates list as a calendar (.ics) file, to import into any calendar app.
