@@ -21,7 +21,7 @@ vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
 class MockTopics(unittest.TestCase):
     def run_js(self, script):
         done = subprocess.run([NODE, "-e", SETUP + script, str(ROOT / "web" / "mock.js")],
-                              capture_output=True, text=True, check=True)
+                              capture_output=True, text=True, encoding="utf-8", check=True)
         return json.loads(done.stdout)
 
     def test_sections_with_one_name_stay_apart(self):
