@@ -92,10 +92,20 @@ SETTING = re.compile(r"\s*(?:in|on|for|under|according to|during|at|with|within)
 # A second half that brought nothing from the first part must say what it is about by itself.
 # "What is the best case?" and "Where is the venue?" do not, unless something places them: "a
 # heap", "the penalty for late work", a name or a number. Nor does "Who must decide?".
-BARE = re.compile(r"(?:what|which|where|when|who|why|how(?:\s+\w+)?)(?:\s+(?:is|are|was|were)|'s)\s+"
-                  r"the(?:\s+[\w-]+){1,3}\W*$", re.IGNORECASE)
 PLACED = re.compile(r"(?i:\b(?:a|an|of|for|in|on|about|between|from|with|during|after|before)\s+\w)"
                     r"|(?<=\s)(?!I\b)(?:[A-Z]|\d)")
+# Without anything that places it, "the developer" or "push" may be about another topic's.
+LOOSE = re.compile(r"\bthe\s+\w|\bwhat\s+(?:does|do|did)\s+\w+\s+(?:do|mean)\W*$", re.IGNORECASE)
+# "What is the pivot and what is the worst case in quicksort?": the end holds for both halves.
+FIRST_BARE = re.compile(r"(?:what|which|who)(?:\s+(?:is|are|was|were)|'s)\s+(?:the|an?)(?:\s+[\w-]+){1,3}\W*$",
+                        re.IGNORECASE)
+ENDS_IN = re.compile(r"(?:what|which|who|how|when|where)(?:\s+(?:is|are|was|were)\b|'s).*?"
+                     r"\b(?:in|for|of|during|under|on|at|within)\s+(.+)$", re.IGNORECASE)
+# "What does rollback do in a transaction and what does a commit do?": a setting named only in
+# the first half holds for a second one of this shape, "a" or not.
+SET_IN = re.compile(r"\b(?:in|for|of|during|under|on|at|within)\s+((?:(?:an?|the)\s+)?[\w-]+(?:\s+[\w-]+){0,2})\W*$",
+                    re.IGNORECASE)
+DOES_A = re.compile(r"\bwhat\s+(?:does|do|did)\s+an?\s+[\w-]+\s+(?:do|mean)\W*$", re.IGNORECASE)
 # Words that name no subject of their own, cut as search.words() cuts them.
 GENERIC = set(words("must should could would will shall may might happen happens next then after before "
                     "decide decides much many long often important matter matters need needed use used "
@@ -221,8 +231,16 @@ def halves(question, reply):
         return None
     # The second half must bring its subject from the first part, or name one itself.
     brought = second & set(words(question[:second_at.start()]))
-    if not brought - set(words(question[second_at.start():])) and not PLACED.search(lines[1]) \
-            and (BARE.match(lines[1]) or not second - GENERIC):
+    alone = not brought - set(words(question[second_at.start():]))
+    if alone and not PLACED.search(lines[1]) and (LOOSE.search(lines[1]) or not second - GENERIC):
+        return None
+    before = SET_IN.search(lines[0])
+    if alone and before and DOES_A.search(lines[1]) and not set(words(before[1])) & second:
+        return None
+    # A setting named only at the end must not be lost from a first half that names none.
+    end = ENDS_IN.match(lines[1])
+    if end and FIRST_BARE.match(lines[0]) and not set(words(end[1])) & first \
+            and not PLACED.search(re.sub(r"\ban?\s", "", lines[0], flags=re.I)):
         return None
     return lines
 

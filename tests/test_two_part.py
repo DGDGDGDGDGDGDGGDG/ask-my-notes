@@ -14,8 +14,8 @@ import traces  # noqa: E402
 PAGES = {page: {"page": page, "source": "a.pdf", "needs_check": False, "text": text}
          for page, text in ((1, "The membrane controls what enters the cell."),
                             (2, "The nucleus stores genes."))}
-TWO = "What does the membrane control and what does the nucleus store?"
-FIRST, SECOND = "What does the membrane control?", "What does the nucleus store?"
+TWO = "What does a membrane control and what does a nucleus store?"
+FIRST, SECOND = "What does a membrane control?", "What does a nucleus store?"
 
 
 def split(question, reply):
@@ -55,7 +55,17 @@ class SplitTest(unittest.TestCase):
                 ("In a heap, what is the root and what is the height?",
                  "In a heap, what is the root?", "What is the height?"),
                 ("What is the worst case of quicksort and what is the best case?",
-                 "What is the worst case of quicksort?", "What is the best case?")):
+                 "What is the worst case of quicksort?", "What is the best case?"),
+                ("What is a leaf and what is the depth in a decision tree?",
+                 "What is a leaf?", "What is the depth in a decision tree?"),
+                ("What is the pivot and what is the worst case in quicksort?",
+                 "What is the pivot?", "What is the worst case in quicksort?"),
+                ("What causes rust and how do you stop the damage?",
+                 "What causes rust?", "How do you stop the damage?"),
+                ("What is a stack and what does push do?",
+                 "What is a stack?", "What does push do?"),
+                ("What does rollback do in a transaction and what does a commit do?",
+                 "What does rollback do in a transaction?", "What does a commit do?")):
             self.assertIsNone(split(question, f"{first}\n{second}"), question)
 
     def test_a_half_may_use_only_words_of_the_other(self):
@@ -115,11 +125,11 @@ class AskTest(unittest.TestCase):
 
     def test_a_follow_up_keeps_the_words_the_rewrite_brought_in_under_check(self):
         with mock.patch.object(server, "generate", wraps=answer.generate) as generate:
-            self.ask("And what about it and what does the nucleus store?", TWO,
+            self.ask("And what about it and what does a nucleus store?", TWO,
                      f"{FIRST}\n{SECOND}", PAGES[1]["text"], "YES", PAGES[2]["text"], "YES",
                      history=[{"question": "a", "answer": "b"}])
         self.assertEqual({call.args[2] for call in generate.call_args_list},
-                         {"And what about it and what does the nucleus store?"})
+                         {"And what about it and what does a nucleus store?"})
 
 
 if __name__ == "__main__":
