@@ -3,6 +3,7 @@ import re
 from difflib import SequenceMatcher
 
 from events import other_event
+from formulas import miscopied
 import traces
 
 # Common words that say nothing about whether a claim came from the notes.
@@ -2226,6 +2227,7 @@ REFUSALS = {
     "made_up": "A number in the answer is not in the passages or the question, or not in the cited page.",
     "pictured": "A number was only read from a picture.",
     "unvalued": "A probability was asked for and the answer only names it, though the page gives its value.",
+    "formula": "A formula in the answer is not written that way on the cited page.",
     "carried": "A word brought in from an earlier answer is not in the passage.",
     "renamed": "The answer names a priority that the page does not.",
     "negated": "The answer and the closest lines do not agree on \"not\".",
@@ -2330,6 +2332,8 @@ def support(answer, question, results, typed=None, beside=True, only=None):
         return _refuse("pictured", None)  # a number only a picture reader saw may be its guess
     if unvalued(answer, question, _page(passage, results)):
         return _refuse("unvalued", passage)
+    if formula_ := miscopied(_claim(answer), question, _page(passage, results)):
+        return _refuse("formula", passage, formula_)
     complete, share = _share(new, needed, passage)
     if not complete:
         return _refuse("carried", passage)
@@ -2412,7 +2416,7 @@ def unbacked(answer, question, results, typed=None, only=None):
     a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
     question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
     different statements, or the other way round).
-    "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
+    "formula" (a formula is not written that way on the page), "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
     """
     passed = ["passed_over"] if only and passed_over(question, only, results) else []
     if bare(_claim(answer)):
@@ -2422,6 +2426,8 @@ def unbacked(answer, question, results, typed=None, only=None):
         return {"spans": [], "reasons": ["struck", *passed]}
     if unvalued(answer, question, _page(passage, results)):
         return {"spans": [], "reasons": ["novalue", *passed]}
+    if miscopied(_claim(answer), question, _page(passage, results)):
+        return {"spans": [], "reasons": ["formula", *passed]}
     held = set(stems(passage["text"]))
     wrong = lacking(claim, passage["text"])
     spans = []
