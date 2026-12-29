@@ -10,6 +10,9 @@ FUNCTIONS = mathtext.FUNCTIONS | {"sum", "var", "cov", "binom", "bar"}
 SHORT_WORDS = set("is in of or if to at we be so as an it on by no".split())
 SAME = str.maketrans({"−": "-", "–": "-", "’": "'", "′": "'", "·": "*", "⋅": "*", "∗": "*",
                       "×": "*"})
+# Signs typed with two characters, and a speed written out.
+TYPED = ((">=", "≥"), ("<=", "≤"), ("!=", "≠"), ("=\u0338", "≠"), ("->", "→"))
+PER_HOUR = re.compile(r"\b(k?m)\s+per\s+hour\b")
 ACCENTS = re.compile("[\u0302-\u0307]")  # x̄ is also written "¯X": the bar is not compared
 LIMITS = re.compile("([∑∏])_(?:\\{[^{}]*\\}|\\w)(?:\x05(?:\\{[^{}]*\\}|\\w))?")
 # A symbol, a root of one, or a function of one: "r!", "√n", "P(B)".
@@ -29,6 +32,9 @@ def _normal(text):
     text = re.sub(r"\(([^()]+?) choose ([^()]+?)\)", r"binom(\1, \2)", text)
     strong = text.replace("^", "\x05")  # kept until the runs are found
     text = ACCENTS.sub("", unicodedata.normalize("NFKD", strong)).replace("¯", "")
+    for typed, sign in TYPED:  # after NFKD, which would split ≠ into "=" and a stroke
+        text = text.replace(typed, sign)
+    text = PER_HOUR.sub(r"\1/h", text)
     return text.translate(SAME)
 
 

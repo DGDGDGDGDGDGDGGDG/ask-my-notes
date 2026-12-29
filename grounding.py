@@ -2090,16 +2090,47 @@ def _all(results):
     return "\n\n".join(p["text"] for _, p in results)
 
 
-# A heading under which the lines are not so, or are not to be done.
-DENYING = re.compile(
-    r"\b(?:mistakes?|myths?|misconceptions?|pitfalls?|fallac(?:y|ies)|anti-?patterns?|don['\u2019]?ts?|do not"
-    r"|not true|what not|not to do|to avoid|never do"
-    r"|(?:wrong|incorrect|false|mistaken)\s+(?:ideas?|answers?|beliefs?|assumptions?|statements?|claims?|"
-    r"ways?|views?)|(?:bad|poor)\s+(?:practices?|examples?|habits?))\b"
-    r"|^\W*(?:wrong|incorrect|false|avoid)\W*$", re.I)
-# "How to avoid mistakes" heads advice, not mistakes.
+# Headings are read whole: "Common mistakes" heads a list of mistakes, but "Learning from past
+# mistakes" and "Strategies to avoid deadlock" do not. Words before the noun:
+_OFTEN = r"(?:common|popular|typical|frequent|usual|classic)"
+_LEAD = (rf"(?:(?:the|some|a few|top|key|main|big|biggest|\d+|{_OFTEN})\s+)*"
+         r"(?:(?!(?:reducing|avoiding|preventing|fixing|correcting|handling|finding|spotting|detecting|"
+         r"learning|reporting|making|standard|no)\b)[\w'\u2019-]+\s+)?")
+# And after it: "students make when ...", or, after "Common", "... in sampling".
+_MADE = r"(?:\s+(?:that\s+)?(?:\w+\s+){1,2}?makes?\b.*|\s+to\s+avoid\b.*)?"
+# Lists of what is not so.
+_UNTRUE = (r"(?:myths?|misconceptions?|misunderstandings?)",
+           r"(?:wrong|incorrect|false|mistaken)\s+(?:ideas?|answers?|beliefs?|assumptions?|statements?|claims?|views?)")
+# Lists of what is not to be done. What the page says comes of doing it is so.
+_NOT_TO_DO = (r"(?:mistakes|pitfalls)", r"(?:bad|poor)\s+(?:practices?|examples?|habits?)")
+
+
+def _heads(nouns):
+    """A whole heading that names one of these lists."""
+    listed = "|".join(nouns)
+    return (rf"{_LEAD}(?:{listed}){_MADE}|(?:the\s+|some\s+)?{_OFTEN}\s+(?:[\w-]+\s+)?(?:{listed})"
+            r"(?:\s+(?:about|in|with|when|of)\b.*)?")
+
+
+UNTRUE = re.compile(
+    rf"(?:{_heads(_UNTRUE)}|(?:{'|'.join(_UNTRUE)})\s+about\b.*|what\s+(?:\w+\s+){{0,2}}?gets?\s+wrong\b.*"
+    r"|not true|wrong|incorrect|false)", re.I)
+NOT_TO_DO = re.compile(
+    rf"(?:{_heads(_NOT_TO_DO)}|(?:the\s+|some\s+)?{_OFTEN}\s+(?:[\w-]+\s+)?errors"
+    r"(?:\s+(?:about|in|with|when|of)\b.*)?"
+    r"|(?:(?:what|things|habits|practices)\s+)?to\s+avoid(?:\s+(?:when|while)\b.*)?"
+    r"|(?:(?:what|things)\s+)?not\s+to\s+do\b.*|what\s+not\s+to\b.*|(?:the\s+)?don['\u2019]?ts?"
+    r"|do\s+not(?:\s+do\s+(?:this|these))?|never\s+do\s+(?:this|these)|avoid)", re.I)
+# "Week 3:" before a heading says nothing of what it heads.
+PART_OF = re.compile(r"^\W*(?:(?:unit|week|lecture|chapter|part|topic|section)\s*\d+|\d+(?:\.\d+)+)\W+", re.I)
+# "How to avoid mistakes" asks for advice, not for the mistakes.
 ADVICE = re.compile(r"\b(?:how\s+(?:to|do|can|should)\b[^?]*?\b(?:avoid|prevent|fix|spot)|"
                     r"avoiding|preventing|fixing|correcting|handling)\b", re.I)
+# What a question about a mistake's outcome asks; the page's line gives that truly.
+OUTCOME = re.compile(r"\bwhat\s+happens\b|\bwhat\s+(?:does|do|can|will)\b.+\b(?:do|cause|lead\s+to|result\s+in)\b"
+                     r"|\b(?:result|effect|consequence)s?\s+of\b", re.I)
+# "Magic number: an unexplained constant" defines its term, under any such heading.
+DEFINED = re.compile(r"(?P<term>[^:]{1,40}?)(?::|\s+[-\u2013\u2014]\s)")
 # A heading that goes back to what is so: "Facts", "What to do instead".
 AFFIRMING = re.compile(r"\b(?:facts?|truths?|reality|corrections?|correct|instead|what to do|do this|remember|"
                        r"right\s+(?:way|ideas?|answers?)|(?:good|best)\s+(?:practices?|examples?|habits?))\b"
@@ -2114,16 +2145,19 @@ ASKS_FOR_DENIED = re.compile(
 
 
 def _denies(heading):
-    return bool(DENYING.search(heading)) and not ADVICE.search(heading)
+    """"untrue" or "not to do" if the heading says so of the lines under it, else None."""
+    heading = PART_OF.sub("", heading).strip(" #*_:.!")
+    return "untrue" if UNTRUE.fullmatch(heading) else "not to do" if NOT_TO_DO.fullmatch(heading) else None
 
 
 def _marked_lines(passage, results):
-    """The lines of a passage's page, each as (line, whether a heading says it is not so).
+    """The lines of a passage's page, each as (line, what a heading says of it: see _denies).
     A page title or section that says so covers the whole page."""
     group = [p for _, p in results
              if (p.get("source"), p.get("page")) == (passage.get("source"), passage.get("page"))]
     group.sort(key=lambda p: (p.get("lines") or [0])[0])
-    under = any(_denies(p.get(key) or "") for p in group for key in ("title", "section"))
+    under = next((kind for p in group for key in ("title", "section")
+                  if (kind := _denies(p.get(key) or ""))), None)
     lines = []
     for raw in "\n".join(p["text"] for p in group).split("\n"):
         line = raw.strip()
@@ -2133,52 +2167,77 @@ def _marked_lines(passage, results):
             lines[-1] += " " + line  # one sentence wrapped over two lines
         else:
             lines.append(line)
-    found, bulleted = [], None  # bulleted: whether every line under the heading is a list item
+    # bulleted: whether every line under the heading is a list item. stopped: whether the first
+    # of them ends as a sentence does.
+    found, bulleted, stopped = [], None, None
     for line in lines:
         bullet = bool(BULLET.match(line))
         bare_line = BULLET.sub("", line).lstrip("# ")
         words = len(bare_line.split())
-        heading = (bare_line.endswith(":") and words <= 14
-                   or not bullet and words <= 8 and not re.search(r"[.!?;]$", bare_line))
-        if heading and _denies(bare_line) and not DENIED_LINE.match(bare_line):
-            under, bulleted = True, None
+        ends = bool(re.search(r"[.!?;]$", bare_line))
+        heading = bare_line.endswith(":") and words <= 14 or not bullet and words <= 8 and not ends
+        kind = _denies(bare_line) if words <= 14 and not ends else None
+        if kind:
+            under, bulleted, stopped = kind, None, None
             continue
-        # A list's items end where a line that is not one begins.
-        if heading and (AFFIRMING.search(bare_line) or line.startswith("#") or bulleted and not bullet):
-            under = False
+        # A list's items end where a line that is not one begins. In a list without bullets or
+        # full stops, a full sentence is what follows the list.
+        if (heading and (AFFIRMING.search(bare_line) or line.startswith("#") or bulleted and not bullet)
+                or ends and not bullet and bulleted is False and stopped is False):
+            under = None
         if under:
             bulleted = bullet if bulleted is None else bulleted and bullet
-        denied = bool(DENIED_LINE.match(bare_line)) or under and not AFFIRMING.match(bare_line)
-        found.append((bare_line, denied))
+            stopped = ends if stopped is None else stopped
+        marked = "untrue" if DENIED_LINE.match(bare_line) else None if AFFIRMING.match(bare_line) else under
+        found.append((bare_line, marked))
     return found
+
+
+def _defines(question, line):
+    """True if the question asks what a term is and the line is that term's definition."""
+    found = DEFINED.match(line)
+    return bool(found) and bool(re.match(
+        rf"(?i)\W*what\s+(?:(?:is|are)\s+(?:(?:a|an|the)\s+)?{re.escape(found['term'])}"
+        rf"|does\s+{re.escape(found['term'])}\s+mean)\W*$", question))
 
 
 def denied(claim, question, passage, results):
     """True if what the answer says is found above all on a line that the page gives as a
     mistake, a myth or a thing to avoid, and neither the question nor the answer says so.
-    Questions that ask for the mistakes are left to the other checks."""
+    Questions that ask for the mistakes, what comes of one or what a term is are left to the
+    other checks."""
     if (ASKS_FOR_DENIED.search(question) and not ADVICE.search(question)) or ASKS_FOR_DENIED.search(claim) \
             or re.search(r"(?i)\bavoid", claim):
         return False
     said, asked = set(stems(claim)), set(stems(question))
     new = said - asked
     best = {True: (0, 0, 0), False: (0, 0, 0)}
-    for line, marked in _marked_lines(passage, results):
+    for line, kind in _marked_lines(passage, results):
         words = set(stems(line))
+        marked = bool(kind) and not (
+            kind == "not to do" and (OUTCOME.search(question) or _defines(question, line)))
         best[marked] = max(best[marked], (len(new & words), len(asked & words), len(said & words)))
     # A plain "yes" adds no word, so there the question's words tell which line it rests on.
     return best[True] > best[False] and bool(best[True][0] or not new and best[True][1])
 
 
-ASKS_SIZE = re.compile(r"\bhow\s+(?:big|large|small|many\s+(?:people|students|members))\b|\bsize\b", re.I)
-GROUPED = re.compile(r"\b(?:groups?|teams?|pairs?)\b", re.I)
-# What the group is for: "for the project", "in the debate"; or "project groups".
-GROUPS_FOR = re.compile(r"\b(?:for|in|during)\s+(?P<what>[^?.,;]+)", re.I)
-GROUP_KIND = re.compile(r"\b(?P<what>[^\W\d_]+)\s+(?:groups?|teams?)\b", re.I)
+ASKS_SIZE = re.compile(
+    r"\bhow\s+(?:big|large|small|many\s+(?:people|students|members|of\s+us|\w+\s+(?:per\b|should\s+work\s+together)))"
+    r"|\bsize\b", re.I)
+GROUPED = re.compile(r"\b(?:groups?|teams?|pairs?)\b|\bwork\s+together\b", re.I)
+# What the group is for: "for the project", "on the report", "to cook the banquet".
+GROUPS_FOR = re.compile(r"\b(?:for|during|in(?=\s+(?:the|this|our)\b)|on(?=\s+(?:the|this|our)\b)|"
+                        r"to\s+\w+(?=\s+(?:the|this|our)\b))\s+(?P<what>[^?.,;]+?)"
+                        r"(?=$|[?.,;]|\s+(?:for|in|during|on|to)\b)", re.I)
+# Or "project groups". Only words for an activity: "ideal team" names none.
+GROUP_KIND = re.compile(
+    r"\b(?P<what>project|assignment|coursework|presentation|tutorial|lab|laboratory|debate|seminar|workshop|"
+    r"discussion|exam|quiz|essay|report|poster|exercise|activity|fieldwork|walk|trip|contest|competition)"
+    r"\s+(?:groups?|teams?)\b", re.I)
 # Words that do not say which activity is meant (as stems() cuts them).
 ANY_GROUP = set(stems("group team pair size big large small many much people student member maximum minimum "
                       "allowed formed work working each every per single one lecture notes slide module course "
-                      "class need should must number"))
+                      "class need should must number general total average best results practice ideal"))
 
 
 def other_group(claim, question, passage, results):
@@ -2186,8 +2245,10 @@ def other_group(claim, question, passage, results):
     answer's number says it of that activity, itself or in the lines and title above it."""
     if not (ASKS_SIZE.search(question) and GROUPED.search(question)):
         return False
-    wanted = {w[:4] for found in (*GROUPS_FOR.finditer(question), *GROUP_KIND.finditer(question))
-              for w in stems(found["what"]) if w not in ANY_GROUP}
+    # "in the project groups" names its activity to GROUP_KIND; "in a good team" names none.
+    named_for = [found["what"] for found in GROUPS_FOR.finditer(question) if not GROUPED.search(found["what"])]
+    wanted = {w[:4] for what in (*named_for, *(found["what"] for found in GROUP_KIND.finditer(question)))
+              for w in stems(what) if w not in ANY_GROUP}
     numbers = figures(claim)
     if not wanted or not numbers:
         return False
@@ -2416,11 +2477,15 @@ def unbacked(answer, question, results, typed=None, only=None):
     a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
     question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
     different statements, or the other way round).
-    "formula" (a formula is not written that way on the page), "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
+    "formula" (a formula is not written that way on the page), "denied" (see denied()), "other_group" (see other_group()), "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
     """
     passed = ["passed_over"] if only and passed_over(question, only, results) else []
     if bare(_claim(answer)):
-        return {"spans": [], "reasons": ["bare", *passed]}
+        among = [(0, only)] if only else results
+        source = named(_claim(answer), question, among) or written(_claim(answer), question, among)
+        why = [code for code, check in (("denied", denied), ("other_group", other_group))
+               if source and check(_claim(answer), question, source, results)]
+        return {"spans": [], "reasons": [*(why or ["bare"]), *passed]}
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed, only)
     if struck(claim, question, passage):
         return {"spans": [], "reasons": ["struck", *passed]}
@@ -2466,6 +2531,10 @@ def unbacked(answer, question, results, typed=None, only=None):
                 or other_point(claim, question, passage["text"])
                 or swapped_order(claim, question)):
             reasons.append("pairing")
+        if denied(_claim(answer), question, passage, results):
+            reasons.append("denied")
+        if other_group(_claim(answer), question, passage, results):
+            reasons.append("other_group")
         if unconfirmed(claim, question, passage["text"]):
             reasons.append("premise")
         if circular(claim, question):
