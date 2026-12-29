@@ -69,6 +69,8 @@ const REASONS = {
   novalue: "It names the probability asked for but does not give its value. Check the page for the number.",
   formula: "A formula in the answer is not written that way on the page checked. Compare the signs "
     + "and powers with the page.",
+  denied: "The page gives these words as a mistake, a myth or something to avoid. Check the page.",
+  other_group: "The group size on the page seems to be for a different activity. Check the page.",
   reference: "It is not clear what the question refers to. Ask again with the name in it.",
 };
 

@@ -82,3 +82,11 @@ class Formulas(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_sign_typed_with_two_characters():
+    for answer, page in (("The loop runs while x >= 5.", "The loop runs while x ≥ 5."),
+                         ("The test passes if a != b.", "The test passes if a ≠ b."),
+                         ("The limit is 60 km/h.", "The limit is 60 km per hour.")):
+        results = [(1, {"page": 1, "text": page})]
+        assert support(answer, "What does it say?", results)[0] >= MIN_SUPPORT, answer

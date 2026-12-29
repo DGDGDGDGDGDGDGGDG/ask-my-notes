@@ -1,7 +1,7 @@
 """Lines given as mistakes are not facts, and a group size belongs to its own activity."""
 import pytest
 
-from grounding import MIN_SUPPORT, support
+from grounding import MIN_SUPPORT, support, unbacked
 from quiz import acceptable, question_backed
 
 BEES = ("Bee biology\nThe cluster keeps the queen warm in winter.\nWrong ideas about bees\n"
@@ -93,3 +93,70 @@ def test_framing_words_in_full_are_allowed():
 def test_a_bare_letter_is_not_a_card():
     assert not acceptable("What is the probability that X equals 1?", "Half.",
                           {"text": "The probability that X equals 1 is half."})
+
+
+def kitchen(heading, *lines):
+    return "Kitchen course\n" + heading + "\n" + "\n".join("• " + line for line in lines)
+
+
+@pytest.mark.parametrize("heading", [
+    "Ways to avoid cross-contamination", "Cooks who do not wash up", "Lessons from kitchen mistakes",
+    "Recovering from mistakes", "What causes mistakes", "Do not disturb signs", "Logical fallacies",
+])
+def test_a_heading_that_only_mentions_mistakes(heading):
+    assert supported("Sharp knives are stored in the block.", "Where are sharp knives stored?",
+                     kitchen(heading, "Sharp knives are stored in the block"), beside=False)
+
+
+@pytest.mark.parametrize("heading", [
+    "Common errors", "Common misunderstandings", "What people get wrong", "Kitchen myths",
+    "Things not to do", "Week 3: Common mistakes",
+    "Common mistakes students make when describing rice in exams",
+])
+def test_a_heading_that_names_a_list_of_mistakes(heading):
+    assert not supported("Rice is kept warm overnight on the counter.", "How is rice kept warm?",
+                         kitchen(heading, "Rice is kept warm overnight on the counter"))
+
+
+@pytest.mark.parametrize("question, answer, line", [
+    ("What happens if you overfill the fryer?", "Oil spills over.",
+     "Overfilling the fryer makes oil spill over"),
+    ("What does adding salt early do to beans?", "It toughens the skins.",
+     "Adding salt early toughens the skins of beans"),
+    ("What is a boil over?", "A boil over is liquid escaping the pot.",
+     "Boil over: liquid escaping the pot"),
+])
+def test_what_is_true_of_a_mistake_is_given(question, answer, line):
+    assert supported(answer, question, kitchen("Common mistakes", line), beside=False)
+
+
+def test_a_sentence_after_a_list_without_bullets():
+    page = "Kitchen course\nMistakes to avoid\nRaw chicken on the board\nDeadlines\nThe menu is due in week 9."
+    assert supported("The menu is due in week 9.", "When is the menu due?", page, beside=False)
+
+
+@pytest.mark.parametrize("question", [
+    "What is the ideal team size?", "How big is an effective team?", "How many people are in a good team?",
+])
+def test_an_adjective_is_not_an_activity(question):
+    assert supported("A team has four to six cooks.", question,
+                     "Staffing\nA team has four to six cooks.", beside=False)
+
+
+@pytest.mark.parametrize("question", [
+    "How many cooks should work together on the banquet?",
+    "How big should the teams be to cook the banquet?",
+    "For the banquet, how many of us per team?",
+])
+def test_other_ways_of_naming_the_activity(question):
+    assert not supported("Groups of 8.", question, "Knife skills drill\nForm groups of 8.\nDice the onions.")
+
+
+@pytest.mark.parametrize("question, answer, text, code", [
+    ("How is rice kept warm?", "Rice is kept warm overnight on the counter.",
+     kitchen("Common errors", "Rice is kept warm overnight on the counter"), "denied"),
+    ("How big should the groups be for the banquet?", "Groups of 8.",
+     "Knife skills drill\nForm groups of 8.", "other_group"),
+])
+def test_the_reason_is_given(question, answer, text, code):
+    assert code in unbacked(answer, question, [(1, {"page": 1, "text": text})])["reasons"]
