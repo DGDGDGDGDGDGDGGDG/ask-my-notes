@@ -3,7 +3,7 @@ import re
 from difflib import SequenceMatcher
 
 from events import other_event
-from formulas import miscopied
+from formulas import miscopied, unplaced
 import traces
 
 # Common words that say nothing about whether a claim came from the notes.
@@ -2318,6 +2318,7 @@ REFUSALS = {
     "pictured": "A number was only read from a picture.",
     "unvalued": "A probability was asked for and the answer only names it, though the page gives its value.",
     "formula": "A formula in the answer is not written that way on the cited page.",
+    "unplaced": "The converter could not place a power or subscript of this formula on the page.",
     "carried": "A word brought in from an earlier answer is not in the passage.",
     "renamed": "The answer names a priority that the page does not.",
     "negated": "The answer and the closest lines do not agree on \"not\".",
@@ -2407,6 +2408,8 @@ def support(answer, question, results, typed=None, beside=True, only=None):
         source = named(_claim(answer), question, among) or written(_claim(answer), question, among)
         if source and struck(_claim(answer), question, source):
             return _refuse("struck", source)
+        if source and unplaced(_claim(answer), _page(source, results)):
+            return _refuse("unplaced", source)
         if source and denied(_claim(answer), question, source, results):
             return _refuse("denied", source)
         if source and other_group(_claim(answer), question, source, results):
@@ -2422,6 +2425,8 @@ def support(answer, question, results, typed=None, beside=True, only=None):
         return _refuse("pictured", None)  # a number only a picture reader saw may be its guess
     if unvalued(answer, question, _page(passage, results)):
         return _refuse("unvalued", passage)
+    if formula_ := unplaced(_claim(answer), _page(passage, results)):
+        return _refuse("unplaced", passage, formula_)
     if formula_ := miscopied(_claim(answer), question, _page(passage, results)):
         return _refuse("formula", passage, formula_)
     complete, share = _share(new, needed, passage)
@@ -2506,7 +2511,7 @@ def unbacked(answer, question, results, typed=None, only=None):
     a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
     question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
     different statements, or the other way round).
-    "formula" (a formula is not written that way on the page), "denied" (see denied()), "other_group" (see other_group()), "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
+    "formula" (a formula is not written that way on the page), "unplaced" (see formulas.unplaced), "denied" (see denied()), "other_group" (see other_group()), "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
     """
     passed = ["passed_over"] if only and passed_over(question, only, results) else []
     if bare(_claim(answer)):
@@ -2514,12 +2519,16 @@ def unbacked(answer, question, results, typed=None, only=None):
         source = named(_claim(answer), question, among) or written(_claim(answer), question, among)
         why = [code for code, check in (("denied", denied), ("other_group", other_group))
                if source and check(_claim(answer), question, source, results)]
+        if source and unplaced(_claim(answer), _page(source, results)):
+            why = ["unplaced"]
         return {"spans": [], "reasons": [*(why or ["bare"]), *passed]}
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed, only)
     if struck(claim, question, passage):
         return {"spans": [], "reasons": ["struck", *passed]}
     if unvalued(answer, question, _page(passage, results)):
         return {"spans": [], "reasons": ["novalue", *passed]}
+    if unplaced(_claim(answer), _page(passage, results)):
+        return {"spans": [], "reasons": ["unplaced", *passed]}
     if miscopied(_claim(answer), question, _page(passage, results)):
         return {"spans": [], "reasons": ["formula", *passed]}
     held = set(stems(passage["text"]))
