@@ -162,6 +162,7 @@ async function changed(source, page) {
   showNotes(await api("/api/notes"));
   textChanges.push(JSON.stringify([source, page]));
   forgetQuiz(source, page);
+  forgetMock(source, page);
   forgetCards(source, page);
   forgetGuide(source, page);
   forgetSheet(source, page);

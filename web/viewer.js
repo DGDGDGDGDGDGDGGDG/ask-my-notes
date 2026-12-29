@@ -5,13 +5,13 @@
 // of one below them) or the pages to check ("checks").
 let panelMode = null;  // null: closed
 
-const PANEL_TITLES = { page: "Source", quiz: "Quiz", cards: "Flashcards", guide: "Study guide",
+const PANEL_TITLES = { page: "Source", quiz: "Quiz", mock: "Mock exam", cards: "Flashcards", guide: "Study guide",
   notes: "Notes", saved: "Saved questions", reports: "Wrong answers",
   dates: "Important dates", checks: "Pages to check" };
 
 // What is open is outlined in the Studio menu, and only there.
 function markStudio(mode) {
-  for (const [id, shows] of [["quiz", "quiz"], ["cards-button", "cards"], ["guide-button", "guide"], ["notes-button", "notes"], ["saved-button", "saved"], ["reports-button", "reports"], ["dates-button", "dates"]])
+  for (const [id, shows] of [["quiz", "quiz"], ["mock-button", "mock"], ["cards-button", "cards"], ["guide-button", "guide"], ["notes-button", "notes"], ["saved-button", "saved"], ["reports-button", "reports"], ["dates-button", "dates"]])
     $(id).setAttribute("aria-current", String(mode === shows));
 }
 
@@ -20,6 +20,7 @@ function openPanel(mode, scroll = false) {
   $("panel").hidden = false;
   $("panel-title").textContent = PANEL_TITLES[mode];
   $("quiz-view").hidden = $("quiz-next").hidden = mode !== "quiz";
+  $("mock-view").hidden = mode !== "mock";
   $("cards-view").hidden = mode !== "cards";
   $("guide-view").hidden = mode !== "guide";
   $("notes-view").hidden = mode !== "notes";

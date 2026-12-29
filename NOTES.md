@@ -29,6 +29,7 @@
 - `misheard.py`: Words in a transcript that may have been heard wrongly, with the word that may have been said.
 - `notebook.py`: Notes the student saved from answers, kept in data/notes.json.
 - `ollama_service.py`: Run Ollama only while it is needed, without stopping it under another program.
+- `web/mock.js`: the mock exam: questions from `/api/card`, one named page at a time, from the topics `server.mock_plan` lists; the student marks their own answers, and missed ones are saved as flashcards. Nothing else is kept.
 - `web/passages.js`: under an answer, the passages searched in rank order; answering from one (`server.ask_passage`, `generate(only=...)`) and reporting one as the right one.
 - `pdfdoc.py`: The few PDF jobs the converter's output does not cover, done with pypdfium2: whether a file can be opened, how many pages it has, and a picture of a page.
 - `planted.py`: Orders written to an AI, and text that cannot be seen on the page, listed as pages to check. Nothing is removed. Measurements: `evaluation/prompt_injection.py`.

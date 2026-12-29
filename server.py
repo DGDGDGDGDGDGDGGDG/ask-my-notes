@@ -74,7 +74,7 @@ MAX_UPLOAD = 100 * 1024 * 1024
 MAX_MEDIA = 4 * 1024 * 1024 * 1024  # a long video lecture; written to disk as it arrives
 HISTORY = DATA / "history.json"  # questions and answers, kept for revision
 MAX_HISTORY = 500  # oldest are dropped beyond this
-SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "passages", "find", "quiz", "anki", "practice", "cards", "guide", "sheet", "notebook",
+SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "passages", "find", "quiz", "mock", "anki", "practice", "cards", "guide", "sheet", "notebook",
            "reports", "why", "dates", "model", "converter",
            "checks",
            "transcribing", "watching", "linking", "recording", "sound", "studio", "exammode", "start")
@@ -558,11 +558,12 @@ def quiz(sources, asked, scope=None, subject=None):
     return noted(dict(item, scope_text=scope_text), warnings) if scope else item
 
 
-def card(sources, used, scope=None, subject=None, have=()):
+def card(sources, used, scope=None, subject=None, have=(), wanted=None):
     """One try at a flashcard, on one page not yet used: {"card": a checked question or None,
     "page": the page tried or None, "left": pages still untried}. One page at a time, so that
     the browser can show progress and stop between pages. have is the cards there already are, as
-    (source, page, question, answer): a page asked again must give a different one."""
+    (source, page, question, answer): a page asked again must give a different one. With wanted, a
+    (source, page), only that page is tried, if it is still one of those unused."""
     with busy:
         sources = in_subject(sources, subject)
         scope, scope_text, empty, warnings = scoped(sources, scope)
@@ -572,7 +573,10 @@ def card(sources, used, scope=None, subject=None, have=()):
         try:
             index = load_index(sources, scope)
             pages = unused_pages(index[0], used)
-            page = random.choice(pages) if pages else None
+            if wanted:
+                page = wanted if wanted in pages else None
+            else:
+                page = random.choice(pages) if pages else None
             item = flag_unsure(next_question(index, used, page=page, have=[
                 (question, answer) for source, number, question, answer in have
                 if (source, number) == page])) if page else None
@@ -580,6 +584,27 @@ def card(sources, used, scope=None, subject=None, have=()):
             engine["last_used"] = time.time()
     return noted({"card": item, "page": page, "left": max(len(pages) - 1, 0),
                   "scope_text": scope_text}, warnings)
+
+
+def mock_plan(sources, scope=None, subject=None):
+    """The pages a mock exam can ask about, grouped by topic: a section of a file, or the whole
+    file where it has none. No model is used."""
+    with corrections.lock:
+        sources = in_subject(sources, subject)
+        scope, scope_text, empty, warnings = scoped(sources, scope)
+        if empty:
+            return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
+        added = notes()
+        files = catalog(added)
+        passages = [p for name in sources if name in added for p in added[name][1]]
+        chosen = scope.apply(passages, files) if scope else passages
+    topics = {}
+    for source, page in unused_pages(chosen, []):
+        found = files[source]["sections"]
+        section = sections.section_of(found, page)
+        name = next((s["name"] for s in found["sections"] if s["id"] == section), None)
+        topics.setdefault((source, section), {"source": source, "name": name, "pages": []})["pages"].append(page)
+    return noted({"topics": list(topics.values()), "scope_text": scope_text}, warnings)
 
 
 def weak_cards(sources, scope=None, subject=None):
@@ -1028,9 +1053,11 @@ def read_request(path, body):
                      request.get("scope"), subject_id(request))
             if path == "/api/quiz":
                 return asked
-            return (*asked, [(str(a[0]), int(a[1]), str(a[2])[:400], str(a[3])[:500])
-                             for a in request.get("have", [])[-5000:]])
-        if path == "/api/weak-cards":
+            have = [(str(a[0]), int(a[1]), str(a[2])[:400], str(a[3])[:500])
+                    for a in request.get("have", [])[-5000:]]
+            wanted = request.get("page")
+            return (*asked, have, None if wanted is None else (str(wanted[0]), int(wanted[1])))
+        if path in ("/api/weak-cards", "/api/mock-plan"):
             return names(request["sources"]), request.get("scope"), subject_id(request)
         if path == "/api/card-mark":
             if not (isinstance(request["card"], dict) and type(request["right"]) is bool):
@@ -1729,7 +1756,8 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST" and url.path in ("/api/ask", "/api/quiz", "/api/notes",
                                                   "/api/find", "/api/card", "/api/guide",
                                                   "/api/cheatsheet", "/api/weak-cards",
-                                                  "/api/card-mark", "/api/ask-passage"):
+                                                  "/api/card-mark", "/api/ask-passage",
+                                                  "/api/mock-plan"):
                 length = int(self.headers.get("Content-Length", 0))
                 if length < 0:
                     raise ValueError("The request could not be read.")
@@ -1742,7 +1770,8 @@ class Handler(BaseHTTPRequestHandler):
                 handle = {"/api/find": find_in_notes, "/api/quiz": quiz, "/api/ask": ask,
                           "/api/card": card, "/api/guide": study_guide,
                           "/api/cheatsheet": cheat_sheet, "/api/weak-cards": weak_cards,
-                          "/api/card-mark": mark_card, "/api/ask-passage": ask_passage}[url.path]
+                          "/api/card-mark": mark_card, "/api/ask-passage": ask_passage,
+                          "/api/mock-plan": mock_plan}[url.path]
                 return self.send(200, handle(*read_request(url.path, body)))
             self.send(404, {"error": "Not found"})
         except corrections.Conflict as error:

@@ -336,6 +336,7 @@ function showInUse() {
   box.indeterminate = used.length > 0 && used.length < all.length;
   showPresetChoice();
   checkQuiz();
+  checkMock();
   checkCards();
   checkGuide();
 }
