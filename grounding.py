@@ -2089,6 +2089,126 @@ def _all(results):
     return "\n\n".join(p["text"] for _, p in results)
 
 
+# A heading under which the lines are not so, or are not to be done.
+DENYING = re.compile(
+    r"\b(?:mistakes?|myths?|misconceptions?|pitfalls?|fallac(?:y|ies)|anti-?patterns?|don['\u2019]?ts?|do not"
+    r"|not true|what not|not to do|to avoid|never do"
+    r"|(?:wrong|incorrect|false|mistaken)\s+(?:ideas?|answers?|beliefs?|assumptions?|statements?|claims?|"
+    r"ways?|views?)|(?:bad|poor)\s+(?:practices?|examples?|habits?))\b"
+    r"|^\W*(?:wrong|incorrect|false|avoid)\W*$", re.I)
+# "How to avoid mistakes" heads advice, not mistakes.
+ADVICE = re.compile(r"\b(?:how\s+(?:to|do|can|should)\b[^?]*?\b(?:avoid|prevent|fix|spot)|"
+                    r"avoiding|preventing|fixing|correcting|handling)\b", re.I)
+# A heading that goes back to what is so: "Facts", "What to do instead".
+AFFIRMING = re.compile(r"\b(?:facts?|truths?|reality|corrections?|correct|instead|what to do|do this|remember|"
+                       r"right\s+(?:way|ideas?|answers?)|(?:good|best)\s+(?:practices?|examples?|habits?))\b"
+                       r"|^\W*(?:right|do|dos|true)\W*$", re.I)
+# "Myth: ..." denies its own line.
+DENIED_LINE = re.compile(r"^\W*(?:myth|mistake|misconception|wrong|false|incorrect|avoid|don['\u2019]?t)"
+                         r"(?:\s*\d+)?\s*:\s*\S", re.I)
+ASKS_FOR_DENIED = re.compile(
+    r"\b(?:mistakes?|mistaken|myths?|misconceptions?|pitfalls?|fallac(?:y|ies)|wrong|incorrect|false|bad|"
+    r"anti-?patterns?|don['\u2019]ts?|not true|not to)\b|\b(?:what|which)\b.*\bavoid(?:ed)?\b"
+    r"|\b(?:should|must)(?:\s+\w+)??\s+(?:not|never|avoid)\b|\bshouldn['\u2019]t\b", re.I)
+
+
+def _denies(heading):
+    return bool(DENYING.search(heading)) and not ADVICE.search(heading)
+
+
+def _marked_lines(passage, results):
+    """The lines of a passage's page, each as (line, whether a heading says it is not so).
+    A page title or section that says so covers the whole page."""
+    group = [p for _, p in results
+             if (p.get("source"), p.get("page")) == (passage.get("source"), passage.get("page"))]
+    group.sort(key=lambda p: (p.get("lines") or [0])[0])
+    under = any(_denies(p.get(key) or "") for p in group for key in ("title", "section"))
+    lines = []
+    for raw in "\n".join(p["text"] for p in group).split("\n"):
+        line = raw.strip()
+        if not line or line == PICTURE_MARK:
+            continue
+        if lines and line[0].islower() and not re.search(r"[.!?:;]$", lines[-1]):
+            lines[-1] += " " + line  # one sentence wrapped over two lines
+        else:
+            lines.append(line)
+    found, bulleted = [], None  # bulleted: whether every line under the heading is a list item
+    for line in lines:
+        bullet = bool(BULLET.match(line))
+        bare_line = BULLET.sub("", line).lstrip("# ")
+        words = len(bare_line.split())
+        heading = (bare_line.endswith(":") and words <= 14
+                   or not bullet and words <= 8 and not re.search(r"[.!?;]$", bare_line))
+        if heading and _denies(bare_line) and not DENIED_LINE.match(bare_line):
+            under, bulleted = True, None
+            continue
+        # A list's items end where a line that is not one begins.
+        if heading and (AFFIRMING.search(bare_line) or line.startswith("#") or bulleted and not bullet):
+            under = False
+        if under:
+            bulleted = bullet if bulleted is None else bulleted and bullet
+        denied = bool(DENIED_LINE.match(bare_line)) or under and not AFFIRMING.match(bare_line)
+        found.append((bare_line, denied))
+    return found
+
+
+def denied(claim, question, passage, results):
+    """True if what the answer says is found above all on a line that the page gives as a
+    mistake, a myth or a thing to avoid, and neither the question nor the answer says so.
+    Questions that ask for the mistakes are left to the other checks."""
+    if (ASKS_FOR_DENIED.search(question) and not ADVICE.search(question)) or ASKS_FOR_DENIED.search(claim) \
+            or re.search(r"(?i)\bavoid", claim):
+        return False
+    said, asked = set(stems(claim)), set(stems(question))
+    new = said - asked
+    best = {True: (0, 0, 0), False: (0, 0, 0)}
+    for line, marked in _marked_lines(passage, results):
+        words = set(stems(line))
+        best[marked] = max(best[marked], (len(new & words), len(asked & words), len(said & words)))
+    # A plain "yes" adds no word, so there the question's words tell which line it rests on.
+    return best[True] > best[False] and bool(best[True][0] or not new and best[True][1])
+
+
+ASKS_SIZE = re.compile(r"\bhow\s+(?:big|large|small|many\s+(?:people|students|members))\b|\bsize\b", re.I)
+GROUPED = re.compile(r"\b(?:groups?|teams?|pairs?)\b", re.I)
+# What the group is for: "for the project", "in the debate"; or "project groups".
+GROUPS_FOR = re.compile(r"\b(?:for|in|during)\s+(?P<what>[^?.,;]+)", re.I)
+GROUP_KIND = re.compile(r"\b(?P<what>[^\W\d_]+)\s+(?:groups?|teams?)\b", re.I)
+# Words that do not say which activity is meant (as stems() cuts them).
+ANY_GROUP = set(stems("group team pair size big large small many much people student member maximum minimum "
+                      "allowed formed work working each every per single one lecture notes slide module course "
+                      "class need should must number"))
+
+
+def other_group(claim, question, passage, results):
+    """True if the size of a group is asked for one activity, and no line that holds the
+    answer's number says it of that activity, itself or in the lines and title above it."""
+    if not (ASKS_SIZE.search(question) and GROUPED.search(question)):
+        return False
+    wanted = {w[:4] for found in (*GROUPS_FOR.finditer(question), *GROUP_KIND.finditer(question))
+              for w in stems(found["what"]) if w not in ANY_GROUP}
+    numbers = figures(claim)
+    if not wanted or not numbers:
+        return False
+    title = " ".join(f"{p.get('title') or ''} {p.get('section') or ''}" for _, p in results
+                     if (p.get("source"), p.get("page")) == (passage.get("source"), passage.get("page")))
+    lines = [line for line, _ in _marked_lines(passage, results)]
+    heading = lines[0] if lines and len(lines[0].split()) <= SHORT_LINE else ""
+    for i, line in enumerate(lines):
+        if not numbers & figures(line):
+            continue
+        near = [line]
+        for above in reversed(lines[max(i - 3, 0):i]):
+            if GROUPED.search(above) and figures(above):
+                break  # another activity's group size
+            near.append(above)
+        else:
+            near.append(heading)
+        if wanted <= {w[:4] for w in stems(" ".join([title, *near]))}:
+            return False
+    return True
+
+
 def _share(new, needed, passage):
     """(whether the passage holds every word it must, share of the new words it holds)."""
     words = set(stems(passage["text"]))
@@ -2097,6 +2217,8 @@ def _share(new, needed, passage):
 
 # What a trace says about each check that can refuse an answer.
 REFUSALS = {
+    "denied": "The words come from a line that the page gives as a mistake, a myth or a thing to avoid.",
+    "other_group": "The group size is for a different activity from the one asked about.",
     "struck": "The answer says words that the file strikes out or deletes.",
     "bare": "A yes or no, or an answer this short, with nothing found that it can be checked against.",
     "passed_over": "The page of the picked passage lacks a word of the question that another "
@@ -2193,6 +2315,10 @@ def support(answer, question, results, typed=None, beside=True, only=None):
         source = named(_claim(answer), question, among) or written(_claim(answer), question, among)
         if source and struck(_claim(answer), question, source):
             return _refuse("struck", source)
+        if source and denied(_claim(answer), question, source, results):
+            return _refuse("denied", source)
+        if source and other_group(_claim(answer), question, source, results):
+            return _refuse("other_group", source)
         return (1.0, source) if source else _refuse("bare", None)
     claim, new, needed, made_up, passage, seen, renamed = _compare(answer, question, results, typed, only)
     if struck(claim, question, passage):
@@ -2215,6 +2341,8 @@ def support(answer, question, results, typed=None, beside=True, only=None):
     # order, and none after the first that refuses.
     text = passage["text"]
     refused = _first(
+        ("denied", lambda: denied(_claim(answer), question, passage, results)),
+        ("other_group", lambda: other_group(_claim(answer), question, passage, results)),
         ("negated", lambda: negated(claim, question, text)),
         ("misplaced_not", lambda: misplaced_not(claim, question, text, _all(results))),
         ("misplaced_number", lambda: not summed and misplaced_number(
