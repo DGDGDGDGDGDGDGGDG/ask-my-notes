@@ -403,10 +403,13 @@ mark.unbacked {
 .map-node { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.25rem; flex: none; width: 11rem; }
 .map-node > .map-name { flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.35; background: var(--bubble); }
 .map-node > .map-name .muted { display: block; font-weight: 400; }
+.map-node > .map-name .map-missed { display: block; color: var(--warn); font-size: 0.75rem; font-weight: 600; }
 .map-node > .map-section { background: var(--wash); }
 .map-node > .map-file { background: var(--wash); border-color: var(--accent); font-weight: 600; }
 .map-node .map-name[aria-pressed="true"], .map-node .map-page[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 .map-node .map-toggle { flex: none; min-width: 1.5rem; padding: 0.2rem 0.3rem; }
+.map-node .map-weak { border-color: var(--warn); }
+.map-node .map-page.map-weak { color: var(--warn); font-weight: 600; }
 .map-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; width: 100%; font-size: 0.75rem; color: var(--muted); }
 .map-node .map-page { font-size: 0.75rem; padding: 0.05rem 0.4rem; }
 #dates-list summary { cursor: pointer; font-weight: 600; margin-block: 0.75rem 0.25rem; }
