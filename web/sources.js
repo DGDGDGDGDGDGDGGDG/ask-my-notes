@@ -88,10 +88,19 @@ const unreadPictures = (pages) => `The pictures on ${pages} ${pages === 1 ? "pag
 function fillToCheck(box, note) {
   const link = checkLink(note);
   box.replaceChildren(...(link ? [link] : []));
+  if (note.unread_pictures) box.prepend(element("p", "check", unreadPictures(note.unread_pictures)));
+  if (note.pictures_waiting) box.append(element("p", "muted", picturesWaiting(note.pictures_waiting)));
   if (note.checking_words) box.append(element("p", "muted", "Checking for misheard words…"));
   if (note.words_waiting) {
     box.append(element("p", "muted", "Will check for misheard words once plugged in."));
   }
+}
+
+// What is said of a file whose pictures are read in the background.
+function picturesWaiting({ step, paused }) {
+  if (paused) return `Pictures not read yet: ${paused}`;
+  return `${step ? step.replace("Reading pictures", "Still reading pictures") : "Pictures still to be read"}. `
+    + "You can ask questions now; they do not search these pictures yet.";
 }
 
 function toCheck(note) {
@@ -101,24 +110,25 @@ function toCheck(note) {
   return box;
 }
 
-// Asks again until those checks have ended, less often while they wait to be plugged in. Only
-// their own rows change, so that an open menu or the keyboard's place elsewhere in the list is
+// Asks again until those checks, and the reading of pictures, have ended, less often while they
+// wait to be plugged in. Only their own rows change, so that an open menu or the keyboard's place elsewhere in the list is
 // left alone.
 let wordsTimer = null;
 
 function waitForWords() {
   clearTimeout(wordsTimer);
-  const pending = (note) => note.checking_words || note.words_waiting;
+  const pending = (note) => note.checking_words || note.words_waiting || note.pictures_waiting;
   if (!noteList.some(pending)) return;
   wordsTimer = setTimeout(async () => {
     try {
       const fresh = await api("/api/notes");
       for (const note of noteList.filter(pending)) {
         const now = fresh.find(({ name }) => name === note.name);
-        if (!now || (now.checking_words === note.checking_words
-            && now.words_waiting === note.words_waiting)) continue;
-        const { to_check, checking_words, words_waiting } = now;
-        Object.assign(note, { to_check, checking_words, words_waiting });
+        const state = (held) => JSON.stringify([held.checking_words, held.words_waiting,
+          held.pictures_waiting]);
+        if (!now || state(now) === state(note)) continue;
+        const { to_check, checking_words, words_waiting, pictures_waiting, unread_pictures } = now;
+        Object.assign(note, { to_check, checking_words, words_waiting, pictures_waiting, unread_pictures });
         for (const box of document.querySelectorAll(".to-check")) {
           if (box.dataset.source === note.name) fillToCheck(box, note);
         }
@@ -127,7 +137,8 @@ function waitForWords() {
       // the app may be busy or closing: asked again below
     }
     waitForWords();
-  }, noteList.some((note) => note.checking_words) ? 1000 : 10000);
+  }, noteList.some((note) => note.checking_words) ? 1000
+    : noteList.some((note) => note.pictures_waiting && !note.pictures_waiting.paused) ? 3000 : 10000);
 }
 
 function showNotes(notes) {
@@ -155,7 +166,6 @@ function showNotes(notes) {
     const middle = element("div", "source-middle");
     middle.append(sourceName(note));
     if (note.few_words != null) middle.append(element("p", "check", cutShort(note.few_words)));
-    if (note.unread_pictures) middle.append(element("p", "check", unreadPictures(note.unread_pictures)));
     middle.append(toCheck(note));
     item.append(typeBadge(name), middle, open);
     const more = copyButtons(`source=${encodeURIComponent(name)}`);
@@ -452,7 +462,8 @@ async function addDocument(name, chosen, send) {
     const added = notes.find((note) => note.name.toLowerCase() === name.toLowerCase());
     const few = added?.few_words, unread = added?.unread_pictures;
     status.textContent = few != null ? `${told} ${cutShort(few)} Check it, or download it again.`
-      : unread ? `${told} ${unreadPictures(unread)}` : told;
+      : unread ? `${told} ${unreadPictures(unread)}`
+        : added?.pictures_waiting ? `${told} You can ask questions while its pictures are read.` : told;
   } catch (error) {
     finished = true;
     status.textContent = error.message;

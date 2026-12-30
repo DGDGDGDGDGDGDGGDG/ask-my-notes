@@ -11,6 +11,7 @@ import functools
 import hashlib
 import json
 import math
+import os
 import re
 from collections import Counter
 import sys
@@ -112,7 +113,9 @@ def load_index(sources=None, scope=None):
     missing = {k: t for k, t in zip(keys, texts) if k not in cache}
     if missing:
         cache.update(zip(missing, embed(list(missing.values()))))
-        cache_file.write_text(json.dumps(cache))
+        part = cache_file.with_name(cache_file.name + ".part")
+        part.write_text(json.dumps(cache))
+        os.replace(part, cache_file)  # closing the app midway must not damage it
         _saved[cache_file] = stamp(cache_file), cache
     return passages, [cache[k] for k in keys]
 
