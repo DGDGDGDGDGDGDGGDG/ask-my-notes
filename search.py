@@ -108,9 +108,13 @@ def load_index(sources=None, scope=None):
     cache_file = DATA / "embeddings.json"
     cache = saved_vectors(cache_file)
     # nomic-embed-text expects a prefix saying whether text is a document or a query.
-    texts = ["search_document: " + p["text"] for p in passages]
-    keys = [embedding_key(t) for t in texts]
-    missing = {k: t for k, t in zip(keys, texts) if k not in cache}
+    keys, missing = [], {}
+    for passage in passages:
+        text = "search_document: " + passage["text"]
+        key = embedding_key(text)
+        keys.append(key)
+        if key not in cache:
+            missing[key] = text
     if missing:
         cache.update(zip(missing, embed(list(missing.values()))))
         part = cache_file.with_name(cache_file.name + ".part")
@@ -120,9 +124,11 @@ def load_index(sources=None, scope=None):
     return passages, [cache[k] for k in keys]
 
 
-def similarity(a, b):
+def similarity(a, b, norm_a=None):
     """Cosine similarity: 1 means the same direction, 0 means unrelated."""
-    return sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b))
+    if norm_a is None:
+        norm_a = math.hypot(*a)
+    return sum(x * y for x, y in zip(a, b)) / (norm_a * math.hypot(*b))
 
 
 # Words that only shape a question. Without this, almost every passage shares a few of them,
@@ -146,13 +152,17 @@ def word_counts(text):
 def keyword_scores(question, passages):
     """BM25: rewards passages that share the question's rarer words."""
     docs = [word_counts(p["text"]) for p in passages]
-    average = sum(sum(d.values()) for d in docs) / len(docs) or 1
-    containing = Counter(w for d in docs for w in d)
-    rarity = {w: math.log(1 + (len(docs) - n + 0.5) / (n + 0.5)) for w, n in containing.items()}
+    lengths = [sum(d.values()) for d in docs]
+    average = sum(lengths) / len(docs) or 1
     wanted = set(words(question))
+    # Long questions can have more distinct terms than the passages themselves.
+    if len(wanted) > average:
+        containing = Counter(w for d in docs for w in d if w in wanted)
+    else:
+        containing = {w: sum(w in d for d in docs) for w in wanted}
+    rarity = {w: math.log(1 + (len(docs) - n + 0.5) / (n + 0.5)) for w, n in containing.items()}
     scores = []
-    for d in docs:
-        length = sum(d.values())
+    for d, length in zip(docs, lengths):
         scores.append(sum(rarity[w] * d[w] * 2.2 / (d[w] + 1.2 * (0.25 + 0.75 * length / average))
                           for w in wanted if w in d))
     return scores
@@ -167,11 +177,18 @@ def telling_lines(text):
 def repeats(passage, chosen):
     """True if one chosen passage of the same file has most of this passage's words, and every
     one of its lines with a number or "not" exactly."""
-    new, telling = set(words(passage["text"])), telling_lines(passage["text"])
-    return bool(new) and any(
-        p["source"] == passage["source"] and len(new & set(words(p["text"]))) >= REPEAT * len(new)
-        and telling <= telling_lines(p["text"])
-        for _, p in chosen)
+    new = word_counts(passage["text"]).keys()
+    if not new:
+        return False
+    telling = None
+    for _, p in chosen:
+        if p["source"] != passage["source"] or len(new & word_counts(p["text"]).keys()) < REPEAT * len(new):
+            continue
+        if telling is None:
+            telling = telling_lines(passage["text"])
+        if not telling or telling <= telling_lines(p["text"]):
+            return True
+    return False
 
 
 def best(scored, top_k, per_page):
@@ -183,7 +200,7 @@ def best(scored, top_k, per_page):
     """
     results, taken = [], Counter()
     for score, p in sorted(scored, key=lambda s: s[0], reverse=True):
-        if not repeats(p, results) and taken[p["source"], p["page"]] < per_page:
+        if taken[p["source"], p["page"]] < per_page and not repeats(p, results):
             taken[p["source"], p["page"]] += 1
             results.append((score, p))
             if len(results) == top_k:
@@ -194,12 +211,14 @@ def best(scored, top_k, per_page):
 def search(question, passages, vectors, top_k=TOP_K, keywords=True, per_page=PER_PAGE):
     """Return (score, passage) pairs, best first."""
     query = embed(["search_query: " + question])[0]
-    meaning = [similarity(query, v) for v in vectors]
+    norm = math.hypot(*query)
+    meaning = [similarity(query, v, norm) for v in vectors]
     if not keywords:
         return best(zip(meaning, passages), top_k, per_page)
     # Reciprocal rank fusion: a passage near the top of either list rises.
     combined = [0.0] * len(passages)
-    for scores, weight in ((meaning, 1), (keyword_scores(question, passages), KEYWORD_WEIGHT)):
+    words_scores = keyword_scores(question, passages)
+    for scores, weight in ((meaning, 1), (words_scores, KEYWORD_WEIGHT)):
         order = sorted(range(len(passages)), key=lambda i: scores[i], reverse=True)
         for rank, i in enumerate(order):
             if scores[i] > 0:
@@ -207,15 +226,16 @@ def search(question, passages, vectors, top_k=TOP_K, keywords=True, per_page=PER
     results = best(zip(combined, passages), top_k, per_page)
     if traces.active():
         try:
-            note_search(question, passages, meaning, combined, results, per_page)
+            note_search(question, passages, meaning, combined, results, per_page, words_scores)
         except Exception:  # recording must never break an answer
             traces.log(traceback.format_exc())
     return results
 
 
-def note_search(question, passages, meaning, combined, results, per_page):
+def note_search(question, passages, meaning, combined, results, per_page, words_scores=None):
     """For the trace: the passages found, and the next few that just missed."""
-    words_scores = keyword_scores(question, passages)
+    if words_scores is None:
+        words_scores = keyword_scores(question, passages)
     place = {id(p): i for i, p in enumerate(passages)}
 
     def scored(pairs, **extra):

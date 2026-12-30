@@ -467,13 +467,17 @@ def scoped(sources, data, added=None):
     """(scope, its words, whether it holds nothing, warnings) for a question or quiz. No
     model is used. The scope is None when nothing is filtered, so that the call is as
     without one."""
-    if added is None:
-        added = notes()
+    scope, text, chosen, warnings, _ = _selection(sources, data, notes() if added is None else added)
+    return scope, text, chosen == [], warnings
+
+
+def _selection(sources, data, added, *, ordered=None):
+    """Keep the catalog and filtered passages together for this request. None means no filter."""
     selected = set(sources).intersection(added)
     if not selected:
         raise ValueError("Tick at least one set of notes.")
     if data is None:
-        return None, "", False, still_reading(added, selected)
+        return None, "", None, still_reading(added, selected), None
     scope = Scope.from_dict(data)
     if scope.files is not None:
         selected.intersection_update(scope.files)
@@ -482,15 +486,19 @@ def scoped(sources, data, added=None):
     scope = replace(scope, files=None if len(selected) == len(added) else tuple(sorted(selected)))
     unread = still_reading(added, selected)
     if not scope.filtered:
-        return None, "", False, unread
+        return None, "", None, unread, None
     files = catalog(added)
-    passages = [p for name in sources if name in added for p in added[name][1]]
-    empty = not scope.apply(passages, files)  # also refuses a scope that cannot be honoured
+    names = sources if ordered is None else ordered
+    passages = [p for name in names if name in added for p in added[name][1]]
+    chosen = scope.apply(passages, files)  # also refuses a scope that cannot be honoured
     warnings = unread
     if scope.kinds:
+        # Count warnings for every source requested, even if the study guide combines duplicates.
+        if ordered is not None and len(ordered) != len(sources):
+            passages = [p for name in sources if name in added for p in added[name][1]]
         untrimmed = replace(scope, kinds=()).apply(passages, files)
         warnings = unread + kind_warnings(*scope.unknown_kind(untrimmed))
-    return scope, scope.describe(files), empty, warnings
+    return scope, scope.describe(files), chosen, warnings, files
 
 
 def noted(reply, warnings):
@@ -630,7 +638,8 @@ def ask_passage(question, asked, passages, pick, scope=None, turn=None):
         chosen = scope
         scope = Scope.from_dict(scope)
         if scope.filtered:
-            kept = scope.apply(kept, catalog(added))
+            files = catalog(added)
+            kept = scope.apply(kept, files)
         kept = {(p["source"], p["page"], p["text"]): p for p in kept}
         try:
             results = [(0, kept[key]) for key in passages]
@@ -640,7 +649,7 @@ def ask_passage(question, asked, passages, pick, scope=None, turn=None):
         only = results[pick][1]
         scope_text, warnings = None, still_reading(added, [source for source, _, _ in passages])
         if scope.filtered:
-            scope_text = scope.describe(catalog(added))
+            scope_text = scope.describe(files)
         try:
             with traces.recording(question) as trace:
                 progress.update(asking="Starting the model", turn=turn)
@@ -709,12 +718,12 @@ def mock_plan(sources, scope=None, subject=None):
     with corrections.lock:
         sources = in_subject(sources, subject)
         added = notes()
-        scope, scope_text, empty, warnings = scoped(sources, scope, added)
-        if empty:
+        _, scope_text, chosen, warnings, files = _selection(sources, scope, added)
+        if chosen == []:
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
-        files = catalog(added)
-        passages = [p for name in sources if name in added for p in added[name][1]]
-        chosen = scope.apply(passages, files) if scope else passages
+        if chosen is None:
+            files = catalog(added)
+            chosen = [p for name in sources if name in added for p in added[name][1]]
     topics = {}
     for source, page in unused_pages(chosen, []):
         found = files[source]["sections"]
@@ -730,11 +739,12 @@ def weak_cards(sources, scope=None, subject=None):
     with corrections.lock:
         sources = in_subject(sources, subject)
         added = notes()
-        scope, _, empty, _ = scoped(sources, scope, added)
-        if empty:
+        _, _, chosen, _, _ = _selection(sources, scope, added)
+        if chosen == []:
             return {"cards": [], "later": []}
         passages = [p for name in sources if name in added for p in added[name][1]]
-        chosen = scope.apply(passages, catalog(added)) if scope else passages
+        if chosen is None:
+            chosen = passages
         due, later = practice.listed(passages, {(p["source"], p["page"]) for p in chosen})
     return {"cards": [flag_unsure(item) for item in due],
             "later": [flag_unsure(item) for item in later]}
@@ -752,14 +762,14 @@ def mark_card(card, right):
 def study_passages(sources, scope, subject):
     sources = in_subject(sources, subject)
     added = notes()
-    scope, scope_text, empty, warnings = scoped(sources, scope, added)
-    if empty:
-        return None, None, scope_text, warnings
-    files = catalog(added)
     # By name: notes() is ordered by when a file last changed, which a correction moves.
-    passages = [p for name in sorted(set(sources).intersection(added)) for p in added[name][1]]
-    if scope:
-        passages = scope.apply(passages, files)
+    names = sorted(set(sources).intersection(added))
+    _, scope_text, passages, warnings, files = _selection(sources, scope, added, ordered=names)
+    if passages == []:
+        return None, None, scope_text, warnings
+    if passages is None:
+        files = catalog(added)
+        passages = [p for name in names for p in added[name][1]]
     return passages, files, scope_text, warnings
 
 
@@ -1256,9 +1266,10 @@ def add_notes(name, data):
                          "files can be added.")
     with busy:
         # Windows does not tell Notes.pdf from notes.pdf, so neither may this check.
-        taken = next((n for n in notes() if n.casefold() == name.casefold()), None)
+        added = notes()
+        taken = next((n for n in added if n.casefold() == name.casefold()), None)
         if taken:  # never replace or merge notes silently
-            if taken == name and notes()[name][0] == folder_for(name, data):  # the same file again
+            if taken == name and added[name][0] == folder_for(name, data):  # the same file again
                 return
             raise ValueError(f"A different file called {taken} is already added. "
                              "Remove it first, or rename the new one.")

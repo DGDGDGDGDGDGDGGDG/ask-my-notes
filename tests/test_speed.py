@@ -91,6 +91,16 @@ class LoadOnOpen(unittest.TestCase):
 
 
 class SearchDataKept(unittest.TestCase):
+    def test_long_questions_keep_keyword_scores_and_ties(self):
+        passages = [{"text": text} for text in ("cache cache", "code code", "cache cache", "unrelated")]
+        short = "cache code"
+        long = short + " " + " ".join(f"q{i:04d}" for i in range(98))
+        scores = search.keyword_scores(long, passages)
+        self.assertEqual(scores, search.keyword_scores(short, passages))
+        self.assertGreater(scores[1], scores[0])
+        self.assertEqual(scores[0], scores[2])
+        self.assertEqual(scores[3], 0)
+
     def test_the_file_is_read_again_only_after_it_changes(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "embeddings.json"
