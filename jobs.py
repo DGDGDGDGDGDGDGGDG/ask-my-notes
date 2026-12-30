@@ -16,7 +16,6 @@ from pathlib import Path
 
 import ingest
 import transcribe
-import transcript
 from ollama_service import NO_WINDOW
 
 DATA = Path(__file__).parent / "data"

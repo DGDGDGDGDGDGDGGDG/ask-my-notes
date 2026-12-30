@@ -57,7 +57,7 @@ import uuid  # noqa: E402
 import answer  # noqa: E402
 import search as searching  # noqa: E402
 from answer import generate, split, standalone  # noqa: E402
-from grounding import correction_used, stems  # noqa: E402
+from grounding import correction_used  # noqa: E402
 from backfill import FIELDS, backfill  # noqa: E402
 from ingest import folder_for, ingest, is_office  # noqa: E402
 from quiz import next_question, unused_pages  # noqa: E402
@@ -344,6 +344,15 @@ def use_ollama():
         ollama_service.start()
 
 
+@contextlib.contextmanager
+def using_ollama():
+    use_ollama()
+    try:
+        yield
+    finally:
+        engine["last_used"] = time.time()
+
+
 def load_models():
     """Load the two models a question needs as the app opens, so that the first question does not
     wait for them. Nothing is loaded while switched off, after exam mode removed the models,
@@ -383,28 +392,33 @@ def in_subject(names, subject):
     return [name for name in names if name in held]
 
 
-def scoped(sources, data):
+def scoped(sources, data, added=None):
     """(scope, its words, whether it holds nothing, warnings) for a question or quiz. No
     model is used. The scope is None when nothing is filtered, so that the call is as
     without one."""
-    added = notes()
-    if not set(sources) & set(added):
+    if added is None:
+        added = notes()
+    selected = set(sources).intersection(added)
+    if not selected:
         raise ValueError("Tick at least one set of notes.")
     if data is None:
         return None, "", False, []
     scope = Scope.from_dict(data)
-    chosen = set(sources) if scope.files is None else set(sources) & set(scope.files)
-    if not chosen & set(added):
+    if scope.files is not None:
+        selected.intersection_update(scope.files)
+    if not selected:
         raise ValueError("Tick at least one set of notes.")
-    scope = replace(scope, files=None if chosen >= set(added)
-                    else tuple(name for name in sorted(added) if name in chosen))
+    scope = replace(scope, files=None if len(selected) == len(added) else tuple(sorted(selected)))
     if not scope.filtered:
         return None, "", False, []
     files = catalog(added)
     passages = [p for name in sources if name in added for p in added[name][1]]
     empty = not scope.apply(passages, files)  # also refuses a scope that cannot be honoured
-    unknown = scope.unknown_kind(replace(scope, kinds=()).apply(passages, files))
-    return scope, scope.describe(files), empty, kind_warnings(*unknown)
+    warnings = []
+    if scope.kinds:
+        untrimmed = replace(scope, kinds=()).apply(passages, files)
+        warnings = kind_warnings(*scope.unknown_kind(untrimmed))
+    return scope, scope.describe(files), empty, warnings
 
 
 def noted(reply, warnings):
@@ -582,11 +596,8 @@ def quiz(sources, asked, scope=None, subject=None):
         scope, scope_text, empty, warnings = scoped(sources, scope)
         if empty:
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
-        use_ollama()
-        try:
+        with using_ollama():
             item = flag_unsure(next_question(load_index(sources, scope), asked))
-        finally:
-            engine["last_used"] = time.time()
     if not item:
         raise ValueError(" ".join(["Could not make a checked question from this scope. Nothing "
                                    f"outside it was used. Scope: {scope_text}", *warnings]) if scope else
@@ -605,8 +616,7 @@ def card(sources, used, scope=None, subject=None, have=(), wanted=None):
         scope, scope_text, empty, warnings = scoped(sources, scope)
         if empty:
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
-        use_ollama()
-        try:
+        with using_ollama():
             index = load_index(sources, scope)
             pages = unused_pages(index[0], used)
             if wanted:
@@ -616,8 +626,6 @@ def card(sources, used, scope=None, subject=None, have=(), wanted=None):
             item = flag_unsure(next_question(index, used, page=page, have=[
                 (question, answer) for source, number, question, answer in have
                 if (source, number) == page])) if page else None
-        finally:
-            engine["last_used"] = time.time()
     return noted({"card": item, "page": page, "left": max(len(pages) - 1, 0),
                   "scope_text": scope_text}, warnings)
 
@@ -627,10 +635,10 @@ def mock_plan(sources, scope=None, subject=None):
     file where it has none. No model is used."""
     with corrections.lock:
         sources = in_subject(sources, subject)
-        scope, scope_text, empty, warnings = scoped(sources, scope)
+        added = notes()
+        scope, scope_text, empty, warnings = scoped(sources, scope, added)
         if empty:
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
-        added = notes()
         files = catalog(added)
         passages = [p for name in sources if name in added for p in added[name][1]]
         chosen = scope.apply(passages, files) if scope else passages
@@ -648,10 +656,10 @@ def weak_cards(sources, scope=None, subject=None):
     No model is used."""
     with corrections.lock:
         sources = in_subject(sources, subject)
-        scope, _, empty, _ = scoped(sources, scope)
+        added = notes()
+        scope, _, empty, _ = scoped(sources, scope, added)
         if empty:
             return {"cards": [], "later": []}
-        added = notes()
         passages = [p for name in sources if name in added for p in added[name][1]]
         chosen = scope.apply(passages, catalog(added)) if scope else passages
         due, later = practice.listed(passages, {(p["source"], p["page"]) for p in chosen})
@@ -668,19 +676,27 @@ def mark_card(card, right):
         return practice.mark(card, right, added[1])
 
 
+def study_passages(sources, scope, subject):
+    sources = in_subject(sources, subject)
+    added = notes()
+    scope, scope_text, empty, warnings = scoped(sources, scope, added)
+    if empty:
+        return None, None, scope_text, warnings
+    files = catalog(added)
+    # By name: notes() is ordered by when a file last changed, which a correction moves.
+    passages = [p for name in sorted(set(sources).intersection(added)) for p in added[name][1]]
+    if scope:
+        passages = scope.apply(passages, files)
+    return passages, files, scope_text, warnings
+
+
 def cheat_sheet(sources, scope=None, subject=None):
     """The definitions, formulas and lists quoted from the chosen pages. No model is used, so it
     does not wait for busy and works with the model switched off."""
     with corrections.lock:
-        sources = in_subject(sources, subject)
-        scope, scope_text, empty, warnings = scoped(sources, scope)
-        if empty:
+        passages, _, scope_text, warnings = study_passages(sources, scope, subject)
+        if passages is None:
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
-        added = notes()
-        files = catalog(added)
-        passages = [p for name in sorted(added) if name in sources for p in added[name][1]]
-        if scope:
-            passages = scope.apply(passages, files)
         return noted({"items": cheatsheet.items(passages), "scope_text": scope_text,
                       "transcripts": sorted({p["source"] for p in passages
                                              if transcript.is_transcript(p["source"])})}, warnings)
@@ -693,28 +709,19 @@ def study_guide(sources, done, scope=None, subject=None):
     browser puts away any part it holds whose key is no longer listed.
     One part at a time, so that the browser can show progress and stop between them."""
     with busy:
-        sources = in_subject(sources, subject)
-        scope, scope_text, empty, warnings = scoped(sources, scope)
-        if empty:
+        passages, files, scope_text, warnings = study_passages(sources, scope, subject)
+        if passages is None:
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
-        added = notes()
-        files = catalog(added)
-        # By name: notes() is ordered by when a file last changed, which a correction moves.
-        passages = [p for name in sorted(added) if name in sources for p in added[name][1]]
-        if scope:
-            passages = scope.apply(passages, files)
         every = guide.parts(passages, files)
-        todo = [part for part in every if part["key"] not in set(done)]
+        done = set(done)
+        todo = [part for part in every if part["key"] not in done]
         part = None
         if todo:
-            use_ollama()
-            try:
+            with using_ollama():
                 written = guide.write(todo[0])
                 written["copied"] = guide.uncovered(todo[0]["passages"], written)
                 for line in written["lines"]:
                     flag_unsure(line)
-            finally:
-                engine["last_used"] = time.time()
             part = dict({k: v for k, v in todo[0].items() if k != "passages"}, **written)
     return noted({"part": part, "left": max(len(todo) - 1, 0), "parts": len(every),
                   "keys": [p["key"] for p in every],
@@ -842,11 +849,8 @@ def change_exam_notes(body):
             saved = saved_exam_notes()
         todo = [part for part in every if not current(saved, part)]
         if request.get("write") is True and todo:
-            use_ollama()
-            try:
+            with using_ollama():
                 written = guide.write_pages(todo[0], NOTE_INSTRUCTIONS)
-            finally:
-                engine["last_used"] = time.time()
             key = todo[0]["key"]
             for number, line in enumerate(written["lines"]):
                 line["id"] = f"{key}:{number}"

@@ -1,6 +1,5 @@
 """Transcribing audio and video, with made-up segments and a stand-in for the model."""
 import io
-import json
 import sys
 import tempfile
 import time

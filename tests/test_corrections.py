@@ -11,7 +11,6 @@ import corrections  # noqa: E402
 import find  # noqa: E402
 import ingest  # noqa: E402
 import pictures  # noqa: E402
-import scope  # noqa: E402
 import search  # noqa: E402
 import server  # noqa: E402
 from test_find import Notes  # noqa: E402

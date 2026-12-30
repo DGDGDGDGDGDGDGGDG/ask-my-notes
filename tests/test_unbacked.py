@@ -6,7 +6,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import answer  # noqa: E402
-from grounding import MIN_SUPPORT, support, unbacked  # noqa: E402
+from grounding import support, unbacked  # noqa: E402
 
 NOTES = ("Cells\nThe membrane controls what enters the cell. It does not make energy.\n"
          "Group work (15 mins) has 3 roles. 队列先进先出")

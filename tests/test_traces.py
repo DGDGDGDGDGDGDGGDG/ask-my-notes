@@ -1,7 +1,6 @@
 """The trace of each question: what is recorded, and that recording changes no answer."""
 import contextlib
 import io
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -136,7 +135,6 @@ class Traces(unittest.TestCase):
         full = OSError(28, "No space left on device")
         with mock.patch.object(traces, "_save", side_effect=full), \
                 contextlib.redirect_stderr(Full()):
-            reply, trace = None, None
             with traces.recording(QUESTION) as trace:
                 reply = generate(BACKED, "YES")
             self.assertEqual(reply, generate(BACKED, "YES"))

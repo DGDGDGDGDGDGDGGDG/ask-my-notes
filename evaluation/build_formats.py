@@ -194,8 +194,8 @@ def html_doc(f, long=False):
     ents = [f.entity() for _ in range(3)]
     vals = [[f.fact("wide table (units as columns)", None, k, e)[2] for e in ents] for k in ("colour", "city")]
     parts.append("<table border='1'><tr><th>Property</th>" + "".join(f"<th>{e}</th>" for e in ents) + "</tr>"
-                 + f"<tr><td>Colour code</td>" + "".join(f"<td>{v}</td>" for v in vals[0]) + "</tr>"
-                 + f"<tr><td>Based in</td>" + "".join(f"<td>{v}</td>" for v in vals[1]) + "</tr></table>")
+                 + "<tr><td>Colour code</td>" + "".join(f"<td>{v}</td>" for v in vals[0]) + "</tr>"
+                 + "<tr><td>Based in</td>" + "".join(f"<td>{v}</td>" for v in vals[1]) + "</tr></table>")
     parts.append("<p><b>" + f.fact("bold text", None)[3] + "</b> <i>" + f.fact("italic text", None)[3] + "</i></p>")
     parts.append("<blockquote>" + f.fact("indented quote", None)[3] + "</blockquote>")
     if long:

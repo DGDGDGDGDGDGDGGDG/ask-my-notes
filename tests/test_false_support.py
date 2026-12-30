@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import answer  # noqa: E402
+import answer as answer_module  # noqa: E402
 from grounding import MIN_SUPPORT, support, unbacked, unnamed  # noqa: E402
 from scope import Scope  # noqa: E402
 
@@ -94,8 +94,8 @@ class UnclearFollowUps(unittest.TestCase):
 
     def test_an_answer_to_one_is_not_verified(self):
         notes = {"page": 1, "source": "a.pdf", "text": "Unhappy Paths"}
-        with mock.patch.object(answer, "chat", return_value="Unhappy Paths"):
-            reply = answer.generate("What is the second one?", [(1, notes)])
+        with mock.patch.object(answer_module, "chat", return_value="Unhappy Paths"):
+            reply = answer_module.generate("What is the second one?", [(1, notes)])
         self.assertEqual((reply["status"], reply["text"]), ("unverified", "Unhappy Paths"))
         self.assertIn("reference", reply["unbacked"]["reasons"])
 

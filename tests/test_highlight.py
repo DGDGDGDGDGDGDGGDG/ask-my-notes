@@ -11,7 +11,6 @@ import pymupdf
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import find  # noqa: E402
 import pdfdoc  # noqa: E402
-import server  # noqa: E402
 from test_find import Notes  # noqa: E402
 
 WRAPPED = ["The retention schedule keeps every back-", "up for ninety days before it is removed."]

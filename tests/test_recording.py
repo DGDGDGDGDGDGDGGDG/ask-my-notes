@@ -1,12 +1,10 @@
 """Recording the computer's sound, with a stand-in for the device and no sound card."""
 import array
 import ctypes
-import json
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 import wave
 from pathlib import Path
