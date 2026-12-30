@@ -33,7 +33,8 @@ function showExamNotes(reply) {
     + (reply.left_out ? `${reply.left_out} were dropped because the pages did not back them. ` : "")
     + (reply.old ? `${reply.old} ${reply.old === 1 ? "part was" : "parts were"} written under an older check: `
       + `Write notes does ${reply.old === 1 ? "it" : "them"} again. ` : "")
-    + reply.uncovered.map((entry) => `No note for ${entry.source}, pages ${entry.pages}.`).join(" ");
+    + reply.uncovered.map((entry) => `No note for ${entry.source}, pages ${entry.pages}.`).join(" ")
+    + (reply.warnings ?? []).map((warning) => ` ${warning}`).join("");
   $("exam-ai-list").replaceChildren(...reply.notes.map((note) => {
     const mark = note.quoted ? "Copied from the page: " : "";
     const item = element("li", "", `${mark}${note.text} (${note.source}, page ${note.page}) `);

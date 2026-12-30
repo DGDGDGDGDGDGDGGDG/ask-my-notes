@@ -161,7 +161,12 @@ def call_unless(path, body, timeout, stop):
     """call(), dropped as soon as stop() is true. Ollama stops generating when the connection
     closes, so the model is free again at once."""
     address = urllib.parse.urlsplit(URL)
+    if stop():
+        raise Interrupted
     connection = http.client.HTTPConnection(address.hostname, address.port, timeout=timeout)
+    connection.connect()
+    connection.auto_open = 0  # once dropped, a request not yet sent must not connect again
+    sock = connection.sock
     result = {}
 
     def send():
@@ -180,15 +185,16 @@ def call_unless(path, body, timeout, stop):
             result["error"] = error
 
     sender = threading.Thread(target=send, daemon=True)
-    sender.start()
     try:
+        if stop():
+            raise Interrupted
+        sender.start()
         while sender.is_alive():
             if stop():
                 raise Interrupted
             sender.join(0.1)
     finally:
-        sock = connection.sock
-        if sender.is_alive() and sock:
+        if sender.is_alive():
             with contextlib.suppress(OSError):
                 sock.shutdown(socket.SHUT_RDWR)
         connection.close()
@@ -320,14 +326,18 @@ def unread(model, cache, first, texts, pages):
 
 
 def left_to_read(out, texts, pages):
-    """Whether any reader has a page of these still to read."""
-    first = {}
+    """The pages of these that any reader has still to read."""
+    first, left = {}, set()
     for model in readers():
         cache = load_cache(out, model)[1]
-        if unread(model, cache, first, texts, pages):
-            return True
+        left.update(unread(model, cache, first, texts, pages))
         first = first or cache
-    return False
+    return left
+
+
+def read_so_far(out):
+    """How many page readings are saved, to tell whether a try got any further."""
+    return sum(len(load_cache(out, model)[1]) for model in readers())
 
 
 def read_pictures(pdf, out, texts, pages, progress=lambda step: None, gate=None, read_new=True):

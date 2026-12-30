@@ -192,8 +192,6 @@ def read_wrongly(folder, wait=True):
             found[part] = f"{found[part]}; {why}" if part in found else f"Check by listening: {why}"
         return found
     records = structured_pages(folder)
-    if (folder / pictures.WAITING).exists():
-        return {}  # nothing is known to be wrong with a picture that has not been read yet
     if not records or pictures.MODEL == "off" or not (folder / "report.json").exists():
         return {}
     report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
@@ -201,6 +199,8 @@ def read_wrongly(folder, wait=True):
               if any(word in reason for reason in p["reasons"] for word in pictures.NEEDS_PICTURE)}
     caches = {model: pictures.load_cache(folder, model)[1]
               for model in (pictures.MODEL, pictures.SECOND) if model != "off"}
+    # Nothing is known to be wrong with a picture that has not been read yet.
+    visual -= unread_yet(folder, records, visual)
     found = {}
     for record in records:
         number = record["page"]
@@ -210,6 +210,14 @@ def read_wrongly(folder, wait=True):
             if why:
                 found[number] = why
     return found
+
+
+def unread_yet(folder, records, pages):
+    """The pages of these whose pictures are still waiting to be read."""
+    if not (folder / pictures.WAITING).exists():
+        return set()
+    texts = {r["page"]: r["text"] for r in records}
+    return pictures.left_to_read(folder, texts, [n for n in pages if n in texts])
 
 
 def unread_pictures(folder):
@@ -246,6 +254,13 @@ def _number(folder, passages, number):
         raise ValueError("That page is not in the file.")
 
 
+def _picture_unread(folder, number):
+    if not (folder / pictures.WAITING).exists():
+        return False
+    visual = json.loads((folder / pictures.WAITING).read_text(encoding="utf-8"))["pages"]
+    return number in unread_yet(folder, structured_pages(folder), visual)
+
+
 def page(folder, number):
     """One page as it is now read, for checking."""
     with lock:
@@ -253,7 +268,8 @@ def page(folder, number):
         _number(folder, passages, number)
         return {"page": number, "reason": reasons(folder).get(number),
                 "status": states(folder).get(number),
-                "text": _text_of([p for p in passages if p["page"] == number])}
+                "text": _text_of([p for p in passages if p["page"] == number]),
+                "picture_unread": _picture_unread(folder, number)}
 
 
 def save(folder, number, status, text, seen):

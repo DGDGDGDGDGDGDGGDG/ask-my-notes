@@ -74,6 +74,7 @@ function drawCheck(one, listed) {
   $("check-heading").textContent = heard
     ? `Part ${one.page}, ${clock(one.start)} to ${clock(one.end)}` : `Page ${one.page}`;
   $("check-original").hidden = heard;
+  $("check-unread").hidden = !one.picture_unread;
   showHeardMarks($("check-marks"), one, checking);
   if (heard) showSound(checking, one.start, $("check-marks"));
   else hideSound();
