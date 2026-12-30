@@ -474,15 +474,17 @@ def scoped(sources, data, added=None):
 def _selection(sources, data, added, *, ordered=None):
     """Keep the catalog and filtered passages together for this request. None means no filter."""
     selected = set(sources).intersection(added)
+    if not added:
+        raise ValueError("Add a file first, with Add sources.")
     if not selected:
-        raise ValueError("Tick at least one set of notes.")
+        raise ValueError("Tick at least one source first.")
     if data is None:
         return None, "", None, still_reading(added, selected), None
     scope = Scope.from_dict(data)
     if scope.files is not None:
         selected.intersection_update(scope.files)
     if not selected:
-        raise ValueError("Tick at least one set of notes.")
+        raise ValueError("Tick at least one source first.")
     scope = replace(scope, files=None if len(selected) == len(added) else tuple(sorted(selected)))
     unread = still_reading(added, selected)
     if not scope.filtered:
@@ -902,7 +904,7 @@ def exam_parts(added, sources):
     """The ticked files in the parts that notes are written from."""
     names = sorted(set(sources) & set(added))
     if not names:
-        raise ValueError("Tick at least one set of notes.")
+        raise ValueError("Tick at least one source first.")
     files = catalog({name: added[name] for name in names})
     return guide.parts([p for name in names for p in added[name][1]], files)
 
@@ -1081,7 +1083,7 @@ def find_in_notes(request):
         chosen = subjects.files_of(subject) if scope.files is None else scope.files
         scope = replace(scope, files=tuple(in_subject(chosen, subject)))
     if scope.files == ():
-        raise ValueError("Tick at least one set of notes.")
+        raise ValueError("Tick at least one source first.")
     offset = request.get("offset", 0)
     if type(offset) is not int or offset < 0:
         raise ValueError("The place to continue from could not be read.")

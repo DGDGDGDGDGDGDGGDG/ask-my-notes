@@ -13,7 +13,8 @@ function labelWords(label, sources) {
 // A request that failed. The model being off is not a fault, so it is not headed as one.
 function showFailure(holder, error) {
   holder.className = "answer failed";
-  holder.replaceChildren(element("p", "badge", error.body?.off ? "– The model is off" : "! Something went wrong"),
+  holder.replaceChildren(element("p", "badge", error.body?.off ? "– The model is off"
+    : tickedSources().length ? "! Something went wrong" : "– Nothing to search"),
     element("p", "", error.message));
   if (error.body?.trace) holder.append(whyButton(error.body.trace));
 }

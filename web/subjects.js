@@ -116,7 +116,7 @@ $("subject-new").addEventListener("click", async () => {
   const before = new Set(subjectList.map((subject) => subject.id));
   if (await change("POST", "/api/subjects", { name: answer.name })) {
     pickSubject(subjectList.find((subject) => !before.has(subject.id)).id);
-    say("To move notes into it, pick No subject and choose it under a file.");
+    say("To move notes into it, pick No subject, then use ⋯ beside a file.");
   }
 });
 
