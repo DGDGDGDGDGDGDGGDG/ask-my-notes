@@ -2,7 +2,7 @@
 import re
 from difflib import SequenceMatcher
 
-from events import other_event
+from events import DATE, TIME, other_event
 from formulas import miscopied, unplaced
 import traces
 
@@ -1696,6 +1696,37 @@ def not_a_length(claim, question, passage):
                for start, end, quantity in quantities(claim))
 
 
+# "How long", "how many hours", "the duration of": a length of time is asked for.
+ASKS_LENGTH = re.compile(r"(?i)\bhow long\b|\bhow many (?:seconds|minutes|mins|hours|hrs|days|weeks|months|years)\b"
+                         r"|\bduration\b|\blength of\b")
+# "When is the long-duration test?" asks for a date.
+ASKS_WHEN = re.compile(r"(?i)^\W*(?:(?:on|at)\s+)?(?:when|(?:what|which)\s+(?:date|day|time)\b)")
+_WEEKDAY = r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b"
+_POINT = re.compile(rf"(?i){DATE.pattern}|{TIME.pattern}|{_WEEKDAY}|(?<!\d)(?:\d{{4}}-\d\d-\d\d|\d\d?/\d\d?/\d\d(?:\d\d)?)(?!\d)")
+# "2 hours", "90-minute", "two weeks", "all semester".
+_SOME_TIME = re.compile(r"(?i)(?:\d|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|few"
+                        r"|couple of|several|all|whole|entire|full))[\s-]*(?:and a half[\s-]*)?"
+                        r"(?:s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|nights?|weeks?|wks?|months?|years?"
+                        r"|semesters?|terms?|fortnight)\b|\b(?:overnight|fortnight)\b")
+# "from 9 to 11am", "12-14 Nov", "until 27 Nov": both ends, or the end of a span from now.
+_SPAN = re.compile(r"(?i)(?:\u00a7|\d)\s*(?:-|\u2013|\u2014|\bto\b)\s*\u00a7|\bbetween\s+(?:\u00a7|\d+)\s+and\s+\u00a7"
+                   r"|\b(?:until|till|up to|through|by|before)\s+(?:the\s+)?\u00a7"
+                   r"|\u00a7[^\u00a7]*\b(?:ends?|finish(?:es)?|closes)\b[^\u00a7]{0,12}\u00a7")
+
+
+def no_length(claim, question):
+    """Whether a length of time is asked for and the answer gives only a date or a clock
+    time: "How long is the final exam?" answered "on 27 Nov"."""
+    if not ASKS_LENGTH.search(question) or ASKS_WHEN.search(question):
+        return False
+    marked, points = _POINT.subn("\u00a7", claim)
+    # "How long do we have?" is answered by when it is due.
+    if (re.search(r"(?i)\b(?:have|left)\b", question)
+            and re.search(r"(?i)\b(?:due|deadline)\b[^\u00a7]{0,12}\u00a7", marked)):
+        return False
+    return bool(points) and not _SOME_TIME.search(marked) and not _SPAN.search(marked)
+
+
 # "Above 70": a limit, with the side of it that is meant.
 _ABOVE = (r"above|over|beyond|past|more than|greater than|higher than|hotter than|longer than|"
           r"exceed(?:s|ed|ing)?|at least|no less than|not less than|not under|>=|>|\u2265")
@@ -2347,6 +2378,7 @@ REFUSALS = {
     "misplaced_not": "A \"not\" has been dropped or moved.",
     "misplaced_number": "A number is put with a word that the passage does not put it with.",
     "not_a_length": "A number is given as a length of time when the passage means something else by it.",
+    "no_length": "A length of time was asked for and the answer gives only a date or a time.",
     "other_event": "A date, time or room belongs to another event than the one asked about.",
     "other_limit": "The rule used is about a different limit from the one asked about.",
     "at_the_edge": "The question is exactly at a limit, and the passage does not say which side that falls.",
@@ -2470,6 +2502,7 @@ def support(answer, question, results, typed=None, beside=True, only=None):
         ("misplaced_number", lambda: not summed and misplaced_number(
             without_course_code(claim, question, passage, results), question, text)),
         ("not_a_length", lambda: not_a_length(_claim(answer), question, text)),
+        ("no_length", lambda: no_length(_claim(answer), question)),
         ("other_event", lambda: other_event(_claim(answer), question, text)),
         ("other_limit", lambda: other_limit(claim, question, text)),
         ("at_the_edge", lambda: at_the_edge(claim, question, text)),
@@ -2535,7 +2568,7 @@ def unbacked(answer, question, results, typed=None, only=None):
     a word that the notes do not put it with), or "premise" (an agreement that adds nothing, to a
     question with a word that the passage lacks), or "circular" (how to check for something is answered with its own name), or "partial" (several things are asked for and the answer gives some of a list), or "mixed" (the words are put together from
     different statements, or the other way round).
-    "formula" (a formula is not written that way on the page), "unplaced" (see formulas.unplaced), "denied" (see denied()), "other_group" (see other_group()), "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
+    "formula" (a formula is not written that way on the page), "unplaced" (see formulas.unplaced), "no_length" (see no_length()), "denied" (see denied()), "other_group" (see other_group()), "struck" (see struck()), or "passed_over" (only for a picked passage: see passed_over()).
     """
     passed = ["passed_over"] if only and passed_over(question, only, results) else []
     if bare(_claim(answer)):
@@ -2593,6 +2626,8 @@ def unbacked(answer, question, results, typed=None, only=None):
                 or other_point(claim, question, passage["text"])
                 or swapped_order(claim, question)):
             reasons.append("pairing")
+        if no_length(_claim(answer), question):
+            reasons.append("no_length")
         if denied(_claim(answer), question, passage, results):
             reasons.append("denied")
         if other_group(_claim(answer), question, passage, results):
