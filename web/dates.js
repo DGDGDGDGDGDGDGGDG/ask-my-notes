@@ -9,7 +9,7 @@ const DATE_GROUPS = [
   ["other", "Other dates, with no deadline or test named", false],
 ];
 
-function dateItem(found) {
+function dateItem(found, mode = "dates") {
   const button = element("button", "hit");
   button.type = "button";
   button.setAttribute("aria-pressed", "false");
@@ -29,7 +29,7 @@ function dateItem(found) {
         : "It may be for a different one: check."}`)));
   button.addEventListener("click", () => {
     showPage({ source: found.source, page: found.page, start: found.start, text: found.quote,
-      needs_check: found.needs_check, quote: found.quote }, button, "dates", true);
+      needs_check: found.needs_check, quote: found.quote }, button, mode, true);
     $("page-view").scrollIntoView({ block: "start" });
   });
   const item = element("li");
@@ -45,7 +45,7 @@ function drawDates(reply) {
     group.open = open || $("dates-list").querySelector(`[data-group="${key}"]`)?.open || false;
     group.dataset.group = key;
     const list = element("ul", "hits");
-    list.append(...items.map(dateItem));
+    list.append(...items.map((found) => dateItem(found)));
     group.append(element("summary", "", `${title} (${items.length})`), list);
     return group;
   }).filter(Boolean);

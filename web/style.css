@@ -592,3 +592,11 @@ button.play { padding: 0 0.6rem; }
   .printing-sheet .sheet-page { margin: 0; break-after: page; }
   .printing-sheet .sheet-page:last-child { break-after: auto; }
 }
+
+#plan-view { margin-block-end: 1rem; }
+.plan-day h3 { margin: 0.9rem 0 0.25rem; font-size: 0.9375rem; }
+.plan-day .hits { margin-block: 0.25rem; }
+.plan-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; }
+.plan-topic > strong, .plan-topic > .muted { width: 100%; overflow-wrap: anywhere; }
+.plan-practise { display: flex; gap: 0.25rem; }
+.plan-topic button { font-size: 0.8125rem; padding: 0.2rem 0.6rem; }

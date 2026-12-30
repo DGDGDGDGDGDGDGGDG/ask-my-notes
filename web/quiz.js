@@ -21,13 +21,16 @@ const quizWritten = [];  // [source, page, question, answer] shown, so that a to
 const TOPIC_TRIES = 8;  // pages of a topic tried for one question
 const drawQuizFocus = () => drawFocus($("quiz-focus"), quizFocus, () => practiseQuiz(null));
 
-// One question from the topic's pages, those asked about least first. A page that gave one is
+// One question from the topic's pages: those asked least since the topic was chosen, and among
+// those the pages with missed cards first, which is the order they are given in. A page that gave one is
 // asked for a different one; only if no page has another may one come again. {} where none could
 // be checked, and null where another topic was chosen meanwhile.
 async function topicQuestion(focus, holder) {
   const asked = (source, page) => quizzed.filter(([s, p]) => s === source && p === page).length;
+  focus.asked ??= [];
+  const turns = (source, page) => focus.asked.filter(([s, p]) => s === source && p === page).length;
   const pages = focus.pages.filter(([source]) => inUse(source))
-    .sort((a, b) => asked(...a) - asked(...b));
+    .sort((a, b) => turns(...a) - turns(...b));
   const tries = [...pages.map((page) => [page, quizWritten]),
     ...pages.filter((page) => asked(...page)).map((page) => [page, []])];
   let tried = 0;
@@ -111,6 +114,7 @@ async function askQuiz() {
       holder.replaceChildren(element("p", "muted", "That page changed or left this subject while the question was being written."));
     } else {
       quizzed.push([item.source, item.page]);
+      focus?.asked.push([item.source, item.page]);
       quizWritten.push([item.source, item.page, item.question, item.answer]);
       quizQuestion = { item, revealed: false, scope: asked };
       showQuestion(holder, item);

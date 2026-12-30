@@ -26,6 +26,7 @@
 - `jobs.py`: Audio and video files being transcribed.
 - `inbox_watch.py`: Starts the converter's watched folder, so that a file stopped partway goes back into the same "PDF check" folder. Runs in the converter's Python.
 - `mindmap.py`: The mind map's tree: each ticked file, its sections and page titles, as written, with how many cards missed on their pages (`server.missed_cards`, from `practice.py`'s file, which also holds missed mock exam questions). No model. Drawn by `web/map.js`.
+- `plan.py`: the revision plan: per day, the sure test and deadline dates, saved cards due and topics with missed cards (from the mind map's tree). No model. Only dates with no flag or conflict, on a line naming only a test, set a time to revise by; the rest are listed as unsure. Drawn by `web/plan.js`.
 - `markdown.py`: Sources as one Markdown text, to copy or save and use elsewhere. No model and no converter.
 - `mathtext.py`: Equations the converter writes as LaTeX (PowerPoint, Word), as one line of plain text for answers, search and checks.
 - `misheard.py`: Words in a transcript that may have been heard wrongly, with the word that may have been said.
