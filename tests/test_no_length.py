@@ -44,6 +44,25 @@ class NoLength(unittest.TestCase):
         self.assertFalse(no_length("It is due on 27 Nov", "How long do we have to submit?"))
         self.assertFalse(no_length("27 Nov", "What date is the long-duration walk?"))
 
+    def test_a_length_beside_a_date_or_time(self):
+        question = "How long is it?"
+        for answer in ("fifteen minutes, starting at 9am", "thirteen weeks from 12 Jan", "2h30 on 27 Nov",
+                       "1500 words, due 5 Nov", "10 pages, due 5 Nov", "9 a.m. to noon", "noon to 3pm",
+                       "until midnight on 5 May", "From Mon, 21 Sep to Fri, 25 Sep", "21 Sep through 25 Sep",
+                       "It is 1:45 long.", "01:45:00", "since 1 Jan 2001", "Each group gets 15, from 9am."):
+            self.assertFalse(no_length(answer, question), answer)
+        for question, answer in (("How long do we have?", "Submit no later than 27 Nov."),
+                                 ("How long do we have?", "Submissions close on 27 Nov at 9am."),
+                                 ("How long after the exam are results out?", "They are out on 5 Dec.")):
+            self.assertFalse(no_length(answer, question), answer)
+
+    def test_more_ways_to_give_only_a_date_or_time(self):
+        for answer in ("at noon", "at 1400", "at 14.00", "at 9 o'clock", "in week 13", "27.11.2026",
+                       "in November", "on 27 Nov 2026", "on 27 Nov, by 9am", "on 27 Nov in room 4"):
+            self.assertTrue(no_length(answer, "How long is the exam?"), answer)
+        self.assertTrue(no_length("on 4 May", "How long is quiz 3?"))
+        self.assertTrue(no_length("on 4 May", "How much time is allowed for it?"))
+
 
 if __name__ == "__main__":
     unittest.main()

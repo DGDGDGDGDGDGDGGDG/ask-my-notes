@@ -1697,34 +1697,66 @@ def not_a_length(claim, question, passage):
 
 
 # "How long", "how many hours", "the duration of": a length of time is asked for.
-ASKS_LENGTH = re.compile(r"(?i)\bhow long\b|\bhow many (?:seconds|minutes|mins|hours|hrs|days|weeks|months|years)\b"
-                         r"|\bduration\b|\blength of\b")
+ASKS_LENGTH = re.compile(r"(?i)\bhow (?:long|lengthy|much time)\b|\bduration\b|\blength of\b"
+                         r"|\bhow many (?:seconds|minutes|mins|hours|hrs|days|weeks|months|years)\b")
 # "When is the long-duration test?" asks for a date.
 ASKS_WHEN = re.compile(r"(?i)^\W*(?:(?:on|at)\s+)?(?:when|(?:what|which)\s+(?:date|day|time)\b)")
+# "How long after the exam", "how many days are there until": a date can answer these.
+_COUNTS_TO = re.compile(r"(?i)\bhow (?:long|much time|many \w+)\s+(?:(?:is|are)\s+(?:there|it)\s+)?"
+                        r"(?:after|before|until|till)\b")
 _WEEKDAY = r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b"
-_POINT = re.compile(rf"(?i){DATE.pattern}|{TIME.pattern}|{_WEEKDAY}|(?<!\d)(?:\d{{4}}-\d\d-\d\d|\d\d?/\d\d?/\d\d(?:\d\d)?)(?!\d)")
+_MONTH_NAME = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)\b"
+_POINT = re.compile(
+    rf"(?i)(?<![\d.])\d\d?\.\d\d?\.(?:19|20)\d\d(?!\d)|\b\d{{1,2}}\s*o['\u2019]?\s?clock\b|(?:{DATE.pattern})(?:,?\s*(?:19|20)\d\d\b)?|{TIME.pattern}"
+    rf"|{_WEEKDAY}|\b(?:noon|midday|midnight)\b"
+    r"|(?<!\d)(?:\d{4}-\d\d-\d\d|\d\d?/\d\d?/\d\d(?:\d\d)?)(?!\d)"
+    # "at 1400", "in week 13", "in November".
+    r"|(?<=\bat )(?:(?:[01]\d|2[0-3])[0-5]\d|(?:[01]?\d|2[0-3])\.[0-5]\d)(?=\s*(?:hrs?\b|[.,;)\]]|$)|\s+on\b)"
+    rf"|\b(?:in|on|during)\s+week\s+\d{{1,2}}\b|\bin\s+{_MONTH_NAME}")
 # "2 hours", "90-minute", "two weeks", "all semester".
 _SOME_TIME = re.compile(r"(?i)(?:\d|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|few"
-                        r"|couple of|several|all|whole|entire|full))[\s-]*(?:and a half[\s-]*)?"
+                        r"|many|couple of|several|all|whole|entire|full))[\s-]*(?:and a half[\s-]*)?"
                         r"(?:s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|nights?|weeks?|wks?|months?|years?"
-                        r"|semesters?|terms?|fortnight)\b|\b(?:overnight|fortnight)\b")
+                        r"|semesters?|terms?|fortnight)\b|\b(?:overnight|fortnight)\b"
+                        r"|\b(?:the|that) week of\b|\bone (?:lesson|period|session|class)\b")
 # "from 9 to 11am", "12-14 Nov", "until 27 Nov": both ends, or the end of a span from now.
-_SPAN = re.compile(r"(?i)(?:\u00a7|\d)\s*(?:-|\u2013|\u2014|\bto\b)\s*\u00a7|\bbetween\s+(?:\u00a7|\d+)\s+and\s+\u00a7"
-                   r"|\b(?:until|till|up to|through|by|before)\s+(?:the\s+)?\u00a7"
-                   r"|\u00a7[^\u00a7]*\b(?:ends?|finish(?:es)?|closes)\b[^\u00a7]{0,12}\u00a7")
+_SPAN = re.compile(
+    r"(?i)(?:\u00a7|\d)\s*(?:-|\u2013|\u2014|\bto\b|\bthrough\b)\s*"
+    r"(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s*|\u00a7,?\s*)?\u00a7"
+    r"|\bbetween\s+(?:\u00a7|\d+)\s+and\s+\u00a7"
+    r"|\b(?:until|till|up to|through|since|no later than)\s+(?:the\s+)?\u00a7|\u00a7\s+onwards?\b"
+    # "on 27 Nov, by 9am" is one moment, not a span.
+    r"|(?<!\u00a7 )(?<!\u00a7, )\b(?:by|before)\s+(?:the\s+)?\u00a7"
+    r"|\b(?:book\w*\b[^\u00a7]{0,12}\bto|expires?(?: at| on)?|valid (?:to|for))\s+\u00a7"
+    r"|\u00a7[^\u00a7]*\b(?:ends?|finish(?:es)?|closes)\b[^\u00a7]{0,12}\u00a7"
+    r"|\bweeks?\s+\d+\s*(?:-|\u2013|\bto\b)\s*(?:weeks?\s+)?\d")
+# "01:45:00", "1:45 long", "stays up for 1:30": a length written like a clock time.
+_CLOCK_LENGTH = re.compile(r"(?i)(?<![\d:])\d{1,2}:\d\d(?::\d\d\b|\s+long\b)"
+                           r"|\b(?:lasts?|takes?|runs? for|up for)\s+\d{1,2}:\d\d\b(?!\s*[ap]\.?m)")
+# "Room 3", "day 2", "[1]": numbers that name something.
+_LABEL = re.compile(r"(?i)\[\d+\]|\b(?:week|day|room|session|lecture|tutorial|part|chapter|unit|level|block|lab"
+                    r"|group|exam|test|quiz|assignment)\s+\d+\b")
+# A number that is not a date may be a length: "1500 words", "2h30", "each group gets 15".
+_FIGURE = re.compile(r"(?i)\d(?!\d*(?:st|nd|rd|th)\b)|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven"
+                     r"|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b")
 
 
 def no_length(claim, question):
     """Whether a length of time is asked for and the answer gives only a date or a clock
     time: "How long is the final exam?" answered "on 27 Nov"."""
-    if not ASKS_LENGTH.search(question) or ASKS_WHEN.search(question):
+    if not ASKS_LENGTH.search(question) or ASKS_WHEN.search(question) or _COUNTS_TO.search(question):
         return False
     marked, points = _POINT.subn("\u00a7", claim)
+    if not points or _CLOCK_LENGTH.search(claim) or _SOME_TIME.search(marked) or _SPAN.search(marked):
+        return False
     # "How long do we have?" is answered by when it is due.
     if (re.search(r"(?i)\b(?:have|left)\b", question)
-            and re.search(r"(?i)\b(?:due|deadline)\b[^\u00a7]{0,12}\u00a7", marked)):
+            and re.search(r"(?i)\b(?:due|deadline|clos\w+|submi\w+|hand(?:ed)? in)\b[^\u00a7]{0,12}\u00a7", marked)):
         return False
-    return bool(points) and not _SOME_TIME.search(marked) and not _SPAN.search(marked)
+    rest = _LABEL.sub(" ", marked)
+    for number in re.findall(r"\d+", question):
+        rest = re.sub(rf"(?<!\d){number}(?!\d)", " ", rest)
+    return not _FIGURE.search(rest)
 
 
 # "Above 70": a limit, with the side of it that is meant.

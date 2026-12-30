@@ -1276,6 +1276,11 @@ def add_notes(name, data):
             # read, so they are read before the file is listed.
             if not passages and (folder_for(name, data) / pictures.WAITING).exists():
                 passages = ingest(uploads / name, step, reading="now")
+                # Still waiting: pages the model did not read, so the file may not be at fault.
+                if not passages and (folder_for(name, data) / pictures.WAITING).exists():
+                    raise ValueError("The pictures in that file could not be read, so it was not "
+                                     "added. Check that Ollama is running and its models are "
+                                     "installed, then add the file again.")
             if not passages:
                 raise ValueError("No text could be read from that file. If it is a scan, "
                                  "make a copy with selectable text (OCR) and add that.")

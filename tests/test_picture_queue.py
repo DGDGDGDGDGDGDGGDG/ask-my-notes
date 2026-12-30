@@ -41,6 +41,8 @@ class Made(unittest.TestCase):
         records = [{"page": n, "text": f"Heading {n}", "tables": [], "notes": []}
                    for n in range(1, PAGES + 1)]
 
+        self.records = records
+
         def convert(pdf):
             out = ingest.folder_for(pdf.name, pdf.read_bytes())
             out.mkdir(parents=True, exist_ok=True)
@@ -112,6 +114,18 @@ class Made(unittest.TestCase):
 
 
 class Reading(Made):
+    def test_a_scan_with_ollama_down_is_not_blamed_on_the_file(self):
+        for record in self.records:  # no text of its own
+            record["text"] = ""
+
+        def down(*args, **kwargs):
+            sys.exit("Ollama did not start.")
+
+        with mock.patch.object(pictures.ollama_service, "ollama", down):
+            with self.assertRaisesRegex(ValueError, "Check that Ollama is running"):
+                self.add()
+        self.assertEqual(server.notes(), {})
+
     def test_a_file_is_listed_and_usable_before_its_pictures_are_read(self):
         folder = self.add()
         self.assertEqual(self.asked, [])
