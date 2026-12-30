@@ -78,6 +78,48 @@ class Plan(unittest.TestCase):
         self.assertEqual(["2027-03-05", "2027-03-06"],
                          [day["date"] for day in made["days"] if day["dates"]])
 
+    def test_a_line_that_only_mentions_a_test_is_unsure(self):
+        for line in ("Midterm revision lecture on 4 March 2027.", "Practice quiz on 4 March 2027.",
+                     "Consultation for the final exam: 4 March 2027.", "Exam solutions uploaded 4 March 2027.",
+                     "Midterm marks will be out by 4 March 2027.", "Quiz 1 review session, 4 March 2027",
+                     "Exam appeal closes 4 March 2027.", "The quiz covers lectures up to 4 March 2027.",
+                     "Last updated 4 March 2027: exam format", "Make-up quiz on 4 March 2027."):
+            made = build(listed(line), tree("Deltas", missed=[1]))
+            self.assertEqual((["4 March 2027"], None), ([u["written"] for u in made["unsure"]],
+                                                        made["subjects"][0]["test"]), line)
+            self.assertFalse([day for day in made["days"] if day["tests"]], line)
+
+    def test_real_test_lines_are_still_planned_around(self):
+        for line in ("Midterm test on 4 March 2027.", "Final exam (60%, 100 marks): 4 March 2027, 2pm.",
+                     "Quiz 1 in lecture on 4 March 2027.", "Midterm: 4 March 2027, covers all lectures so far.",
+                     "Written test on 4 March 2027.", "Quiz 2 due 4 March 2027.",
+                     "Practical exam on 4 March 2027.", "Final assessment 4 March 2027, open book."):
+            made = build(listed(line))
+            self.assertEqual("4 March 2027", made["subjects"][0]["test"]["written"], line)
+            self.assertEqual([], made["unsure"], line)
+
+    def test_a_test_with_something_to_hand_in_is_unsure_and_nothing_is_planned_after_it(self):
+        made = build(listed("Final exam (60%) on 4 March 2027, project 40%."),
+                     tree(*"ABCDE", missed=[1, 2, 3, 4, 5]))
+        self.assertEqual(["4 March 2027"], [u["written"] for u in made["unsure"]])
+        self.assertEqual(["2027-03-04"], [d["date"] for d in made["days"] if d["dates"]])
+        self.assertEqual("2027-03-03", max(topics(made)))
+        self.assertEqual("4 March 2027", made["subjects"][0]["maybe"]["written"])
+
+    def test_after_a_test_today_topics_go_before_the_next_one(self):
+        made = build(listed("Quiz 1 on 1 March 2027.", "Midterm on 6 March 2027."),
+                     tree("Deltas", "Meanders", "Silt", missed=[1, 2, 3]))
+        self.assertEqual(["2027-03-01", "2027-03-02", "2027-03-03", "2027-03-05"], sorted(topics(made)))
+        subject = made["subjects"][0]
+        self.assertEqual(("1 March 2027", "6 March 2027"),
+                         (subject["now"]["written"], subject["test"]["written"]))
+
+    def test_an_exam_week_already_begun_spreads_topics_over_what_is_left(self):
+        made = build(listed("Exams 27 February - 4 March 2027."),
+                     tree("Deltas", "Meanders", "Silt", missed=[1, 2, 3]))
+        self.assertEqual(["2027-03-01", "2027-03-02", "2027-03-03"], sorted(topics(made)))
+        self.assertIsNone(made["subjects"][0]["test"])
+
     def test_each_subject_has_its_own_test(self):
         subject_of = {"rivers.pdf": "a", "stars.pdf": "b"}
         items = listed("Quiz on 3 March 2027.", source="rivers.pdf", subject_of=subject_of)
