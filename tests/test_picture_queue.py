@@ -1,5 +1,6 @@
 """Page pictures read in the background, so that questions need not wait. The converter and the
 models are stood in for; all text is made up."""
+import contextlib
 import json
 import sys
 import tempfile
@@ -75,6 +76,7 @@ class Made(unittest.TestCase):
             mock.patch.object(pictures.pdfdoc, "page_png", lambda path, n: str(n).encode()),
             mock.patch.object(pictures, "read_with_restart", read),
             mock.patch.object(pictures, "unload", lambda model: None),
+            mock.patch.object(pictures.ollama_service, "ollama", contextlib.nullcontext),
             mock.patch.object(pictures, "MODEL", "first"),
             mock.patch.object(pictures, "SECOND", "second"),
             mock.patch.object(server, "use_ollama", lambda: None),
@@ -228,16 +230,81 @@ class Reading(Made):
         self.assertNotIn("Oven 2", self.text())
         self.assertIn("Oven 3", self.text())
 
-    def test_a_reader_that_fails_leaves_the_file_with_its_text(self):
+    def fails(self, which="first"):
+        """read_with_restart, with one reader failing on every page."""
+        real = pictures.read_with_restart
+        self.tried = 0
+
+        def read(model, png, stop=None):
+            if model == which:
+                self.tried += 1
+                raise ConnectionError("no model")
+            return real(model, png, stop)
+
+        return mock.patch.object(pictures, "read_with_restart", read)
+
+    def due(self):
+        """As if the wait before the next try had passed."""
+        for folder, (until, *rest) in self.queue.failed.items():
+            if until != float("inf"):
+                self.queue.failed[folder] = (0, *rest)
+
+    def test_a_brief_failure_is_tried_again_and_stays_marked_until_read(self):
+        for reader in ("first", "second"):
+            with self.subTest(reader):
+                folder = self.add()
+                with self.fails(reader):
+                    self.queue.step()
+                self.assertTrue((folder / pictures.WAITING).exists())
+                self.assertIn("not been read", server.scoped(["made.pdf"], None)[3][0])
+                self.assertIn("tried again", self.queue.state(folder)["paused"])
+                self.assertFalse(self.queue.step())  # not at once
+                self.due()
+                self.assertTrue(self.queue.step())
+                self.assertFalse((folder / pictures.WAITING).exists())
+                self.assertIn("Oven 3 is set to medium", self.text())
+                server.remove_notes("made.pdf")
+
+    def test_a_picture_that_always_fails_is_given_up_and_stays_marked(self):
         folder = self.add()
+        with self.fails():
+            for _ in range(10):
+                self.queue.step()
+                self.due()
+            tried = self.tried
+            self.assertFalse(self.queue.step())
+        self.assertEqual(tried, self.tried)
+        self.assertEqual(tried, 1 + len(picture_queue.RETRIES))
+        self.assertTrue((folder / pictures.WAITING).exists())
+        self.assertIn("several tries", self.queue.state(folder)["paused"])
+        self.assertIn("not been read", server.scoped(["made.pdf"], None)[3][0])
+        server.remove_notes("made.pdf")
+        time.sleep(0.05)
+        self.add()  # added again, it is tried again
+        self.assertTrue(self.queue.step())
+        self.assertIn("Oven 3", self.text())
 
-        def fail(model, png, stop=None):
-            raise ConnectionError("no model")
-
-        with mock.patch.object(pictures, "read_with_restart", fail):
-            self.queue.step()
+    def test_a_file_with_words_only_in_pictures_is_read_before_it_is_listed(self):
+        with mock.patch.object(ingest, "page_parts", lambda record: [("text", "")]):
+            folder = self.add()
+        self.assertIn("Oven 3 is set to medium", self.text())
         self.assertFalse((folder / pictures.WAITING).exists())
-        self.assertEqual(server.list_notes()[0]["unread_pictures"], PAGES)
+
+    def test_the_quiz_and_exam_notes_say_pictures_were_not_searched(self):
+        self.add()
+        question = {"question": "q", "source": "made.pdf", "page": 1}
+        with mock.patch.object(server, "next_question", lambda *args: dict(question)), \
+                mock.patch.object(server, "load_index", lambda *args: ([], [])), \
+                mock.patch.object(server, "using_ollama", contextlib.nullcontext):
+            self.assertIn("not been read", server.quiz(["made.pdf"], [])["warnings"][0])
+        reply = server.change_exam_notes(json.dumps({"sources": ["made.pdf"]}))
+        self.assertIn("not been read", reply["warnings"][0])
+
+    def test_a_page_opened_before_its_picture_is_read_says_so(self):
+        folder = self.add()
+        self.assertTrue(corrections.page(folder, 2)["picture_unread"])
+        self.queue.step()
+        self.assertFalse(corrections.page(folder, 2)["picture_unread"])
 
     def test_ollama_not_starting_leaves_the_file_waiting(self):
         folder = self.add()
@@ -288,6 +355,12 @@ class Dropping(unittest.TestCase):
     def test_a_reply_comes_back(self):
         self.serve(0.1)
         self.assertEqual(pictures.read_page("m", b"png", stop=lambda: False), "read")
+
+    def test_nothing_is_sent_when_already_stopped(self):
+        with mock.patch("http.client.HTTPConnection") as connection, \
+                self.assertRaises(pictures.Interrupted):
+            pictures.read_page("m", b"png", stop=lambda: True)
+        connection.assert_not_called()
 
     def test_stopping_hangs_up_at_once(self):
         closed = self.serve(30)

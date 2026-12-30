@@ -13,7 +13,10 @@ import switch
 from ingest import structured_pages
 
 QUIET = 20  # seconds after a question before reading starts again: a follow-up finds its model loaded
-RETRY = 60  # seconds before a file that failed is tried again
+RETRY = 60  # seconds before trying again when nothing can be read, as when Ollama will not start
+# Seconds before each further try at pages that failed. After the last, they are left, still marked
+# as not read, until the app is opened again: a picture that always fails must not loop.
+RETRIES = (60, 300, 900)
 
 # Held while a page is being read. Whatever removes a file or unloads the models takes busy, so
 # that reading stops, and then this, to know that it has.
@@ -28,6 +31,10 @@ class Gone(BaseException):
     """The file is no longer waiting, as when it was removed."""
 
 
+class NoModel(RuntimeError):
+    """Ollama could not be made ready. No page failed, so this does not count as a try."""
+
+
 class Queue:
     """waiting(): [(name, folder)] of the files waiting. hold(): why reading must wait, in words
     for the student, or "" if only for a moment, or None to go ahead. interrupted(): whether a
@@ -39,17 +46,18 @@ class Queue:
         self.sign_in, self.finish = sign_in, finish
         self.closing = threading.Event()
         self.current = None  # (folder, the step reached)
-        self.failed = {}  # folder: (when, why)
+        self.failed = {}  # folder: (not before, tries, why, mark)
 
     def state(self, folder):
         """What the page says about a waiting file."""
         paused = self.hold()
         if paused:
             return {"step": None, "paused": paused}
-        if folder in self.failed:
-            return {"step": None, "paused": self.failed[folder][1]}
         now = self.current
-        return {"step": now[1] if now and now[0] == folder else None, "paused": None}
+        if now and now[0] == folder:
+            return {"step": now[1], "paused": None}
+        failed = self.failed.get(folder)
+        return {"step": None, "paused": failed[2] if failed else None}
 
     def gate(self, folder, work):
         """Run work(stop) once the computer is free, again each time stop() cut it short."""
@@ -70,14 +78,14 @@ class Queue:
                     continue
                 except (Exception, SystemExit) as error:
                     # Not a page that failed: nothing can be read, so the file keeps waiting.
-                    raise RuntimeError(str(error)) from error
+                    raise NoModel(str(error)) from error
                 try:
                     return work(lambda: self.closing.is_set() or self.interrupted())
                 except (pictures.Interrupted, switch.Off):
                     pass
 
     def read(self, name, folder):
-        """Read the rest of one file's pictures, then finish it."""
+        """Read the rest of one file's pictures, then finish it. False if some were not read."""
         pages = json.loads((folder / pictures.WAITING).read_text(encoding="utf-8"))["pages"]
         texts = {r["page"]: r["text"] for r in structured_pages(folder)}
 
@@ -90,25 +98,48 @@ class Queue:
         while not self.finish(name, folder):
             if self.closing.wait(0.2):
                 raise Stop
+        return not (folder / pictures.WAITING).exists()
 
     def step(self):
         """Read the next file that can be read. False if there is none, or reading must wait."""
         if self.hold() is not None:
             return False
-        now = time.monotonic()
         for name, folder in self.waiting():
-            if folder in self.failed and now - self.failed[folder][0] < RETRY:
-                continue
             try:
-                self.read(name, folder)
-                self.failed.pop(folder, None)
+                mark = (folder / pictures.WAITING).stat().st_mtime_ns
+            except OSError:
+                continue
+            until, tries, _, marked = self.failed.get(folder, (0, 0, None, mark))
+            if marked != mark:  # removed and added again
+                until, tries = 0, 0
+            if time.monotonic() < until:
+                continue
+            before = pictures.read_so_far(folder)
+            try:
+                if self.read(name, folder):
+                    self.failed.pop(folder, None)
+                    return True
+                error = "some could not be read"
             except Gone:
-                pass
-            except (Exception, SystemExit) as error:  # ollama_service and ingest end with sys.exit
-                print(f"The pictures in {name} were not read: {error}")
-                self.failed[folder] = time.monotonic(), f"reading stopped, and is tried again: {error}"
+                return True
+            except NoModel as failure:
+                print(f"The pictures in {name} were not read: {failure}")
+                self.failed[folder] = (time.monotonic() + RETRY, tries,
+                                       f"reading stopped, and is tried again: {failure}", mark)
+                return True
+            except (Exception, SystemExit) as failure:  # ollama_service and ingest end with sys.exit
+                error = str(failure)
             finally:
                 self.current = None
+            # A try that got further starts the count again.
+            tries = 1 if pictures.read_so_far(folder) > before else tries + 1
+            print(f"The pictures in {name} were not all read (try {tries}): {error}")
+            if tries > len(RETRIES):
+                until, why = float("inf"), (f"{error}, after several tries. Close and reopen the app "
+                                            "to try again, or remove the file and add it again.")
+            else:
+                until, why = time.monotonic() + RETRIES[tries - 1], f"{error}. It is tried again later."
+            self.failed[folder] = until, tries, why, mark
             return True
         return False
 

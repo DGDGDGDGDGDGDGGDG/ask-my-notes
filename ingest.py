@@ -375,7 +375,7 @@ def ingest(pdf, progress=lambda step: None, reading="now"):
     progress is called with a short description of each step, for the web page.
     reading says when page pictures are read by the models: "now"; "later", which keeps what
     is saved and leaves WAITING in the folder for the rest; or "saved", the end of "later",
-    which uses what has been read and takes WAITING away."""
+    which uses what has been read. WAITING stays while any page is still to be read."""
     if transcript.is_media(pdf.name):
         sys.exit("Add audio and video files in the app, which transcribes them.")
     if transcript.is_captions(pdf.name):
@@ -456,12 +456,13 @@ def ingest(pdf, progress=lambda step: None, reading="now"):
             passage["struck"] = struck[passage["page"]]
     import corrections  # here, as corrections imports this module in turn
     # Before the passages: a listed file whose pictures wait must never look fully read.
-    if reading == "later" and left_to_read(out, texts, visual):
+    left = left_to_read(out, texts, visual)
+    if left and reading != "saved":  # "now": pages the models failed on are tried again
         write_whole(out / WAITING, json.dumps({"name": pdf.name, "pages": visual}))
     with corrections.lock:  # a correction saved between these two would be lost
         passages = corrections.apply(out, passages)
         write_whole(out / "passages.json", json.dumps(passages, indent=2, ensure_ascii=False))
-    if reading == "saved" or reading == "later" and not left_to_read(out, texts, visual):
+    if not left:
         (out / WAITING).unlink(missing_ok=True)
     after = sum(len(p["text"]) for p in passages)
     print(f"{len(passages)} passages from {pdf.name}")

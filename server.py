@@ -672,8 +672,9 @@ def quiz(sources, asked, scope=None, subject=None):
     if not item:
         raise ValueError(" ".join(["Could not make a checked question from this scope. Nothing "
                                    f"outside it was used. Scope: {scope_text}", *warnings]) if scope else
-                         "No question could be checked against your notes. Try again.")
-    return noted(dict(item, scope_text=scope_text), warnings) if scope else item
+                         " ".join(["No question could be checked against your notes. Try again.",
+                                   *warnings]))
+    return noted(dict(item, scope_text=scope_text) if scope else item, warnings)
 
 
 def card(sources, used, scope=None, subject=None, have=(), wanted=None):
@@ -916,8 +917,10 @@ def change_exam_notes(body):
     if not isinstance(request, dict) or not isinstance(request.get("sources"), list):
         raise ValueError("The request could not be read.")
     with busy:
+        names = [str(name) for name in request["sources"]]
         with corrections.lock:
-            every = exam_parts(notes(), [str(name) for name in request["sources"]])
+            added = notes()
+            every = exam_parts(added, names)
         with exam_lock:
             saved = saved_exam_notes()
         todo = [part for part in every if not current(saved, part)]
@@ -930,7 +933,8 @@ def change_exam_notes(body):
             with exam_lock:  # read again: a note may have been removed meanwhile
                 saved = {**saved_exam_notes(), key: written}
                 save_exam_notes(saved)
-    return exam_notes_reply(every, saved)
+        warnings = still_reading(added, names)
+    return noted(exam_notes_reply(every, saved), warnings)
 
 
 def remove_exam_note(wanted):
@@ -1253,7 +1257,15 @@ def add_notes(name, data):
         try:
             (uploads / name).write_bytes(data)
             # Pictures are read afterwards, by picture_queue, so questions need not wait.
-            if not ingest(uploads / name, lambda step: progress.update(step=step), reading="later"):
+            def step(text):
+                progress.update(step=text)
+
+            passages = ingest(uploads / name, step, reading="later")
+            # Words only in pictures, as in a scan: there is nothing to search until they are
+            # read, so they are read before the file is listed.
+            if not passages and (folder_for(name, data) / pictures.WAITING).exists():
+                passages = ingest(uploads / name, step, reading="now")
+            if not passages:
                 raise ValueError("No text could be read from that file. If it is a scan, "
                                  "make a copy with selectable text (OCR) and add that.")
             # Prepare search now, so the first question is not slowed down by it. With the model
