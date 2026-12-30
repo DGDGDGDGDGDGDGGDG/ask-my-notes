@@ -74,6 +74,10 @@ title of their own are listed by number, and captions and transcripts have no he
 as good as the titles: in a PDF or Word file a title is found by its larger type, so some are
 missed. The arrow keys move through the map.
 
+The map also marks what to revise: a topic, its section and its file say how many flashcards of
+their pages you have missed, mock exam questions included (they are saved as cards when you press
+"See results"). A mark goes once the card is got right twice in a row in Flashcards.
+
 **Cheat sheet**, in the Studio menu, quotes the definitions, formulas and lists from the ticked and
 filtered pages, each with its page, and lays them out in columns on A4. No model is used, so it
 works with the model off. Items are picked by their shape, so some are missed and some are not

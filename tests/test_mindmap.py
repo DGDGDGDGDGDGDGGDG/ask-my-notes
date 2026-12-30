@@ -56,6 +56,24 @@ class MindMap(unittest.TestCase):
         self.assertTrue(branch["transcript"])
         self.assertEqual(([], [], []), (branch["sections"], branch["topics"], branch["untitled"]))
 
+    def test_missed_cards_are_counted_up_the_tree(self):
+        notes = [passage(n, t) for n, t in enumerate(["Erosion", "Banks", "Banks", "Deposits", None], 1)]
+        missed = [("rivers.pptx", 1), ("rivers.pptx", 2), ("rivers.pptx", 3), ("rivers.pptx", 3),
+                  ("rivers.pptx", 5), ("lakes.pdf", 4)]
+        (branch,) = mindmap.build(notes, files(("Erosion", 1, 3), ("Deposition", 4, 9)), missed)
+        first, second = branch["sections"]
+        self.assertEqual(5, branch["missed"])
+        self.assertEqual({1: 1, 2: 1, 3: 2, 5: 1}, branch["missed_pages"])
+        # Page 1 has no topic of its own: the section holds its card.
+        self.assertEqual((4, 3), (first["missed"], first["topics"][0]["missed"]))
+        self.assertEqual(1, second["missed"])
+        self.assertNotIn("missed", second["topics"][0])
+
+    def test_a_transcript_counts_its_missed_cards(self):
+        notes = [passage(1, None, "talk.vtt")]
+        (branch,) = mindmap.build(notes, files(source="talk.vtt"), [("talk.vtt", 1)])
+        self.assertEqual(1, branch["missed"])
+
     def test_each_file_has_its_own_branch(self):
         notes = [passage(1, "Silt"), passage(1, "Silt", "lakes.pdf")]
         both = {**files(), **files(source="lakes.pdf")}

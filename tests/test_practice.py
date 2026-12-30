@@ -40,6 +40,28 @@ class Missed(Notes):
         return [(c["source"], c["page"], c.get("weak"))
                 for c in server.weak_cards(list(sources), scope)["cards"]]
 
+    def missed_on_map(self, scope=None):
+        reply = server.mind_map(["a.pdf", "b.pdf"], scope)
+        return {f["source"]: f.get("missed_pages") for f in reply["files"]}
+
+    def test_the_mind_map_marks_missed_pages_until_they_are_learnt(self):
+        card = self.card("a.pdf", 2)
+        server.mark_card(card, False)
+        server.mark_card(self.card("a.pdf", 1), True)  # got right, never missed: not marked
+        self.assertEqual({"a.pdf": {2: 1}, "b.pdf": None}, self.missed_on_map())
+        self.assertEqual({"a.pdf": None}, self.missed_on_map({"pages": {"from": 1, "to": 1},
+                                                              "files": ["a.pdf"]}))
+        server.mark_card(card, True)
+        self.assertEqual({2: 1}, self.missed_on_map()["a.pdf"])
+        server.mark_card(card, True)
+        self.assertIsNone(self.missed_on_map()["a.pdf"])
+
+    def test_the_mind_map_is_drawn_though_the_saved_cards_are_damaged(self):
+        (self.data / "weak_cards.json").write_text("{", encoding="utf-8")
+        reply = server.mind_map(["a.pdf", "b.pdf"])
+        self.assertEqual(2, len(reply["files"]))
+        self.assertIn("weak_cards.json", " ".join(reply["warnings"]))
+
     def test_a_missed_card_stays_until_got_right_twice_in_a_row(self):
         card = self.card()
         self.assertEqual(server.mark_card(card, False)["weak"], 0)
