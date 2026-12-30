@@ -752,13 +752,13 @@ def weak_cards(sources, scope=None, subject=None):
             "later": [flag_unsure(item) for item in later]}
 
 
-def mark_card(card, right):
-    """A turned flashcard was got right or missed."""
+def mark_card(card, right, saved_only=False):
+    """A turned flashcard, or a quiz or mock exam question, was got right or missed."""
     with corrections.lock:
         added = notes().get(card.get("source")) if isinstance(card, dict) else None
         if not added:
             raise ValueError("That file is no longer in your notes.")
-        return practice.mark(card, right, added[1])
+        return practice.mark(card, right, added[1], saved_only)
 
 
 def study_passages(sources, scope, subject):
@@ -1224,7 +1224,7 @@ def read_request(path, body):
         if path == "/api/card-mark":
             if not (isinstance(request["card"], dict) and type(request["right"]) is bool):
                 raise TypeError
-            return request["card"], request["right"]
+            return request["card"], request["right"], request.get("saved_only") is True
         if path in ("/api/cheatsheet", "/api/mind-map"):
             return names(request["sources"]), request.get("scope"), subject_id(request)
         if path == "/api/guide":

@@ -19,7 +19,7 @@ function openPanel(mode, scroll = false) {
   panelMode = mode;
   $("panel").hidden = false;
   $("panel-title").textContent = PANEL_TITLES[mode];
-  $("quiz-view").hidden = $("quiz-next").hidden = mode !== "quiz";
+  $("quiz-view").hidden = $("quiz-next").hidden = $("quiz-focus").hidden = mode !== "quiz";
   $("mock-view").hidden = mode !== "mock";
   $("cards-view").hidden = mode !== "cards";
   $("guide-view").hidden = mode !== "guide";

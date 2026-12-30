@@ -56,6 +56,13 @@ class Missed(Notes):
         server.mark_card(card, True)
         self.assertIsNone(self.missed_on_map()["a.pdf"])
 
+    def test_a_quiz_question_got_right_counts_only_if_it_is_kept(self):
+        card = self.card()
+        self.assertEqual({"weak": None, "days": None}, server.mark_card(card, True, True))
+        self.assertEqual([], practice.load())
+        server.mark_card(card, False)
+        self.assertEqual(1, server.mark_card(card, True, True)["weak"])
+
     def test_the_mind_map_is_drawn_though_the_saved_cards_are_damaged(self):
         (self.data / "weak_cards.json").write_text("{", encoding="utf-8")
         reply = server.mind_map(["a.pdf", "b.pdf"])
@@ -239,6 +246,22 @@ class Deck(unittest.TestCase):
             "  later: [{ source: 'a', page: 1 }, { source: 'b', page: 1 }] });"
             "forgetCards('a', 1);"
             "return [deck.cards.length, deck.later.map((card) => card.source)];"), [0, ["b"]])
+
+    def test_a_topic_asks_only_for_its_own_pages_and_shows_only_their_cards(self):
+        out = self.run_cards(
+            "const card = (page) => ({ source: 'a', page, question: 'q' + page });"
+            "const asked = [];"
+            "api = async (path, options) => path === '/api/weak-cards'"
+            "  ? { cards: [card(1), card(3)], later: [] }"
+            "  : (asked.push(JSON.parse(options.body).page), { card: card(2), page: ['a', 2], left: 9 });"
+            "textChanges = []; changedSince = () => false; workingLine = (t) => t; isTranscript = () => false;"
+            "element = () => ({ ...$('made') }); notices = () => [];"
+            "deck.focus = { name: 'Deltas', pages: [['a', 1], ['a', 2]], scope: 'all' };"
+            "drawCardSource = () => {};"
+            "await makeCards();"
+            "return [asked, deck.cards.map((c) => c.page), deck.left];")
+        # Page 1 has a saved card, so it is asked again only once the others have been tried.
+        self.assertEqual([[["a", 2]], [1, 2], 0], out)
 
     def test_cards_held_that_become_due_go_to_the_front_and_are_counted(self):
         # In the deck: one never due, one due all along, one marked here and one shown early.

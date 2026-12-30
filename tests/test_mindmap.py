@@ -68,6 +68,9 @@ class MindMap(unittest.TestCase):
         self.assertEqual((4, 3), (first["missed"], first["topics"][0]["missed"]))
         self.assertEqual(1, second["missed"])
         self.assertNotIn("missed", second["topics"][0])
+        # A marked node holds all its pages, for practising them.
+        self.assertEqual(([1, 2, 3, 4, 5], [1, 2, 3], [2, 3]),
+                         (branch["pages"], first["pages"], first["topics"][0]["pages"]))
 
     def test_a_transcript_counts_its_missed_cards(self):
         notes = [passage(1, None, "talk.vtt")]

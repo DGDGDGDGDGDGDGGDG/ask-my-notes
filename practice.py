@@ -87,10 +87,11 @@ def _key(card):
     return card["source"], card["page"], card["question"]
 
 
-def mark(card, right, passages):
+def mark(card, right, passages, saved_only=False):
     """Record that a card was got right or missed. Returns {"weak": how often in a row it has been
     got right since it was missed (0 just after a miss), or None if it is not weak,
-    "days": until it is due again, or None if it is weak}. passages are those of the card's file."""
+    "days": until it is due again, or None if it is weak}. passages are those of the card's file.
+    With saved_only, a card not kept already is left out (a quiz question got right)."""
     if not (isinstance(card, dict) and type(right) is bool
             and all(type(card.get(name)) is kind for name, kind in FIELDS.items())):
         raise TypeError
@@ -104,6 +105,8 @@ def mark(card, right, passages):
     with _lock:
         saved = load()
         old = next((entry for entry in saved if _key(entry["card"]) == _key(kept)), None)
+        if saved_only and not old:
+            return {"weak": None, "days": None}
         # Right again before it is due: going through a deck twice must not put a card further off.
         if (right and old and old["right"] >= RIGHT_TO_SPACE and old["page_text"] == said
                 and _due(old) > today):
