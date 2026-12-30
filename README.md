@@ -633,3 +633,5 @@ finish. Run other commands that need it with `python with_ollama.py <command>`.
 
 Read [NOTES.md](NOTES.md) first: it says what each file does and the decisions behind the app.
 Update it in the same commit whenever you decide or change something.
+
+[Run regression and performance comparisons against main](benchmarks/README.md)
