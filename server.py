@@ -37,6 +37,7 @@ import find  # noqa: E402
 import ics  # noqa: E402
 import jobs  # noqa: E402
 import markdown  # noqa: E402
+import mindmap  # noqa: E402
 import misheard  # noqa: E402
 import notebook  # noqa: E402
 import reports  # noqa: E402
@@ -75,7 +76,7 @@ MAX_UPLOAD = 100 * 1024 * 1024
 MAX_MEDIA = 4 * 1024 * 1024 * 1024  # a long video lecture; written to disk as it arrives
 HISTORY = DATA / "history.json"  # questions and answers, kept for revision
 MAX_HISTORY = 500  # oldest are dropped beyond this
-SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "passages", "find", "quiz", "mock", "anki", "practice", "cards", "guide", "sheet", "notebook",
+SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "passages", "find", "quiz", "mock", "anki", "practice", "cards", "guide", "map", "sheet", "notebook",
            "reports", "why", "dates", "model", "converter",
            "checks",
            "transcribing", "watching", "linking", "recording", "sound", "studio", "exammode", "start")
@@ -774,6 +775,16 @@ def cheat_sheet(sources, scope=None, subject=None):
                                              if transcript.is_transcript(p["source"])})}, warnings)
 
 
+def mind_map(sources, scope=None, subject=None):
+    """The headings and page titles of the chosen pages, as a tree. No model is used, so it
+    does not wait for busy and works with the model switched off."""
+    with corrections.lock:
+        passages, files, scope_text, warnings = study_passages(sources, scope, subject)
+        if passages is None:
+            return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
+        return noted({"files": mindmap.build(passages, files), "scope_text": scope_text}, warnings)
+
+
 def study_guide(sources, done, scope=None, subject=None):
     """Write one part of a study guide: the first whose key is not in done. {"part": its checked
     lines, or None if none was left, "left": parts still to write, "parts": how many there are,
@@ -1186,7 +1197,7 @@ def read_request(path, body):
             if not (isinstance(request["card"], dict) and type(request["right"]) is bool):
                 raise TypeError
             return request["card"], request["right"]
-        if path == "/api/cheatsheet":
+        if path in ("/api/cheatsheet", "/api/mind-map"):
             return names(request["sources"]), request.get("scope"), subject_id(request)
         if path == "/api/guide":
             return (names(request["sources"]), names(request.get("done", [])[-5000:]),
@@ -1889,7 +1900,7 @@ class Handler(BaseHTTPRequestHandler):
                                                   "/api/find", "/api/card", "/api/guide",
                                                   "/api/cheatsheet", "/api/weak-cards",
                                                   "/api/card-mark", "/api/ask-passage",
-                                                  "/api/mock-plan"):
+                                                  "/api/mock-plan", "/api/mind-map"):
                 length = int(self.headers.get("Content-Length", 0))
                 if length < 0:
                     raise ValueError("The request could not be read.")
@@ -1903,7 +1914,7 @@ class Handler(BaseHTTPRequestHandler):
                           "/api/card": card, "/api/guide": study_guide,
                           "/api/cheatsheet": cheat_sheet, "/api/weak-cards": weak_cards,
                           "/api/card-mark": mark_card, "/api/ask-passage": ask_passage,
-                          "/api/mock-plan": mock_plan}[url.path]
+                          "/api/mock-plan": mock_plan, "/api/mind-map": mind_map}[url.path]
                 return self.send(200, handle(*read_request(url.path, body)))
             self.send(404, {"error": "Not found"})
         except corrections.Conflict as error:

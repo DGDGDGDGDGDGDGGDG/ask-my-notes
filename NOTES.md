@@ -25,6 +25,7 @@
 - `ingest.py`: Step 1: turn a PDF, Word or PowerPoint file into clean, page-numbered passages.
 - `jobs.py`: Audio and video files being transcribed.
 - `inbox_watch.py`: Starts the converter's watched folder, so that a file stopped partway goes back into the same "PDF check" folder. Runs in the converter's Python.
+- `mindmap.py`: The mind map's tree: each ticked file, its sections and page titles, as written. No model. Drawn by `web/map.js`.
 - `markdown.py`: Sources as one Markdown text, to copy or save and use elsewhere. No model and no converter.
 - `mathtext.py`: Equations the converter writes as LaTeX (PowerPoint, Word), as one line of plain text for answers, search and checks.
 - `misheard.py`: Words in a transcript that may have been heard wrongly, with the word that may have been said.

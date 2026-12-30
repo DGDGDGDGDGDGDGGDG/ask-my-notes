@@ -1,17 +1,17 @@
 // The right panel holds a page of the sources ("page"), the quiz ("quiz") or flashcards
-// ("cards") or the study guide ("guide"), each with its page below,
+// ("cards"), the study guide ("guide") or the mind map ("map"), each with its page below,
 // the notes ("notes"), the saved questions
 // ("saved"), answers reported as wrong ("reports"), the important dates ("dates", with the page
 // of one below them) or the pages to check ("checks").
 let panelMode = null;  // null: closed
 
-const PANEL_TITLES = { page: "Source", quiz: "Quiz", mock: "Mock exam", cards: "Flashcards", guide: "Study guide",
+const PANEL_TITLES = { page: "Source", quiz: "Quiz", mock: "Mock exam", cards: "Flashcards", guide: "Study guide", map: "Mind map",
   notes: "Notes", saved: "Saved questions", reports: "Wrong answers",
   dates: "Important dates", checks: "Pages to check" };
 
 // What is open is outlined in the Studio menu, and only there.
 function markStudio(mode) {
-  for (const [id, shows] of [["quiz", "quiz"], ["mock-button", "mock"], ["cards-button", "cards"], ["guide-button", "guide"], ["notes-button", "notes"], ["saved-button", "saved"], ["reports-button", "reports"], ["dates-button", "dates"]])
+  for (const [id, shows] of [["quiz", "quiz"], ["mock-button", "mock"], ["cards-button", "cards"], ["guide-button", "guide"], ["notes-button", "notes"], ["saved-button", "saved"], ["reports-button", "reports"], ["dates-button", "dates"], ["map-button", "map"]])
     $(id).setAttribute("aria-current", String(mode === shows));
 }
 
@@ -23,6 +23,8 @@ function openPanel(mode, scroll = false) {
   $("mock-view").hidden = mode !== "mock";
   $("cards-view").hidden = mode !== "cards";
   $("guide-view").hidden = mode !== "guide";
+  $("map-view").hidden = mode !== "map";
+  $("panel").classList.toggle("wide", mode === "map");
   $("notes-view").hidden = mode !== "notes";
   $("saved-view").hidden = mode !== "saved";
   $("reports-view").hidden = mode !== "reports";

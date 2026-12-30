@@ -67,6 +67,13 @@ A line is also left out when it drops a "may" or makes a "must" the page does no
 model missed or cut are folded under each part, copied as written. A line from captions or a
 transcript is marked "Check the recording", never "Supported".
 
+**Mind map**, in the Studio menu, shows each ticked file with its sections and slide titles, as
+written in the file. Choosing one opens its page below the map. No model is used, so it works with
+the model off. Slides carried over under one title ("cont'd", "(2)") share a node, pages with no
+title of their own are listed by number, and captions and transcripts have no headings. It is only
+as good as the titles: in a PDF or Word file a title is found by its larger type, so some are
+missed. The arrow keys move through the map.
+
 **Cheat sheet**, in the Studio menu, quotes the definitions, formulas and lists from the ticked and
 filtered pages, each with its page, and lays them out in columns on A4. No model is used, so it
 works with the model off. Items are picked by their shape, so some are missed and some are not
