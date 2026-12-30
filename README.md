@@ -89,9 +89,12 @@ due each day, and the topics you have missed cards on. Each of those topics is p
 missed first, on the days before the next test of its subject, and the day before the test goes
 over them all again. With no test date, they are spread over the next 7 days.
 
-A test date is planned around only if Important dates shows it with nothing to check and its line
-names only a quiz, test or exam. Others that name one are listed as unsure, and dates can be
-missed altogether. The app does not know what a test covers, so it plans every weak topic before
+A test date is planned around only if Important dates shows it with nothing to check, its line
+names only a quiz, test or exam, and the line is not worded as merely about one (a revision
+lecture, a consultation, a practice quiz, solutions). Others that name one are listed as unsure,
+and dates can be missed altogether. The wording check is a fixed list, so compare the test dates
+shown with your course page. A test today, or an exam week already begun, does not stop topics
+being planned for the next test. The app does not know what a test covers, so it plans every weak topic before
 it. Topics and cards come from the ticked and filtered sources, dates from all of them. It only
 knows what you have missed: a topic you have never been asked about is not listed.
 

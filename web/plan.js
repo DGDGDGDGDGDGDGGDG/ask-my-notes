@@ -1,6 +1,6 @@
 // Revision plan: what to study each day, in the right panel. No model is used: it is worked out
 // from the test dates written in the notes, the missed cards and the days cards are due.
-const revision = { run: 0, shown: "" };
+const revision = { run: 0, shown: "", day: "" };
 
 const planDay = (iso) => new Date(`${iso}T00:00`).toLocaleDateString("en-GB",
   { weekday: "short", day: "numeric", month: "short" });
@@ -58,13 +58,25 @@ function planSection(day, today) {
 
 // What the plan could and could not be built around, for each subject.
 function planBasis(reply) {
-  const lines = reply.subjects.map(({ name, test, topics }) => {
+  const lines = reply.subjects.map(({ name, test, now, maybe, topics }) => {
     const of = name ? `${name}: ` : reply.subjects.length > 1 ? "Notes in no subject: " : "";
-    if (test) return `${of}${of ? "next" : "Next"} test date: ${planDay(test.days[0])} (“${test.written}” in ${test.source}).`;
-    return `${of}${of ? "no" : "No"} test date the app is sure of, so its ${topics === 1 ? "weak topic is" : "weak topics are"} `
-      + "spread over the next 7 days.";
+    const its = topics === 1 ? "weak topic is" : "weak topics are";
+    const said = [];
+    if (now) {
+      const when = now.days[0] === now.days[1] ? "a test date today" : "test dates running now";
+      said.push(`${when} (“${now.written}” in ${now.source}).`);
+    }
+    if (test) said.push(`next test date: ${planDay(test.days[0])} (“${test.written}” in ${test.source}).`);
+    if (maybe) {
+      said.push(`${planDay(maybe.days[0])} may be a test day (“${maybe.written}” in ${maybe.source})${
+        topics ? ", so nothing is planned from then on for its weak topics" : ""}.`);
+    } else if (!test && !now) {
+      said.push(`no test date to plan around, so its ${its} spread over the next 7 days.`);
+    }
+    const capital = (line) => line[0].toUpperCase() + line.slice(1);
+    return of + said.map((line, i) => (i || !of ? capital(line) : line)).join(" ");
   });
-  if (!reply.subjects.length) lines.push("No test date the app is sure of was found.");
+  if (!reply.subjects.length) lines.push("No test date to plan around was found.");
   if (!reply.subjects.some((subject) => subject.topics)) {
     lines.push("No weak topics yet: they come from flashcards, quiz and mock exam questions you mark as missed.");
   }
@@ -107,6 +119,7 @@ function drawPlan(reply) {
 // Ask again, and draw only if something changed, so that the place and the keyboard focus stay.
 async function showPlan() {
   const run = ++revision.run;
+  revision.day = today();
   try {
     const reply = await api("/api/plan", { method: "POST", body: JSON.stringify({
       sources: tickedSources(), scope: currentScope(), subject: subjectId || null }) });
@@ -122,6 +135,14 @@ async function showPlan() {
     $("plan-status").textContent = error.message;
   }
 }
+
+// A plan left open into another day is worked out again, so that "Today" is today.
+function checkPlanDay() {
+  if (panelMode === "plan" && !document.hidden && revision.day !== today()) showPlan();
+}
+window.addEventListener("focus", checkPlanDay);
+document.addEventListener("visibilitychange", checkPlanDay);
+setInterval(checkPlanDay, 60000);
 
 // The ticks, filters or sources changed.
 function checkPlan() {

@@ -2,8 +2,8 @@
 with missed flashcards and the days the saved flashcards are due.
 
 No model is used and nothing is guessed. Only a date that the Important dates list shows with
-nothing to check, on a line naming only a quiz, test or exam, sets a time to revise by; the rest
-are listed as unsure. Which topics a test covers is not known, so every weak topic of its subject
+nothing to check, on a line naming only a quiz, test or exam and not worded as merely about one,
+sets a time to revise by; the rest are listed as unsure. Which topics a test covers is not known, so every weak topic of its subject
 is placed before it.
 """
 import datetime
@@ -19,14 +19,35 @@ TESTS = {"midterm", "final exam", "quiz", "test", "exam", "assessment", "CA"}
 _SIGN_UP = re.compile(r"\b(?:regist(?:er|ers|ration)|sign(?:ing)?[- ]?up|enrol\w*)\b", re.IGNORECASE)
 _SHOWN = ("source", "page", "start", "quote", "written", "needs_check", "flags", "conflicts",
           "days", "subject")
+# Words of a line that is about a test without giving its day: "Consultation for the final exam".
+# A fixed list, so another wording can still slip through.
+_ABOUT = re.compile(
+    r"\b(?:revision|revise|review(?:s|ed|ing)?|recap|consultations?|office hours?|help session|"
+    r"q ?& ?a|briefing|tips|prep(?:are|aring|aration)?|study for|practi[cs]e|mock|sample|"
+    r"past[- ](?:years?|papers?)|make[- ]?up|supplementary|re[- ]?sit|solutions?|answers?|results?|"
+    r"(?:quiz|test|exam|mid[- ]?term|final)s?(?: \d+)? (?:marks|grades|scores|questions?)|"
+    r"(?:marks|grades|scores) (?:will|are|for|released|out|posted|published|returned)|"
+    r"questions? (?:about|on|for)|releas(?:e|ed|es)|upload(?:s|ed)?|post(?:s|ed)|publish(?:es|ed)?|"
+    r"announc(?:es|ed|ement)|return(?:s|ed)|collect(?:ion)?|timetable|seating|appeals?|clash(?:es)?|"
+    r"withdraw(?:al)?|updated|was (?:written|sat|held)|up (?:to|until)|(?:we|you|they|to) test)\b",
+    re.IGNORECASE)
+_OPEN_BOOK = re.compile(r"\bopen[- ](?:book|note)s?\b", re.IGNORECASE)
+_NOT_ALONE = "This line names a test and something else: check which the date is for."
+_ONLY_ABOUT = "This line may only be about a test, not give its day: check."
 
 
-def names_a_test(item):
-    """Whether the line of a date names a test and nothing else to hand in, such as a report."""
+def line_of(item):
+    """What the line of a date is to the plan: "test", its day; "mixed", a test and something
+    else to hand in; "about", words that only mention one; None, no test."""
     kinds = {kind for kind, _ in dates._events(item["quote"])}
     # A "lab test" or "lab quiz" is a test; a lab on its own is not.
-    return bool(kinds & TESTS) and not kinds - TESTS - {"lab"} \
-        and not (item["item"] or "").endswith("(opens)") and not _SIGN_UP.search(item["quote"])
+    opens = (item["item"] or "").endswith("(opens)") \
+        and dates.OPENING.search(_OPEN_BOOK.sub(" ", item["quote"]))  # an open-book exam is a test
+    if not kinds & TESTS or opens or _SIGN_UP.search(item["quote"]):
+        return None
+    if kinds - TESTS - {"lab"}:
+        return "mixed"
+    return "about" if _ABOUT.search(item["quote"]) else "test"
 
 
 def weak_topics(tree):
@@ -60,11 +81,19 @@ def weak_topics(tree):
     return found
 
 
-def _window(today, test):
-    """How many days, from today, there are to revise for a test: those before its day."""
-    if not test:
+def _ahead(today, day):
+    return (datetime.date.fromisoformat(day) - today).days
+
+
+def _window(today, test, now):
+    """How many days, from today, there are to revise: those before the next test. With none
+    after today, those left of dates running now, such as an exam week."""
+    if test:
+        days = _ahead(today, test["days"][0])
+    elif now:
+        days = _ahead(today, now["days"][1])
+    else:
         return NO_TEST
-    days = (datetime.date.fromisoformat(test["days"][0]) - today).days
     return min(max(days, 1), HORIZON)
 
 
@@ -82,27 +111,36 @@ def build(today, items, tree, due, later, subject_of, subject_names):
         if card["days"] < HORIZON:
             day(card["days"])["cards"] += 1
 
-    tests, unsure, unsure_other, seen = {}, [], 0, set()
+    # tests: the next one after today. now: one today, or dates that have begun. maybe: the next
+    # day that may be a test, on a line that also names something else.
+    tests, now, maybe, unsure, unsure_other, seen = {}, {}, {}, [], 0, set()
     for item in items:
         if item["other"] or item["when"] == "past":
             continue
-        test = names_a_test(item)
-        if not item["days"] or item["flags"] or item["conflicts"]:
-            if test:
-                unsure.append({key: item[key] for key in _SHOWN})
-            else:
+        line = line_of(item)
+        sure = bool(item["days"]) and not item["flags"] and not item["conflicts"]
+        if line and not (sure and line == "test"):
+            why = {"mixed": [_NOT_ALONE], "about": [_ONLY_ABOUT]}.get(line, [])
+            unsure.append(dict({key: item[key] for key in _SHOWN}, flags=item["flags"] + why))
+        if not sure:
+            if not line:
                 unsure_other += 1
+            continue
+        if line == "about":
             continue
         same = ics._same(item)  # the same line or item written in two places
         if same in seen:
             continue
         seen.add(same)
-        offset = max((datetime.date.fromisoformat(item["days"][0]) - today).days, 0)
+        ahead = _ahead(today, item["days"][0])
+        offset = max(ahead, 0)
         shown = {key: item[key] for key in _SHOWN}
-        if test:  # items come soonest first
-            tests.setdefault(item["subject"], shown)
-        if offset < HORIZON:
-            day(offset)["tests" if test else "dates"].append(shown)
+        if line == "test":  # items come soonest first
+            (tests if ahead > 0 else now).setdefault(item["subject"], shown)
+        elif line == "mixed" and ahead > 0 and not dates.CUE.search(item["quote"]):
+            maybe.setdefault(item["subject"], shown)
+        if offset < HORIZON:  # a mixed line may hold a deadline, so it stays on its day
+            day(offset)["tests" if line == "test" else "dates"].append(shown)
 
     by_subject = {}
     for topic in sorted(weak_topics(tree), key=lambda t: (-t["missed"], t["source"].casefold(),
@@ -110,21 +148,29 @@ def build(today, items, tree, due, later, subject_of, subject_names):
         by_subject.setdefault(subject_of.get(topic["source"]), []).append(topic)
     for subject, topics in by_subject.items():
         test = tests.get(subject)
-        window = _window(today, test)
+        window = _window(today, test, now.get(subject))
+        if subject in maybe:  # nothing is placed after a day that may be the test
+            window = min(window, _ahead(today, maybe[subject]["days"][0]))
         for i, topic in enumerate(topics):  # once each, spread out, the most missed first
             day(i if len(topics) <= window else i % window)["topics"].append(dict(topic, again=False))
-        if test and 1 < (datetime.date.fromisoformat(test["days"][0]) - today).days <= HORIZON:
+        if test and 1 < _ahead(today, test["days"][0]) <= HORIZON:
             eve = day(window - 1)  # the day before the test goes over them all
             there = [(t["source"], t["name"], t["pages"]) for t in eve["topics"]]
             eve["topics"] += [dict(t, again=True) for t in topics
                               if (t["source"], t["name"], t["pages"]) not in there]
 
     # One line for each subject with something to revise or a test to come.
-    subjects = [{"name": subject_names.get(subject), "test": tests.get(subject),
-                 "topics": len(by_subject.get(subject, ()))}
-                for subject in sorted(set(tests) | set(by_subject),
-                                      key=lambda s: (s not in tests, tests.get(s, {}).get("days", []),
-                                                     subject_names.get(s) or ""))]
+    def order(subject):
+        first = now.get(subject) or tests.get(subject)
+        return (not first, first["days"] if first else [], subject_names.get(subject) or "")
+
+    subjects = []
+    for subject in sorted(set(tests) | set(now) | set(by_subject), key=order):
+        test, capped = tests.get(subject), maybe.get(subject)
+        if capped and test and test["days"][0] <= capped["days"][0]:
+            capped = None
+        subjects.append({"name": subject_names.get(subject), "test": test, "now": now.get(subject),
+                         "maybe": capped, "topics": len(by_subject.get(subject, ()))})
     return {"today": today.isoformat(), "days": [days[offset] for offset in sorted(days)],
             "subjects": subjects, "unsure": unsure, "unsure_other": unsure_other,
             "later_days": HORIZON}
