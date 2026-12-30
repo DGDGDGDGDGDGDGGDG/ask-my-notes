@@ -233,7 +233,11 @@ async function makeCards(again = false) {
       : "No card could be checked against this scope.";
     stopCards(!deck.cards.length ? none : deck.left === 0 ? "Every page in this scope has been tried." : "");
   } catch (error) {
-    if (run === deck.run) stopCards(error.message);
+    if (run !== deck.run) return;
+    for (const node of [...$("cards-notices").children]) {
+      if (node.textContent === error.message) node.remove();  // said once, below
+    }
+    stopCards(error.message);
   }
 }
 

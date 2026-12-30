@@ -69,7 +69,7 @@ function drawMockMaking(holder) {
   const counted = `${ready} of ${mockCount(mock.length)} ready`;
   holder.append(making
     ? workingLine(`${counted}. Writing and checking questions; ${mock.tried} ${mock.tried === 1 ? "page" : "pages"} tried.`)
-    : element("p", "", `${counted}.`));
+    : element("p", "", ready || !mock.message ? `${counted}.` : ""));
   if (mock.scopeText) holder.append(element("p", "muted", `Scope: ${mock.scopeText}`));
   holder.append(...notices({ warnings: mock.warnings }));
   const buttons = [];

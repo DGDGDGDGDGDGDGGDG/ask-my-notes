@@ -181,6 +181,10 @@ function showNotes(notes) {
   $("all-row").hidden = !items.length;
   $("note-status").textContent = !notes.length ? "No notes yet."
     : items.length ? "" : "No notes in this subject yet. Add a file, or pick No subject and move one here.";
+  const empty = $("empty");  // gone once a question has been asked
+  if (empty) empty.textContent = `${noteList.length ? "Ask something about your notes."
+    : "Start by adding your lecture files with “Add sources”, then ask about them here."} `
+    + "Every answer says whether your notes back it up.";
   showFilters();
   refreshFind();
 }
@@ -253,7 +257,7 @@ function showFilters() {
     for (const { id, name: title, first_page: first, last_page: last } of sections) {
       known.add(JSON.stringify([name, id]));
       rows.append(sectionRow(name, id,
-        `${title} (pages ${first === last ? first : `${first}–${last}`})`, first));
+        `${title} (${first === last ? `page ${first}` : `pages ${first}–${last}`})`, first));
     }
     block.append(rows);
     return block;

@@ -147,6 +147,7 @@ h3 { font-size: 0.875rem; margin: 0.25rem 0; }
   #note-list li { flex-wrap: wrap; justify-content: flex-end; }
   #note-list .source-middle { flex-basis: calc(100% - 2.25rem); }
 }
+#note-list li > .type, #used-list li > .type { align-self: flex-start; margin-top: 0.15rem; }  /* beside the name */
 .type { flex: none; display: grid; place-items: center; width: 1.75rem; color: var(--muted); }
 .type svg { width: 1.625rem; height: 1.625rem; stroke-width: 1.4; }
 .type-pdf { color: var(--danger); }
@@ -170,7 +171,8 @@ h3 { font-size: 0.875rem; margin: 0.25rem 0; }
   box-shadow: var(--shadow);
 }
 
-select, #name-input, #record-name, #watch-folder, #link-url {
+select, #name-input, #record-name, #watch-folder, #link-url,
+.report-form input, #converter-folder, #sheet-items textarea {
   font: inherit;
   width: 100%;
   min-height: 2.375rem;
