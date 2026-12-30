@@ -26,6 +26,7 @@
   <script src="/cards.js" defer></script>
   <script src="/guide.js" defer></script>
   <script src="/map.js" defer></script>
+  <script src="/plan.js" defer></script>
   <script src="/sheet.js" defer></script>
   <script src="/notebook.js" defer></script>
   <script src="/reports.js" defer></script>
@@ -68,6 +69,7 @@
           <button id="guide-button" type="button" aria-current="false" title="Checked lines from the ticked notes, by section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.5 4.5 4 5v13c3.5-.5 6 0 8 1.5 2-1.5 4.5-2 8-1.5V5c-3.5-.5-6 0-8 1.5zM12 6.5v13"/></svg>Study guide</button>
           <button id="map-button" type="button" aria-current="false" title="Headings and slide titles of the ticked sources"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 12h10M7 12c6 0 4-7 10-7M7 12c6 0 4 7 10 7"/></svg>Mind map</button>
           <button id="sheet-button" type="button" title="Definitions, formulas and lists to print on A4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3h13v18h-13zM12 3v18M8 7h1.5M8 11h1.5M8 15h1.5M14.5 7H16M14.5 11H16"/></svg>Cheat sheet</button>
+          <button id="plan-button" type="button" aria-current="false" title="What to study each day, from your test dates, missed cards and cards due"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>Revision plan</button>
           <hr>
           <button id="dates-button" type="button" aria-current="false" title="Deadlines, quizzes and exams written in your sources"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>Important dates</button>
           <button id="notes-button" type="button" aria-current="false" title="Answers you saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6zM14 3.5V8h5M9 12.5h7M9 16h5"/></svg>Notes</button>
@@ -321,6 +323,14 @@
           <p id="map-status" class="muted" role="status"></p>
           <div id="map-notices"></div>
           <div id="map-tree" role="group" aria-label="Mind map"></div>
+        </div>
+        <div id="plan-view" hidden>
+          <p class="muted">Made from your saved data, without the model. Only test dates the app is sure of
+            are planned around. It does not know what each test covers, so every topic you have missed
+            cards on is placed before the next test of its subject.</p>
+          <p id="plan-status" class="muted" role="status"></p>
+          <div id="plan-notices"></div>
+          <div id="plan-body"></div>
         </div>
         <div id="page-view" hidden>
           <div id="page-turn" class="pages" hidden>

@@ -83,6 +83,18 @@ of its page changes (you correct the page, or its pictures are read later).
 Under a marked node, **Practise: Flashcards** or **Quiz** uses only that node's pages, those with
 missed cards first. **Use all ticked sources** goes back.
 
+**Revision plan**, in the Studio menu, lays out what to study on each of the next 14 days, from
+saved data only: no model is used. It shows the dates written in your sources, the saved flashcards
+due each day, and the topics you have missed cards on. Each of those topics is placed once, most
+missed first, on the days before the next test of its subject, and the day before the test goes
+over them all again. With no test date, they are spread over the next 7 days.
+
+A test date is planned around only if Important dates shows it with nothing to check and its line
+names only a quiz, test or exam. Others that name one are listed as unsure, and dates can be
+missed altogether. The app does not know what a test covers, so it plans every weak topic before
+it. Topics and cards come from the ticked and filtered sources, dates from all of them. It only
+knows what you have missed: a topic you have never been asked about is not listed.
+
 **Cheat sheet**, in the Studio menu, quotes the definitions, formulas and lists from the ticked and
 filtered pages, each with its page, and lays them out in columns on A4. No model is used, so it
 works with the model off. Items are picked by their shape, so some are missed and some are not

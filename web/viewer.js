@@ -5,13 +5,13 @@
 // of one below them) or the pages to check ("checks").
 let panelMode = null;  // null: closed
 
-const PANEL_TITLES = { page: "Source", quiz: "Quiz", mock: "Mock exam", cards: "Flashcards", guide: "Study guide", map: "Mind map",
+const PANEL_TITLES = { page: "Source", quiz: "Quiz", mock: "Mock exam", cards: "Flashcards", guide: "Study guide", map: "Mind map", plan: "Revision plan",
   notes: "Notes", saved: "Saved questions", reports: "Wrong answers",
   dates: "Important dates", checks: "Pages to check" };
 
 // What is open is outlined in the Studio menu, and only there.
 function markStudio(mode) {
-  for (const [id, shows] of [["quiz", "quiz"], ["mock-button", "mock"], ["cards-button", "cards"], ["guide-button", "guide"], ["notes-button", "notes"], ["saved-button", "saved"], ["reports-button", "reports"], ["dates-button", "dates"], ["map-button", "map"]])
+  for (const [id, shows] of [["quiz", "quiz"], ["mock-button", "mock"], ["cards-button", "cards"], ["guide-button", "guide"], ["notes-button", "notes"], ["saved-button", "saved"], ["reports-button", "reports"], ["dates-button", "dates"], ["map-button", "map"], ["plan-button", "plan"]])
     $(id).setAttribute("aria-current", String(mode === shows));
 }
 
@@ -24,6 +24,7 @@ function openPanel(mode, scroll = false) {
   $("cards-view").hidden = mode !== "cards";
   $("guide-view").hidden = mode !== "guide";
   $("map-view").hidden = mode !== "map";
+  $("plan-view").hidden = mode !== "plan";
   $("panel").classList.toggle("wide", mode === "map");
   $("notes-view").hidden = mode !== "notes";
   $("saved-view").hidden = mode !== "saved";

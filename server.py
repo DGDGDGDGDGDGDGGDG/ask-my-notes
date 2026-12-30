@@ -4,6 +4,7 @@ Only this computer can reach it. Ollama is started when first needed and stopped
 after a few idle minutes, or when this program closes.
 """
 import contextlib
+import datetime
 import functools
 import hashlib
 import json
@@ -38,6 +39,7 @@ import ics  # noqa: E402
 import jobs  # noqa: E402
 import markdown  # noqa: E402
 import mindmap  # noqa: E402
+import plan  # noqa: E402
 import misheard  # noqa: E402
 import notebook  # noqa: E402
 import reports  # noqa: E402
@@ -76,7 +78,7 @@ MAX_UPLOAD = 100 * 1024 * 1024
 MAX_MEDIA = 4 * 1024 * 1024 * 1024  # a long video lecture; written to disk as it arrives
 HISTORY = DATA / "history.json"  # questions and answers, kept for revision
 MAX_HISTORY = 500  # oldest are dropped beyond this
-SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "passages", "find", "quiz", "mock", "anki", "practice", "cards", "guide", "map", "sheet", "notebook",
+SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "passages", "find", "quiz", "mock", "anki", "practice", "cards", "guide", "map", "plan", "sheet", "notebook",
            "reports", "why", "dates", "model", "converter",
            "checks",
            "transcribing", "watching", "linking", "recording", "sound", "studio", "exammode", "start")
@@ -813,6 +815,34 @@ def mind_map(sources, scope=None, subject=None):
                      warnings)
 
 
+def revision_plan(sources, scope=None, subject=None):
+    """What to study each day: the test dates of every file of the chosen subject, and the weak
+    topics and saved cards of the chosen pages. No model is used."""
+    with corrections.lock:
+        passages, files, scope_text, warnings = study_passages(sources, scope, subject)
+        if passages is None:
+            return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
+        dated = important_dates(subject)
+        warnings = [*(warnings or []), *(w for w in dated["warnings"] if w not in (warnings or []))]
+        added = notes()
+        # The whole of each file: a card is matched to all of its page's text.
+        held = [p for name in in_subject(sources, subject) if name in added for p in added[name][1]]
+        try:
+            due, later = practice.listed(held, {(p["source"], p["page"]) for p in passages})
+        except ValueError as error:  # the saved cards are damaged: the dates are still of use
+            due, later, warnings = [], [], [*warnings, str(error)]
+        missed = [(card["source"], card["page"]) for card in due if "weak" in card]
+        try:
+            names = {s["id"]: s["name"] for s in subjects.view({})}
+            subject_of = subjects.subject_of()
+        except ValueError:  # a damaged record must not hide the plan
+            names, subject_of = {}, {}
+        made = plan.build(datetime.date.today(), dated["items"], mindmap.build(passages, files, missed),
+                          due, later, subject_of, names)
+        hard = sum(len(source["pages"]) for source in dated["hard"])
+        return noted(dict(made, scope_text=scope_text, hard=hard), warnings)
+
+
 def study_guide(sources, done, scope=None, subject=None):
     """Write one part of a study guide: the first whose key is not in done. {"part": its checked
     lines, or None if none was left, "left": parts still to write, "parts": how many there are,
@@ -1225,7 +1255,7 @@ def read_request(path, body):
             if not (isinstance(request["card"], dict) and type(request["right"]) is bool):
                 raise TypeError
             return request["card"], request["right"], request.get("saved_only") is True
-        if path in ("/api/cheatsheet", "/api/mind-map"):
+        if path in ("/api/cheatsheet", "/api/mind-map", "/api/plan"):
             return names(request["sources"]), request.get("scope"), subject_id(request)
         if path == "/api/guide":
             return (names(request["sources"]), names(request.get("done", [])[-5000:]),
@@ -1934,7 +1964,8 @@ class Handler(BaseHTTPRequestHandler):
                                                   "/api/find", "/api/card", "/api/guide",
                                                   "/api/cheatsheet", "/api/weak-cards",
                                                   "/api/card-mark", "/api/ask-passage",
-                                                  "/api/mock-plan", "/api/mind-map"):
+                                                  "/api/mock-plan", "/api/mind-map",
+                                                  "/api/plan"):
                 length = int(self.headers.get("Content-Length", 0))
                 if length < 0:
                     raise ValueError("The request could not be read.")
@@ -1948,7 +1979,8 @@ class Handler(BaseHTTPRequestHandler):
                           "/api/card": card, "/api/guide": study_guide,
                           "/api/cheatsheet": cheat_sheet, "/api/weak-cards": weak_cards,
                           "/api/card-mark": mark_card, "/api/ask-passage": ask_passage,
-                          "/api/mock-plan": mock_plan, "/api/mind-map": mind_map}[url.path]
+                          "/api/mock-plan": mock_plan, "/api/mind-map": mind_map,
+                          "/api/plan": revision_plan}[url.path]
                 return self.send(200, handle(*read_request(url.path, body)))
             self.send(404, {"error": "Not found"})
         except corrections.Conflict as error:

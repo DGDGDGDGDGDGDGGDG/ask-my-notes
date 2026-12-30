@@ -11,10 +11,12 @@ function labelWords(label, sources) {
 }
 
 // A request that failed. The model being off is not a fault, so it is not headed as one.
+// "Nothing to search" only for the server's words where no file is added or ticked.
 function showFailure(holder, error) {
   holder.className = "answer failed";
   holder.replaceChildren(element("p", "badge", error.body?.off ? "– The model is off"
-    : tickedSources().length ? "! Something went wrong" : "– Nothing to search"),
+    : !tickedSources().length && /^(Add a file first|Tick at least one)/.test(error.message)
+      ? "– Nothing to search" : "! Something went wrong"),
     element("p", "", error.message));
   if (error.body?.trace) holder.append(whyButton(error.body.trace));
 }

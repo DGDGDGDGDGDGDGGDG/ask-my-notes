@@ -133,7 +133,7 @@ function waitForWords() {
         for (const box of document.querySelectorAll(".to-check")) {
           if (box.dataset.source === note.name) fillToCheck(box, note);
         }
-        if (read) checkMap();  // titles may have been added, and its warning no longer holds
+        if (read) { checkMap(); checkPlan(); }  // titles may have been added, and its warning no longer holds
       }
     } catch {
       // the app may be busy or closing: asked again below
@@ -356,6 +356,7 @@ function showInUse() {
   checkCards();
   checkGuide();
   checkMap();
+  checkPlan();
 }
 
 $("all-sources").addEventListener("change", (event) => {
