@@ -58,8 +58,8 @@ function drawDates(reply) {
     : reply.files ? "No dates were found in the text of these sources." : "No sources added.";
   const hard = reply.hard.map(({ source, pages }) =>
     `${source} (${pages.length === 1 ? "page" : "pages"} ${pages.join(", ")})`);
-  $("dates-hard").textContent = hard.length
-    ? `Look through these hard-to-read pages yourself: ${hard.join("; ")}.` : "";
+  $("dates-hard").textContent = [...(reply.warnings ?? []), ...(hard.length
+    ? [`Look through these hard-to-read pages yourself: ${hard.join("; ")}.`] : [])].join(" ");
 }
 
 async function showDates() {

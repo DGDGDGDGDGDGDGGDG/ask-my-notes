@@ -27,7 +27,8 @@ from ollama_service import NO_WINDOW  # noqa: E402
 from grounding import PICTURE_MARK  # noqa: E402
 import planted  # noqa: E402
 import sections  # noqa: E402
-from pictures import NEEDS_PICTURE, new_lines, read_pictures, without_arrows  # noqa: E402
+from pictures import (NEEDS_PICTURE, WAITING, left_to_read, new_lines, read_pictures,  # noqa: E402
+                      without_arrows, write_whole)
 
 DATA = Path(__file__).parent / "data"
 MAX_CHARS = 900  # longest passage; try other values and compare the results
@@ -369,9 +370,12 @@ def chunk(text, limit=MAX_CHARS):
     return [passage for passage, _, _ in chunk_lines(text, limit)]
 
 
-def ingest(pdf, progress=lambda step: None):
+def ingest(pdf, progress=lambda step: None, reading="now"):
     """pdf may also be a Word or PowerPoint file.
-    progress is called with a short description of each step, for the web page."""
+    progress is called with a short description of each step, for the web page.
+    reading says when page pictures are read by the models: "now"; "later", which keeps what
+    is saved and leaves WAITING in the folder for the rest; or "saved", the end of "later",
+    which uses what has been read and takes WAITING away."""
     if transcript.is_media(pdf.name):
         sys.exit("Add audio and video files in the app, which transcribes them.")
     if transcript.is_captions(pdf.name):
@@ -387,7 +391,9 @@ def ingest(pdf, progress=lambda step: None):
     out = convert(pdf)
     copy = page_copy(pdf, out)
     shown = out / "source.pdf"  # kept so the web page can show cited pages
-    if copy != shown:
+    # A second reading of the same file ("saved") leaves the copy the app may be showing.
+    if copy != shown and not (reading == "saved" and shown.exists()
+                              and shown.stat().st_size == copy.stat().st_size):
         shutil.copyfile(copy, shown)
     markdown = (out / "extracted.md").read_text(encoding="utf-8")
     report = json.loads((out / "report.json").read_text(encoding="utf-8"))
@@ -397,7 +403,11 @@ def ingest(pdf, progress=lambda step: None):
     visual = [p["page"] for p in report["pages"]
               if any(word in reason for reason in p["reasons"] for word in NEEDS_PICTURE)]
     records = structured_pages(out)
-    read = read_pictures(shown, out, {r["page"]: r["text"] for r in records}, visual, progress)
+    texts = {r["page"]: r["text"] for r in records}
+    if reading == "now":
+        read = read_pictures(shown, out, texts, visual, progress)
+    else:
+        read = read_pictures(shown, out, texts, visual, progress, read_new=False)
     parts = {r["page"]: page_parts(r) for r in records}
     pages = [(r["page"], page_text(r)) for r in records]
     own = dict(pages)
@@ -421,7 +431,7 @@ def ingest(pdf, progress=lambda step: None):
     except Exception as error:  # a warning that cannot be worked out must not stop a file being added
         hidden = {}
         print(f"Could not look for hidden text: {error}")
-    (out / planted.FILE).write_text(json.dumps(hidden, ensure_ascii=False), encoding="utf-8")
+    write_whole(out / planted.FILE, json.dumps(hidden, ensure_ascii=False))
     passages = []
     for number, text in clean(pages):
         kinds = line_kinds(parts[number], text)
@@ -445,8 +455,14 @@ def ingest(pdf, progress=lambda step: None):
         if struck.get(passage["page"]):
             passage["struck"] = struck[passage["page"]]
     import corrections  # here, as corrections imports this module in turn
-    passages = corrections.apply(out, passages)
-    (out / "passages.json").write_text(json.dumps(passages, indent=2, ensure_ascii=False), encoding="utf-8")
+    # Before the passages: a listed file whose pictures wait must never look fully read.
+    if reading == "later" and left_to_read(out, texts, visual):
+        write_whole(out / WAITING, json.dumps({"name": pdf.name, "pages": visual}))
+    with corrections.lock:  # a correction saved between these two would be lost
+        passages = corrections.apply(out, passages)
+        write_whole(out / "passages.json", json.dumps(passages, indent=2, ensure_ascii=False))
+    if reading == "saved" or reading == "later" and not left_to_read(out, texts, visual):
+        (out / WAITING).unlink(missing_ok=True)
     after = sum(len(p["text"]) for p in passages)
     print(f"{len(passages)} passages from {pdf.name}")
     print(f"Text size: {len(markdown):,} -> {after:,} characters after cleaning")

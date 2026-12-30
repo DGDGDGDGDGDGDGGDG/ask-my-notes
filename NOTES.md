@@ -34,6 +34,7 @@
 - `web/passages.js`: under an answer, the passages searched in rank order; answering from one (`server.ask_passage`, `generate(only=...)`) and reporting one as the right one.
 - `pdfdoc.py`: The few PDF jobs the converter's output does not cover, done with pypdfium2: whether a file can be opened, how many pages it has, and a picture of a page.
 - `planted.py`: Orders written to an AI, and text that cannot be seen on the page, listed as pages to check. Nothing is removed. Measurements: `evaluation/prompt_injection.py`.
+- `picture_queue.py`: reads page pictures after a file is already listed (`server.reader`).
 - `pictures.py`: Read text from page pictures with two local models that can see images.
 - `power.py`: Battery saver: whether Windows says the computer is on battery, and the setting. What it holds back is in `server.rest`, `server.load_models`, `server.list_notes`, `switch.request_options` and `converter.hold`.
 - `practice.py`: Flashcards the student marked, kept in data/weak_cards.json with the day each is due again, so that they can be practised later without the model. A missed card is due at once; a known one after growing gaps. Past the 2,000 cap, missed cards are kept longest. web/cards.js reloads due cards when the date changes, and goes over carded pages again with their earlier questions so the model writes different ones.
@@ -58,6 +59,7 @@
 
 ## Decisions
 
+- Adding a file in the app does not wait for its page pictures. It is listed with its own text (`ingest(..., reading="later")`), `pictures-waiting.json` in its folder marks it, and `picture_queue` reads the pages whenever nothing else needs the computer, then ingests again from what was saved (`reading="saved"`). Each page read is saved in one step, so closing the app loses nothing. Anything that takes `server.busy` makes the page being read be given up (the connection to Ollama is dropped, so it stops at once) and read again later. What removes a file or unloads models also takes `picture_queue.lock`, to know reading has stopped. Reading waits while the model is off, on battery saver, after exam mode removed the models, and for 20 seconds after a question. While a file waits, answers, Find, dates and study tools say its pictures were not searched (`server.still_reading`), and its pages are not listed as unreadable. `ingest.py` run by hand still reads pictures at once.
 - The answer and search models are loaded as the app opens (`server.load_models`). This holds `loading`, not `busy`, and stops before its next step once something else takes `busy`. Switching off and quitting wait for `loading`; exam mode refuses to remove or put back until it is free.
 - A typed REMOVE names the run whose list it was typed under (`exam_job` `run`). A REMOVE is never kept for later: it is acted on at once or refused, and once acted on it cannot be cancelled.
 - Search data (saved embeddings and word counts) is kept in memory between questions. `embeddings.json` is read again only when its date or size changes.

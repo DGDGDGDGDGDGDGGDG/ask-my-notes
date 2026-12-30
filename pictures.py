@@ -10,12 +10,16 @@ A reader can misread a picture, or write plausible text it cannot actually see, 
   even when two of them agreed.
 """
 import base64
+import contextlib
 import http.client
 import json
 import os
 import re
+import socket
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import ollama_service
@@ -39,6 +43,9 @@ ARROW_SIGN = re.compile(r"->|<-|=>|→|←")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)  # not an arrow, though it ends like one
 PAGE_TIMEOUT = 600  # seconds to wait for one page before taking it that the model has hung
 GIVE_UP = 3  # pages failing one after another: the model is not coming back
+# In a file's folder while its page pictures have still to be read in the background
+# (picture_queue.py): {"name": the file, "pages": the pages with a picture}.
+WAITING = "pictures-waiting.json"
 UNREADABLE_NOTE ="[Part of this page's picture could not be read reliably; check the page.]"
 
 
@@ -145,6 +152,54 @@ class CutOff(ConnectionError):
     """A reply that ended part way. http.client's own error for this is not an OSError."""
 
 
+class Interrupted(BaseException):
+    """A page reading given up part way, because something else needs the computer. Not an
+    Exception, so that it is never taken for a page that could not be read."""
+
+
+def call_unless(path, body, timeout, stop):
+    """call(), dropped as soon as stop() is true. Ollama stops generating when the connection
+    closes, so the model is free again at once."""
+    address = urllib.parse.urlsplit(URL)
+    connection = http.client.HTTPConnection(address.hostname, address.port, timeout=timeout)
+    result = {}
+
+    def send():
+        try:
+            connection.request("POST", path, json.dumps(body).encode(),
+                               {"Content-Type": "application/json"})
+            response = connection.getresponse()
+            if response.status >= 400:
+                raise urllib.error.HTTPError(URL + path, response.status, response.reason,
+                                             response.headers, None)
+            try:
+                result["reply"] = json.load(response)
+            except (http.client.IncompleteRead, json.JSONDecodeError) as error:
+                raise CutOff("Ollama's reply was cut off part way") from error
+        except BaseException as error:
+            result["error"] = error
+
+    sender = threading.Thread(target=send, daemon=True)
+    sender.start()
+    try:
+        while sender.is_alive():
+            if stop():
+                raise Interrupted
+            sender.join(0.1)
+    finally:
+        sock = connection.sock
+        if sender.is_alive() and sock:
+            with contextlib.suppress(OSError):
+                sock.shutdown(socket.SHUT_RDWR)
+        connection.close()
+    if "error" in result:
+        error = result["error"]
+        if isinstance(error, http.client.HTTPException) and not isinstance(error, OSError):
+            raise CutOff("Ollama's reply was cut off part way") from error
+        raise error
+    return result["reply"]
+
+
 def call(path, body, timeout=900):
     request = urllib.request.Request(URL + path, json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
@@ -155,21 +210,26 @@ def call(path, body, timeout=900):
             raise CutOff("Ollama's reply was cut off part way") from error
 
 
-def read_page(model, png, prompt=PROMPT):
+def read_page(model, png, prompt=PROMPT, stop=None):
     body = {"model": model, "stream": False, "think": False, "keep_alive": "5m",
             "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 3000},
             "messages": [{"role": "user", "content": prompt, "images": [base64.b64encode(png).decode()]}]}
+    def send():
+        if stop is None:
+            return call("/api/chat", body, PAGE_TIMEOUT)
+        return call_unless("/api/chat", body, PAGE_TIMEOUT, stop)
+
     try:
-        reply = call("/api/chat", body, PAGE_TIMEOUT)
+        reply = send()
     except urllib.error.HTTPError as error:
         if error.code != 400:
             raise
         del body["think"]  # models without a thinking switch refuse the field
-        reply = call("/api/chat", body, PAGE_TIMEOUT)
+        reply = send()
     return re.sub(r"<think>.*?</think>", "", reply["message"]["content"], flags=re.S).strip()
 
 
-def read_with_restart(model, png, tries=3):
+def read_with_restart(model, png, tries=3, stop=None):
     """Read a page, starting Ollama again if it went away.
 
     Programs that follow ollama_service's sign-in convention leave the server running while
@@ -179,7 +239,7 @@ def read_with_restart(model, png, tries=3):
         switch.require()
         ollama_service.start()
         try:
-            return read_page(model, png)
+            return read_page(model, png) if stop is None else read_page(model, png, stop=stop)
         except urllib.error.HTTPError as error:
             if error.code != 500 or attempt == tries - 1:  # 404: model not installed
                 raise
@@ -224,6 +284,24 @@ def read_each(model, pages, read, progress):
                     failed.append(n)
 
 
+def write_whole(path, text):
+    """Replace a file in one step, so that closing the app cannot leave half of it."""
+    part = path.with_name(path.name + ".part")
+    part.write_text(text, encoding="utf-8")
+    for attempt in range(20):
+        try:
+            os.replace(part, path)
+            return
+        except PermissionError:  # Windows, while another thread has the file open
+            if attempt == 19:
+                raise
+            time.sleep(0.1)
+
+
+def readers():
+    return [m for m in (MODEL, SECOND) if m != "off"] if MODEL != "off" else []
+
+
 def load_cache(out, model):
     path = out / f"pictures-{re.sub(r'[^\w.-]', '_', model)}.json"
     legacy = out / "pictures.json"  # transcripts saved before there were two readers
@@ -232,36 +310,66 @@ def load_cache(out, model):
     return path, json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def read_pictures(pdf, out, texts, pages, progress=lambda step: None):
+def unread(model, cache, first, texts, pages):
+    """The pages this reader has still to read. The second reads only where it could change
+    the result, which the first reader's transcripts (first) decide."""
+    missing = [n for n in pages if str(n) not in cache]
+    if model == MODEL:
+        return missing
+    return [n for n in missing if str(n) in first and needs_second(first[str(n)], texts[n])]
+
+
+def left_to_read(out, texts, pages):
+    """Whether any reader has a page of these still to read."""
+    first = {}
+    for model in readers():
+        cache = load_cache(out, model)[1]
+        if unread(model, cache, first, texts, pages):
+            return True
+        first = first or cache
+    return False
+
+
+def read_pictures(pdf, out, texts, pages, progress=lambda step: None, gate=None, read_new=True):
     """Return {page number: text to add}. Each reader's transcripts are saved and reused.
 
-    texts is {page number: the page's own words as the converter read them}."""
-    readers = [m for m in (MODEL, SECOND) if m != "off"] if MODEL != "off" else []
+    texts is {page number: the page's own words as the converter read them}. With read_new
+    False, only what is saved is used and no model is called. gate(work) is how the background
+    reader takes its turn: it runs work(stop) when the computer is free, and again if stop()
+    cut it short."""
     caches, found = {}, {}
-    for model in readers:
+    for model in readers():
         path, cache = load_cache(out, model)
-        missing = [n for n in pages if str(n) not in cache]
-        if model != MODEL:  # second reader: only where it could change the result
-            first = caches.get(MODEL, {})
-            wanted = [n for n in missing if str(n) in first and needs_second(first[str(n)], texts[n])]
-            if len(wanted) < len(missing):
-                print(f"{len(missing) - len(wanted)} pages need no second reading: "
+        first = caches.get(MODEL, {})
+        missing = unread(model, cache, first, texts, pages)
+        if model != MODEL:
+            skipped = [n for n in pages if str(n) not in cache and n not in missing]
+            if skipped:
+                print(f"{len(skipped)} pages need no second reading: "
                       "their picture adds nothing to the PDF text.")
-            missing = wanted
-        if missing:
-            if not switch.on:  # refuse, rather than add the file without what its pictures say
+        if missing and read_new:
+            if gate is None and not switch.on:
+                # refuse, rather than add the file without what its pictures say
                 raise switch.Off("This file has pictures that the model has to read, and the model "
                                  "is switched off. Turn it on, then add the file.")
             print(f"Reading {len(missing)} page pictures with {model}. This takes a few seconds each.")
             try:
-                with ollama_service.ollama():
-                    def read(n):
-                        cache[str(n)] = read_with_restart(model, pdfdoc.page_png(pdf, n))
-                        path.write_text(json.dumps(cache, indent=2, ensure_ascii=False), encoding="utf-8")
+                # The background reader is signed in by the app (see picture_queue.py).
+                with contextlib.nullcontext() if gate else ollama_service.ollama():
+                    def read(n, stop=None):
+                        png = pdfdoc.page_png(pdf, n)
+                        cache[str(n)] = (read_with_restart(model, png) if stop is None
+                                         else read_with_restart(model, png, stop=stop))
+                        write_whole(path, json.dumps(cache, indent=2, ensure_ascii=False))
 
-                    step = f"Reading pictures ({len(caches) + 1} of {len(readers)})"
-                    read_each(model, missing, read, lambda text: progress(f"{step}: {text}"))
-                    unload(model)
+                    step = f"Reading pictures ({len(caches) + 1} of {len(readers())})"
+                    read_each(model, missing,
+                              (lambda n: gate(lambda stop: read(n, stop))) if gate else read,
+                              lambda text: progress(f"{step}: {text}"))
+                    if gate:
+                        gate(lambda stop: unload(model))
+                    else:
+                        unload(model)
             except (OSError, SystemExit) as error:
                 print(f"Some pictures were not read with {model} ({error}). Run again to read the"
                       " rest; the text is still used.")

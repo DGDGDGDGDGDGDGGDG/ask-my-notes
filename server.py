@@ -45,6 +45,7 @@ import pdfdoc  # noqa: E402
 import sections  # noqa: E402
 import subjects  # noqa: E402
 import pictures  # noqa: E402
+import picture_queue  # noqa: E402
 import power  # noqa: E402
 import practice  # noqa: E402
 import record  # noqa: E402
@@ -119,6 +120,7 @@ def exam_mode_change(request):
         try:
             if not loading.acquire(blocking=False):
                 raise ValueError("Wait first, because the models are still loading.")
+            picture_queue.lock.acquire()  # busy makes the reading of pictures give up at once
             try:
                 if action == "confirm":
                     # From here the REMOVE cannot be cancelled, and the page is told so while
@@ -126,7 +128,7 @@ def exam_mode_change(request):
                     exam_job.claim(request.get("run"))
                     try:
                         sign_out()
-                        switch.unload([answer.MODEL, searching.EMBED_MODEL])
+                        switch.unload(app_models())
                     except BaseException:
                         exam_job.unclaim()  # nothing was removed: the list still waits
                         raise
@@ -135,6 +137,7 @@ def exam_mode_change(request):
                     sign_out()
                     exam_job.start("reinstall", ended=busy.release)
             finally:
+                picture_queue.lock.release()
                 loading.release()
         except BaseException:
             busy.release()
@@ -185,7 +188,7 @@ def sign_out():
 def finish_switching_off():
     """What was running when the model was switched off may have loaded it since, so once that
     has ended, unload again."""
-    with busy, loading:
+    with busy, loading, picture_queue.lock:
         if not switch.on:
             free_models()
             sign_out()
@@ -255,12 +258,76 @@ def rest():
     try:
         idle = BATTERY_IDLE_SECONDS if saving else IDLE_SECONDS
         # A model still loading has not been used yet.
-        if engine["signed_in"] and not loading.locked() and time.time() - engine["last_used"] > idle:
+        if (engine["signed_in"] and not loading.locked() and not picture_queue.lock.locked()
+                and time.time() - engine["last_used"] > idle):
             if saving:  # they may be set to stay an hour, in an Ollama another program keeps up
                 free_models()
             sign_out()
     finally:
         busy.release()
+
+
+def reading_hold():
+    """Why page pictures must wait to be read: words for the student, "" if only for a moment,
+    or None to go ahead."""
+    if not switch.on:
+        return "the model is switched off. Turn it on to have them read."
+    if exam_mode.read_record():
+        return "exam mode has removed the models. Put them back to have them read."
+    if power.saving():
+        return "the battery saver is on. Reading carries on when the computer is plugged in."
+    if busy.locked() or loading.locked() or time.time() - engine["last_used"] < picture_queue.QUIET:
+        return ""
+    return None
+
+
+def pictures_waiting():
+    """[(name, folder)] of the files whose pictures have still to be read, first added first."""
+    marks = []
+    for path in DATA.glob(f"*/{pictures.WAITING}"):
+        with contextlib.suppress(OSError):
+            marks.append((path.stat().st_mtime, path.parent))
+    if not marks:
+        return []
+    named = {folder: name for name, (folder, _) in notes().items()}
+    return [(named[folder], folder) for _, folder in sorted(marks) if folder in named]
+
+
+def finish_reading(name, folder):
+    """Put what was read from the pictures into the file's passages. False if the app is busy."""
+    if not busy.acquire(blocking=False):
+        return False
+    try:
+        if not (folder / pictures.WAITING).exists() or notes().get(name, (None,))[0] != folder:
+            return True  # removed meanwhile
+        upload = DATA / "uploads" / name
+        if not upload.exists():  # nothing to read it again from: it stays as it is
+            (folder / pictures.WAITING).unlink()
+            return True
+        ingest(upload, reading="saved")
+        if switch.on:  # otherwise the next question does this
+            try:
+                use_ollama()
+                load_index([name])
+            except switch.Off:
+                pass
+        return True
+    finally:
+        busy.release()
+
+
+reader = picture_queue.Queue(pictures_waiting, reading_hold,
+                             lambda: busy.locked() or not switch.on, lambda: use_ollama(),
+                             finish_reading)
+
+
+def still_reading(added, names):
+    """The warning for an answer or a list made while pictures in these files are unread."""
+    waiting = sorted(n for n in set(names) if n in added and (added[n][0] / pictures.WAITING).exists())
+    if not waiting:
+        return []
+    return [f"Pictures in {', '.join(waiting)} have not been read yet, so text and tables that "
+            "are only in them were not searched."]
 
 
 def stop_when_idle():
@@ -300,6 +367,8 @@ def list_notes():
     except ValueError:  # a damaged record must not hide the notes
         subject_of = {}
     for name, (folder, passages) in sorted(notes().items()):
+        # Looked at first: if the reading ends meanwhile, the page asks once more.
+        waits_for_pictures = (folder / pictures.WAITING).exists()
         found = sections.read(folder)
         pages = {p["page"] for p in passages}
         try:
@@ -321,6 +390,7 @@ def list_notes():
             "few_words": transcript.few_words(passages) if transcript.is_captions(name) else None,
             "unread_pictures": unread, "to_check": waiting, "corrected": fixed, "checking_words": unchecked,
             "words_waiting": waits,
+            "pictures_waiting": reader.state(folder) if waits_for_pictures else None,
             "subject": subject_of.get(name),
             "name": name, "pages": len(pages), "can_show": (folder / "source.pdf").exists(),
             "has_original": original_file(name, folder) is not None,
@@ -402,22 +472,23 @@ def scoped(sources, data, added=None):
     if not selected:
         raise ValueError("Tick at least one set of notes.")
     if data is None:
-        return None, "", False, []
+        return None, "", False, still_reading(added, selected)
     scope = Scope.from_dict(data)
     if scope.files is not None:
         selected.intersection_update(scope.files)
     if not selected:
         raise ValueError("Tick at least one set of notes.")
     scope = replace(scope, files=None if len(selected) == len(added) else tuple(sorted(selected)))
+    unread = still_reading(added, selected)
     if not scope.filtered:
-        return None, "", False, []
+        return None, "", False, unread
     files = catalog(added)
     passages = [p for name in sources if name in added for p in added[name][1]]
     empty = not scope.apply(passages, files)  # also refuses a scope that cannot be honoured
-    warnings = []
+    warnings = unread
     if scope.kinds:
         untrimmed = replace(scope, kinds=()).apply(passages, files)
-        warnings = kind_warnings(*scope.unknown_kind(untrimmed))
+        warnings = unread + kind_warnings(*scope.unknown_kind(untrimmed))
     return scope, scope.describe(files), empty, warnings
 
 
@@ -566,7 +637,7 @@ def ask_passage(question, asked, passages, pick, scope=None, turn=None):
             raise ValueError("Those notes have changed since this was asked. "
                              "Ask the question again.") from None
         only = results[pick][1]
-        scope_text, warnings = None, []
+        scope_text, warnings = None, still_reading(added, [source for source, _, _ in passages])
         if scope.filtered:
             scope_text = scope.describe(catalog(added))
         try:
@@ -735,7 +806,8 @@ def as_markdown(query):
         added = notes()
         if "source" in query:
             name = query["source"]
-            title, text, warnings = Path(name).stem, markdown.source(name, added), []
+            title, text = Path(name).stem, markdown.source(name, added)
+            warnings = still_reading(added, [name])
         else:
             shown = next((s for s in subjects.view(sections_of_notes()) if s["id"] == query["subject"]), None)
             found = next((p for p in shown["presets"] if p["id"] == query["preset"]), None) if shown else None
@@ -745,6 +817,7 @@ def as_markdown(query):
                 raise ValueError(found["problem"])
             title = found["name"]
             text, warnings = markdown.preset(found["use"], added)
+            warnings = still_reading(added, found["use"]["files"] or added) + warnings
     safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", title).strip(" .") or "notes"
     return {"name": f"{safe}.md", "text": text, "warnings": warnings}
 
@@ -759,7 +832,7 @@ def important_dates(subject=None):
             subject_of = subjects.subject_of()
         except ValueError:  # a damaged record must not hide the dates
             subject_of = {}
-        return dates.collect(added, subject_of)
+        return dict(dates.collect(added, subject_of), warnings=still_reading(added, added))
 
 
 def calendar_file(subject=None):
@@ -895,6 +968,9 @@ def make_exam_file(body):
                 missing = [("AI-written notes", "none passed the check.")]
             missing += [("AI-written notes", f"no note for these pages of {entry['source']}: {entry['pages']}.")
                         for entry in made["uncovered"]]
+        unfinished += [(name, "has pictures that have not been read yet, so what is only in them "
+                        "is missing.") for name in names
+                       if name in added and (added[name][0] / pictures.WAITING).exists()]
         data, pages, warnings = examfile.build(kind, added, names, unfinished + missing, ai)
         folder = DATA / "exam"
         folder.mkdir(parents=True, exist_ok=True)
@@ -971,7 +1047,10 @@ def find_in_notes(request):
     query = request.get("query", "")
     if not isinstance(query, str):
         raise ValueError("The words to find could not be read.")
-    return find.search(query[:1000], scope, offset)
+    added = notes()
+    unread = still_reading(added, added if scope.files is None else scope.files)
+    found = find.search(query[:1000], scope, offset)
+    return dict(found, warnings=unread + found.get("warnings", [])) if unread else found
 
 
 def subject_id(request):
@@ -1173,7 +1252,8 @@ def add_notes(name, data):
         before = set(DATA.iterdir())
         try:
             (uploads / name).write_bytes(data)
-            if not ingest(uploads / name, lambda step: progress.update(step=step)):
+            # Pictures are read afterwards, by picture_queue, so questions need not wait.
+            if not ingest(uploads / name, lambda step: progress.update(step=step), reading="later"):
                 raise ValueError("No text could be read from that file. If it is a scan, "
                                  "make a copy with selectable text (OCR) and add that.")
             # Prepare search now, so the first question is not slowed down by it. With the model
@@ -1423,7 +1503,7 @@ def delete_folder(folder):
 
 def remove_notes(name):
     """Delete what was extracted from a file. The original PDF elsewhere is not touched."""
-    with busy, corrections.lock:
+    with busy, picture_queue.lock, corrections.lock:
         # The file first: if it is in use, nothing is removed and the source stays listed.
         try:
             (DATA / "uploads" / Path(name).name).unlink(missing_ok=True)
@@ -1901,6 +1981,7 @@ def main(args):
     converter.apply(DATA)
     threading.Thread(target=stop_when_idle, daemon=True).start()
     threading.Thread(target=load_models, daemon=True).start()
+    threading.Thread(target=reader.run, daemon=True).start()
     if show():
         windows.expect(appwindow.FIRST_ARRIVE)  # a window that never connects stops the app too
         threading.Thread(target=appwindow.quit_when_closed, args=(server, windows, busy),
@@ -1918,6 +1999,7 @@ def main(args):
         fetch.clear()
         with contextlib.suppress(ValueError):
             jobs.stop()
+        reader.close()  # what it has read is saved, and the rest is read next time
         loading.acquire(timeout=30)  # a model still loading would otherwise stay loaded
         if engine["signed_in"]:  # it asked for a model: free the graphics memory now
             free_models()

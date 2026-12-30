@@ -192,6 +192,8 @@ def read_wrongly(folder, wait=True):
             found[part] = f"{found[part]}; {why}" if part in found else f"Check by listening: {why}"
         return found
     records = structured_pages(folder)
+    if (folder / pictures.WAITING).exists():
+        return {}  # nothing is known to be wrong with a picture that has not been read yet
     if not records or pictures.MODEL == "off" or not (folder / "report.json").exists():
         return {}
     report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
@@ -212,7 +214,8 @@ def read_wrongly(folder, wait=True):
 
 def unread_pictures(folder):
     """How many pages have a picture that the first reader never read, as when the model hung."""
-    if pictures.MODEL == "off" or not (folder / "report.json").exists():
+    if (pictures.MODEL == "off" or not (folder / "report.json").exists()
+            or (folder / pictures.WAITING).exists()):
         return 0
     report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
     read = pictures.load_cache(folder, pictures.MODEL)[1]

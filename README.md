@@ -145,6 +145,11 @@ laptop now keeps one model in memory at a time, so each question loads the model
 has not been tested with both kept loaded.
 Reading a lecture's pictures when it is first added takes about 2 minutes (about 7 seconds
 per picture page, plus 5 seconds where the second model is needed); this is done once.
+In the app the file is listed first and its pictures are read afterwards. You can ask questions
+meanwhile: the answer says which pictures were not searched yet, and a page being read is set
+aside until the question is answered. Closing the app loses nothing; reading carries on the next
+time. It waits while the model is off or the battery saver is on. A question asked while pictures
+are being read may wait for its model to be loaded again.
 
 A study guide made on 23 December was checked against the slides and caption text: of 45 lines
 from slides 2 were wrong or misleading, and of 147 lines from one lecture's captions 14 were wrong
