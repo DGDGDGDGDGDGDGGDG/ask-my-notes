@@ -9,7 +9,9 @@ import transcript
 from sections import section_of
 
 # What a slide adds to a title it carries over: "Scrum (cont'd)", "Scrum (2/3)", "Scrum - continued".
-CARRIED = re.compile(r"\s*(?:\(\s*(?:cont(?:['\u2019]?d|inued|\.)?|\d{1,2}(?:\s*(?:/|of)\s*\d{1,2})?)\s*\)"
+# A number alone, "Exercise (2)", is kept: it may be a different thing, not more of the same.
+CARRIED = re.compile(r"\s*(?:\(\s*cont(?:['\u2019]?d|inued|\.)?\s*\)"
+                     r"|(?<=\s)\(\s*\d{1,2}\s*(?:/|of)\s*\d{1,2}\s*\)"
                      r"|[-\u2013\u2014:,]?\s*\b(?:cont['\u2019]d|contd|cont\.)"
                      r"|\s*[-\u2013\u2014:,]\s*continued)\s*$", re.I)
 
@@ -26,14 +28,15 @@ def _key(name):
 
 
 def _topics(pages, titles, heading=None):
-    """(the topics of these pages in order, one for each title; the pages with no topic). A page
-    titled as its section is is left to the section's own node."""
+    """(the topics of these pages in order, one for each title; the pages with no topic). The
+    first page, where it is titled as its section is, is left to the section's own node, which
+    opens it. heading: the section's name."""
     found, untitled = {}, []
     for page in pages:
         name = topic(titles[page])
         if name is None:
             untitled.append(page)
-        elif heading is None or _key(name) != _key(heading):
+        elif heading is None or page != pages[0] or _key(name) != _key(heading):
             found.setdefault(_key(name), {"name": name, "pages": []})["pages"].append(page)
     return list(found.values()), untitled
 

@@ -127,11 +127,13 @@ function waitForWords() {
         const state = (held) => JSON.stringify([held.checking_words, held.words_waiting,
           held.pictures_waiting]);
         if (!now || state(now) === state(note)) continue;
+        const read = note.pictures_waiting && !now.pictures_waiting;
         const { to_check, checking_words, words_waiting, pictures_waiting, unread_pictures } = now;
         Object.assign(note, { to_check, checking_words, words_waiting, pictures_waiting, unread_pictures });
         for (const box of document.querySelectorAll(".to-check")) {
           if (box.dataset.source === note.name) fillToCheck(box, note);
         }
+        if (read) checkMap();  // titles may have been added, and its warning no longer holds
       }
     } catch {
       // the app may be busy or closing: asked again below

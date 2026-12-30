@@ -25,7 +25,8 @@ class MindMap(unittest.TestCase):
                          branch["topics"])
 
     def test_a_number_that_is_part_of_the_name_is_kept(self):
-        for title in ("Floods of (1931)", "Stage 2", "To be continued"):
+        for title in ("Floods of (1931)", "Stage 2", "To be continued", "Evaluating f(2)",
+                      "Exercise (1)", "Ratio x(1/2)"):
             self.assertEqual(title, mindmap.topic(title))
 
     def test_pages_with_no_title_are_listed_once_each(self):
@@ -43,6 +44,12 @@ class MindMap(unittest.TestCase):
         self.assertEqual(("Erosion", 2, ["Banks"]),
                          (first["name"], first["page"], [t["name"] for t in first["topics"]]))
         self.assertEqual(["Deposits"], [t["name"] for t in second["topics"]])
+
+    def test_later_pages_titled_as_their_section_are_listed(self):
+        notes = [passage(n, t) for n, t in enumerate(["Erosion", "Erosion", "Banks", "Erosion"], 1)]
+        (branch,) = mindmap.build(notes, files(("Erosion", 1, 4)))
+        self.assertEqual([{"name": "Erosion", "pages": [2, 4]}, {"name": "Banks", "pages": [3]}],
+                         branch["sections"][0]["topics"])
 
     def test_a_transcript_has_no_topics(self):
         (branch,) = mindmap.build([passage(1, None, "talk.vtt")], files(source="talk.vtt"))

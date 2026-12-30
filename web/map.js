@@ -1,6 +1,6 @@
 // Mind map: the ticked files, their sections and page titles as a tree in the right panel. No
 // model is used. A topic opens its page below the map.
-const mindMap = { run: 0, shown: "", open: new Map() };
+const mindMap = { run: 0, press: 0, shown: "", open: new Map() };
 const MAP_SMALL = 30;  // a map with no more topics than this starts fully open
 
 function mapButton(text, title, act, className = "map-name") {
@@ -12,8 +12,10 @@ function mapButton(text, title, act, className = "map-name") {
 }
 
 async function openMapPage(source, page, button) {
+  const press = ++mindMap.press;
   try {
     const context = await contextOf(source, page);
+    if (press !== mindMap.press) return;  // another topic was pressed meanwhile
     showPage(context, button, "map");
     $("page-view").scrollIntoView({ block: "nearest" });
   } catch (error) {
@@ -73,7 +75,7 @@ function mapUntitled(source, pages) {
   return [item];
 }
 
-function mapFile(file, small, only) {
+function mapFile(file, small, only, title) {
   const { source } = file;
   const sections = file.sections.map((section) => [section.page, mapBranch(
     JSON.stringify([source, section.name, section.page]),
@@ -84,7 +86,7 @@ function mapFile(file, small, only) {
   const children = [...sections, ...file.topics.map((found) => [found.pages[0], mapTopic(source, found)])]
     .sort(([one], [other]) => one - other).map(([, node]) => node);
   if (children.length) children.push(...mapUntitled(source, file.untitled));
-  const name = mapButton(shortName(source), source, () => openSource(source), "map-name map-file");
+  const name = mapButton(title, source, () => openSource(source), "map-name map-file");
   if (!children.length) name.append(element("span", "muted", file.transcript
     ? "A transcript has no headings" : "No headings or slide titles found"));
   return mapBranch(JSON.stringify([source]), [name], children, small || only);
@@ -95,7 +97,10 @@ function drawMap(reply) {
   const topics = files.reduce((sum, file) => sum + file.topics.length
     + file.sections.reduce((more, section) => more + section.topics.length + 1, 0), 0);
   const tree = element("ul", "map-tree");
-  tree.append(...files.map((file) => mapFile(file, topics <= MAP_SMALL, files.length === 1)));
+  // Two files may differ only in their type: those are named with it.
+  const names = files.map(({ source }) => shortName(source));
+  tree.append(...files.map((file, i) => mapFile(file, topics <= MAP_SMALL, files.length === 1,
+    names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : file.source)));
   $("map-tree").replaceChildren(tree);
   $("map-notices").replaceChildren(...notices(reply));
   $("map-status").textContent = reply.scope_empty ? "Nothing in that scope."
