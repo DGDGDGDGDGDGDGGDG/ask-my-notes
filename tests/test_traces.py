@@ -99,8 +99,10 @@ class Traces(unittest.TestCase):
         vectors = [[1.0, n / 10] for n in range(8)]
         with mock.patch.object(search, "embed", lambda texts: [[1.0, 0.0]]):
             plain = search.search("membrane", passages, vectors)
-            with traces.recording("membrane") as trace:
+            with traces.recording("membrane") as trace, mock.patch.object(
+                    search, "keyword_scores", wraps=search.keyword_scores) as scores:
                 self.assertEqual(search.search("membrane", passages, vectors), plain)
+                scores.assert_called_once_with("membrane", passages)
         found = traces.get(trace["id"])["steps"][0]["passages"]
         self.assertEqual([p["page"] for p in found if not p.get("missed")],
                          [p["page"] for _, p in plain])

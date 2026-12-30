@@ -52,6 +52,18 @@ class Scoped(Notes):
         self.add("week7.pdf", lecture("retrospective"), lecture("standup"))
         self.all = ["week1.pdf", "week7.pdf"]
 
+    def test_filtered_study_material_uses_one_catalog_and_picks_up_new_notes(self):
+        sources = ["week7.pdf", "week1.pdf", "week7.pdf"]
+        scope = {"pages": {"from": 1, "to": 1}}
+        with mock.patch.object(server, "catalog", wraps=server.catalog) as catalog:
+            passages, *_ = server.study_passages(sources, scope, None)
+            self.assertEqual([p["source"] for p in passages], ["week1.pdf", "week7.pdf"])
+            self.assertEqual(catalog.call_count, 1)
+            self.add("week7.pdf", "New text")
+            updated, *_ = server.study_passages(sources, scope, None)
+            self.assertEqual(updated[1]["text"], "New text")
+            self.assertEqual(catalog.call_count, 2)
+
     def test_no_filter_searches_the_same_passages_as_before(self):
         before = server.ask("What is a sprint?", self.all)
         everything = {"files": self.all, "sections": [], "kinds": []}
@@ -148,6 +160,13 @@ class Scoped(Notes):
         self.assertIn(left_out, " ".join(server.load_history()[-1]["reply"].get("warnings", [left_out])))
         self.assertNotIn("warnings", server.ask("What is a sprint?", both, scope={"files": ["week1.pdf"], "kinds": ["text"]}))
         self.assertNotIn("warnings", server.ask("What is a sprint?", both))
+
+    def test_duplicate_sources_keep_kind_warnings_without_duplicate_study_text(self):
+        self.add("old.pdf", lecture("kanban"), lines=None, kinds=[[1, 1, "unknown"]])
+        sources = ["old.pdf", "week1.pdf"] * 2
+        passages, _, _, warnings = server.study_passages(sources, {"kinds": ["text"]}, None)
+        self.assertEqual([p["page"] for p in passages], [1, 2])
+        self.assertIn("left out by the kind filter: 2.", " ".join(warnings))
 
     def test_quiz_stays_inside_the_scope(self):
         random.seed(1)
