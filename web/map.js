@@ -49,6 +49,22 @@ function mapNumber(source, page, name, missed) {
   return button;
 }
 
+// On a node with missed cards: practise its pages, the missed ones first.
+function mapPractise(source, name, { missed, pages }, missedPages) {
+  if (!missed) return [];
+  const row = element("span", "map-practise");
+  const ordered = [...pages].sort((a, b) => !!missedPages[b] - !!missedPages[a])
+    .map((page) => [source, page]);
+  row.append("Practise:", ...[["Flashcards", practiseCards], ["Quiz", practiseQuiz]]
+    .map(([text, practise]) => {
+      const button = mapButton(text, "", () => practise({ name, pages: ordered, scope: quizScope() }),
+        "map-page");
+      button.setAttribute("aria-label", `${text} on ${name}`);
+      return button;
+    }));
+  return [row];
+}
+
 // One node and, where it has any, the nodes under it. key: what its open state is kept by.
 function mapBranch(key, head, children, startsOpen) {
   const item = element("li");
@@ -73,14 +89,15 @@ function mapBranch(key, head, children, startsOpen) {
   return item;
 }
 
-function mapTopic(source, { name, pages, missed }, missedPages) {
+function mapTopic(source, found, missedPages) {
+  const { name, pages, missed } = found;
   const head = [mapMissed(mapPage(source, pages[0], name, `Page ${pages[0]}`, "map-name"), missed)];
   // The other pages under the same title.
   const where = element("span", "map-pages");
   where.append("p. ", pages.length === 1 ? String(pages[0]) : "");
   if (pages.length > 1) where.append(...pages.map((page) =>
     mapNumber(source, page, `${name}, page ${page}`, missedPages)));
-  head.push(where);
+  head.push(where, ...mapPractise(source, name, found, missedPages));
   return mapBranch("", head, []);
 }
 
@@ -102,7 +119,7 @@ function mapFile(file, small, only, title) {
   const sections = file.sections.map((section) => [section.page, mapBranch(
     JSON.stringify([source, section.name, section.page]),
     [mapMissed(mapPage(source, section.page, section.name, `Page ${section.page}`, "map-name map-section"),
-      section.missed)],
+      section.missed), ...mapPractise(source, section.name, section, missed)],
     [...section.topics.map(topic), ...mapUntitled(source, section.untitled, missed)],
     small)]);
   // Sections and the topics in none of them, in the order of the pages.
@@ -113,7 +130,8 @@ function mapFile(file, small, only, title) {
   if (!children.length) name.append(element("span", "muted", file.transcript
     ? "A transcript has no headings" : "No headings or slide titles found"));
   mapMissed(name, file.missed);
-  return mapBranch(JSON.stringify([source]), [name], children, small || only);
+  return mapBranch(JSON.stringify([source]), [name, ...mapPractise(source, shortName(source), file, missed)],
+    children, small || only);
 }
 
 function drawMap(reply) {
@@ -128,7 +146,7 @@ function drawMap(reply) {
   $("map-tree").replaceChildren(tree);
   $("map-notices").replaceChildren(...notices(reply));
   const marked = files.some((file) => file.missed)
-    ? " Marked: flashcards and mock exam questions you missed, until you get them right twice in a row."
+    ? " Marked: flashcards, quiz and mock exam questions you missed, until you get them right twice in a row or the page's text changes."
     : "";
   $("map-status").textContent = reply.scope_empty ? "Nothing in that scope."
     : `Headings and slide titles of the ticked sources, as written${

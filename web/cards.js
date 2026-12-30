@@ -6,7 +6,23 @@ const CARD_BATCH = 10;  // cards made before stopping to ask for more
 
 const deck = { cards: [], later: [], used: [], at: 0, turned: false, making: false, run: 0,
   scope: "", scopeText: "", left: null, turn: 0, from: 0, pickedWeak: false, marking: false,
-  day: "", checking: false };
+  day: "", checking: false, focus: null };
+
+// A topic of the mind map to practise: {name, pages: [[source, page]], scope}, or null. It holds
+// only while the sources and filters stay as they were when it was chosen.
+const keptFocus = (focus) =>
+  focus && focus.scope === quizScope() && focus.pages.some(([source]) => inUse(source)) ? focus : null;
+const inFocus = (focus, source, page) =>
+  !focus || focus.pages.some(([s, p]) => s === source && p === page);
+
+// Say which topic is being practised, with the way back to everything ticked.
+function drawFocus(holder, focus, clear) {
+  if (!focus) return holder.replaceChildren();
+  const all = element("button", "", "Use all ticked sources");
+  all.type = "button";
+  all.addEventListener("click", clear);
+  holder.replaceChildren(element("p", "muted", `Only the pages of “${focus.name}”.`), all);
+}
 
 let drawnSource = null;  // the card whose source is drawn
 
@@ -17,7 +33,8 @@ function cardsStatus(text, running = false) {
 
 function drawCards() {
   const card = deck.cards[deck.at];
-  $("cards-scope").textContent = deck.scope
+  drawFocus($("cards-focus"), deck.focus, () => practiseCards(null));
+  $("cards-scope").textContent = deck.scope && (deck.scopeText || !deck.focus)
     ? `Scope: ${deck.scopeText || "all ticked sources"}` : "";
   $("card").hidden = $("card-count").hidden = !card;
   $("card-source").hidden = !card || !deck.turned;
@@ -104,8 +121,11 @@ async function markCard(right) {
 
 // The cards kept from before, for what is chosen now: those due open the deck, and need no model.
 async function savedCards() {
-  return api("/api/weak-cards", { method: "POST", body: JSON.stringify({
+  const { focus } = deck;
+  const { cards, later } = await api("/api/weak-cards", { method: "POST", body: JSON.stringify({
     sources: tickedSources(), scope: currentScope(), subject: subjectId || null }) });
+  const wanted = ({ source, page }) => inFocus(focus, source, page);
+  return { cards: cards.filter(wanted), later: later.filter(wanted) };
 }
 
 const cardKey = (card) => JSON.stringify([card.source, card.page, card.question]);
@@ -167,6 +187,9 @@ async function makeCards(again = false) {
   if (deck.making) return;
   const run = ++deck.run;
   const scope = quizScope();
+  deck.focus = keptFocus(deck.focus);
+  const { focus } = deck;
+  const unused = ([source, page]) => !deck.used.some(([s, p]) => s === source && p === page);
   const fresh = deck.scope !== scope;
   if (fresh) Object.assign(deck, { cards: [], later: [], used: [], at: 0, turned: false, left: null,
     turn: 0, from: 0, pickedWeak: false, day: today() });
@@ -195,8 +218,11 @@ async function makeCards(again = false) {
     while (deck.cards.length < goal) {
       const mark = textChanges.length;
       const have = [...deck.cards, ...deck.later];
-      const reply = await api("/api/card", { method: "POST", body: JSON.stringify({
-        sources: tickedSources(), asked: deck.used, scope: currentScope(), subject: subjectId || null,
+      // For a topic, its pages are asked for one by one; otherwise the server picks the page.
+      const wanted = focus?.pages.find((page) => inUse(page[0]) && unused(page));
+      const reply = focus && !wanted ? {} : await api("/api/card", { method: "POST", body: JSON.stringify({
+        sources: tickedSources(), asked: deck.used, page: wanted, scope: currentScope(),
+        subject: subjectId || null,
         have: have.map((card) => [card.source, card.page, card.question, card.answer]) }) });
       if (run !== deck.run) return;
       if (scope !== quizScope()) return checkCards();
@@ -208,14 +234,13 @@ async function makeCards(again = false) {
       }
       // Its page was corrected, or its file left the subject, while it was being written.
       if (reply.page && (changedSince(mark, ...reply.page) || !inUse(reply.page[0]))) continue;
-      deck.left = reply.left;
-      if (reply.page) {
-        deck.used.push(reply.page);
-        tried += 1;
-      }
+      const done = wanted ?? reply.page;
+      if (done) deck.used.push(done);
+      if (reply.page) tried += 1;
+      deck.left = focus ? focus.pages.filter((page) => inUse(page[0]) && unused(page)).length : reply.left;
       if (reply.card && ![...deck.cards, ...deck.later].some((card) => cardKey(card) === cardKey(reply.card)))
         deck.cards.push(reply.card);
-      if (!reply.left) {
+      if (!deck.left) {
         if (!again) break;
         again = false;  // once over in one go
         const carded = new Set([...deck.cards, ...deck.later].map((c) => JSON.stringify([c.source, c.page])));
@@ -224,14 +249,15 @@ async function makeCards(again = false) {
         if (deck.used.length === before) break;
         continue;
       }
-      cardsStatus(`Making cards: ${tried} ${tried === 1 ? "page" : "pages"} tried, ${reply.left} to go.`, true);
+      cardsStatus(`Making cards: ${tried} ${tried === 1 ? "page" : "pages"} tried, ${deck.left} to go.`, true);
       drawCards();
     }
     const next = Math.min(...deck.later.map((card) => card.days));
     const none = deck.left !== 0 ? "" : deck.later.length
       ? `No card is due today. The next one is due ${inDays(next)}.`
-      : "No card could be checked against this scope.";
-    stopCards(!deck.cards.length ? none : deck.left === 0 ? "Every page in this scope has been tried." : "");
+      : `No card could be checked against ${focus ? "these pages" : "this scope"}.`;
+    stopCards(!deck.cards.length ? none
+      : deck.left === 0 ? `Every page ${focus ? "of this topic" : "in this scope"} has been tried.` : "");
   } catch (error) {
     if (run !== deck.run) return;
     for (const node of [...$("cards-notices").children]) {
@@ -248,7 +274,8 @@ function checkCards() {
     if (!deck.making) deck.left = null;  // a source may have been added: more can be asked for
     return drawCards();
   }
-  Object.assign(deck, { cards: [], later: [], used: [], at: 0, turned: false, left: null, scope: "" });
+  Object.assign(deck, { cards: [], later: [], used: [], at: 0, turned: false, left: null, scope: "",
+    focus: keptFocus(deck.focus) });
   if (panelMode === "cards") clearPage();
   $("cards-notices").replaceChildren();
   stopCards("The sources or filters changed, so the cards were put away.");
@@ -294,6 +321,15 @@ function openCards() {
     drawCards();
     checkDay();
   }
+}
+
+// Flashcards on a topic of the mind map, or, with null, on everything ticked again.
+function practiseCards(focus) {
+  Object.assign(deck, { focus, scope: "", making: false, run: deck.run + 1, cards: [], later: [],
+    used: [], at: 0, turned: false, left: null });
+  clearPage();
+  openPanel("cards", true);
+  makeCards();
 }
 
 $("card").addEventListener("click", () => {

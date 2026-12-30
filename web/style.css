@@ -412,6 +412,12 @@ mark.unbacked {
 .map-node .map-toggle { flex: none; min-width: 1.5rem; padding: 0.2rem 0.3rem; }
 .map-node .map-weak { border-color: var(--warn); }
 .map-node .map-page.map-weak { color: var(--warn); font-weight: 600; }
+.map-practise { order: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; width: 100%; font-size: 0.75rem; color: var(--muted); }
+.focus { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.focus p { margin: 0; }
+.focus button { font-size: 0.8125rem; padding: 0.2rem 0.6rem; }
+.focus:not(:empty) { margin-block-end: 0.75rem; }
+.focus[hidden] { display: none; }
 .map-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; width: 100%; font-size: 0.75rem; color: var(--muted); }
 .map-node .map-page { font-size: 0.75rem; padding: 0.05rem 0.4rem; }
 #dates-list summary { cursor: pointer; font-weight: 600; margin-block: 0.75rem 0.25rem; }

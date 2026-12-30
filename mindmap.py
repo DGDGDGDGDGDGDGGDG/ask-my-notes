@@ -3,8 +3,8 @@
 No model is used and nothing is reworded, so the map cannot name a topic the notes lack. A page
 with no title of its own is listed by number. Captions have no headings.
 
-Where the student has missed flashcards (a mock exam's missed questions are saved as cards), the
-node holding the page says how many, so that they can see what to revise.
+Where the student has missed flashcards (missed quiz and mock exam questions are saved as cards),
+the node holding the page says how many, so that they can see what to revise and practise it.
 """
 import re
 from collections import Counter
@@ -46,10 +46,12 @@ def _topics(pages, titles, heading=None):
 
 
 def _count(node, pages, missed):
-    """Note on a node how many missed cards these pages of its file hold, where they hold any."""
+    """Note on a node how many missed cards these pages of its file hold, where they hold any,
+    and then the pages, so that they can be practised."""
     held = sum(missed.get(page, 0) for page in pages)
     if held:
         node["missed"] = held
+        node["pages"] = sorted(pages)
 
 
 def build(passages, files, missed=()):
@@ -66,7 +68,7 @@ def build(passages, files, missed=()):
                   "sections": [], "topics": [], "untitled": []}
         made.append(branch)
         here = {page: cards[source, page] for page in held if cards[source, page]}
-        _count(branch, here, here)
+        _count(branch, held, here)
         if here:
             branch["missed_pages"] = here
         if branch["transcript"]:
