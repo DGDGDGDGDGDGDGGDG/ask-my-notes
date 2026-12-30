@@ -1,0 +1,156 @@
+// Mind map: the ticked files, their sections and page titles as a tree in the right panel. No
+// model is used. A topic opens its page below the map.
+const mindMap = { run: 0, shown: "", open: new Map() };
+const MAP_SMALL = 30;  // a map with no more topics than this starts fully open
+
+function mapButton(text, title, act, className = "map-name") {
+  const button = element("button", className, text);
+  button.type = "button";
+  if (title) button.title = title;
+  button.addEventListener("click", () => act(button));
+  return button;
+}
+
+async function openMapPage(source, page, button) {
+  try {
+    const context = await contextOf(source, page);
+    showPage(context, button, "map");
+    $("page-view").scrollIntoView({ block: "nearest" });
+  } catch (error) {
+    $("map-status").textContent = error.message;
+  }
+}
+
+function mapPage(source, page, text, title, className) {
+  const button = mapButton(text, title, (pressed) => openMapPage(source, page, pressed), className);
+  button.setAttribute("aria-pressed", "false");
+  return button;
+}
+
+// One node and, where it has any, the nodes under it. key: what its open state is kept by.
+function mapBranch(key, head, children, startsOpen) {
+  const item = element("li");
+  const node = element("div", "map-node");
+  node.append(...head);
+  item.append(node);
+  if (!children.length) return item;
+  const list = element("ul");
+  list.append(...children);
+  const name = head[0].textContent;
+  const toggle = mapButton("", "", () => set(list.hidden), "map-toggle");
+  const set = (open) => {
+    list.hidden = !open;
+    toggle.textContent = open ? "‹" : "›";
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", `${open ? "Close" : "Open"} ${name}`);
+    mindMap.open.set(key, open);
+  };
+  set(mindMap.open.get(key) ?? startsOpen);
+  node.append(toggle);
+  item.append(list);
+  return item;
+}
+
+function mapTopic(source, { name, pages }) {
+  const head = [mapPage(source, pages[0], name, `Page ${pages[0]}`, "map-name")];
+  // The other pages under the same title.
+  const where = element("span", "map-pages");
+  where.append("p. ", pages.length === 1 ? String(pages[0]) : "");
+  if (pages.length > 1) where.append(...pages.map((page) =>
+    mapPage(source, page, String(page), `${name}, page ${page}`, "map-page")));
+  head.push(where);
+  return mapBranch("", head, []);
+}
+
+function mapUntitled(source, pages) {
+  if (!pages.length) return [];
+  const label = element("span", "muted", pages.length === 1 ? "1 page with no title"
+    : `${pages.length} pages with no title`);
+  const where = element("span", "map-pages");
+  where.append(...pages.map((page) => mapPage(source, page, String(page), `Page ${page}`, "map-page")));
+  const item = mapBranch("", [label, where], []);
+  item.classList.add("map-untitled");
+  return [item];
+}
+
+function mapFile(file, small, only) {
+  const { source } = file;
+  const sections = file.sections.map((section) => [section.page, mapBranch(
+    JSON.stringify([source, section.name, section.page]),
+    [mapPage(source, section.page, section.name, `Page ${section.page}`, "map-name map-section")],
+    [...section.topics.map((found) => mapTopic(source, found)), ...mapUntitled(source, section.untitled)],
+    small)]);
+  // Sections and the topics in none of them, in the order of the pages.
+  const children = [...sections, ...file.topics.map((found) => [found.pages[0], mapTopic(source, found)])]
+    .sort(([one], [other]) => one - other).map(([, node]) => node);
+  if (children.length) children.push(...mapUntitled(source, file.untitled));
+  const name = mapButton(shortName(source), source, () => openSource(source), "map-name map-file");
+  if (!children.length) name.append(element("span", "muted", file.transcript
+    ? "A transcript has no headings" : "No headings or slide titles found"));
+  return mapBranch(JSON.stringify([source]), [name], children, small || only);
+}
+
+function drawMap(reply) {
+  const files = reply.files ?? [];
+  const topics = files.reduce((sum, file) => sum + file.topics.length
+    + file.sections.reduce((more, section) => more + section.topics.length + 1, 0), 0);
+  const tree = element("ul", "map-tree");
+  tree.append(...files.map((file) => mapFile(file, topics <= MAP_SMALL, files.length === 1)));
+  $("map-tree").replaceChildren(tree);
+  $("map-notices").replaceChildren(...notices(reply));
+  $("map-status").textContent = reply.scope_empty ? "Nothing in that scope."
+    : `Headings and slide titles of the ticked sources, as written${
+      reply.scope_text ? `. Scope: ${reply.scope_text}` : ""}.`;
+}
+
+// Ask again, and draw only if something changed, so that the place and the keyboard focus stay.
+async function showMap() {
+  const run = ++mindMap.run;
+  try {
+    const reply = await api("/api/mind-map", { method: "POST", body: JSON.stringify({
+      sources: tickedSources(), scope: currentScope(), subject: subjectId || null }) });
+    if (run !== mindMap.run) return;
+    const shown = JSON.stringify(reply);
+    if (shown !== mindMap.shown) drawMap(reply);
+    mindMap.shown = shown;
+  } catch (error) {
+    if (run !== mindMap.run) return;
+    mindMap.shown = "";
+    $("map-tree").replaceChildren();
+    $("map-notices").replaceChildren();
+    $("map-status").textContent = error.message;
+  }
+}
+
+// The ticks, filters or sources changed.
+function checkMap() {
+  if (panelMode === "map") showMap();
+}
+
+// Arrow keys, as in any tree: up and down between names, right to open or go in, left to close
+// or go out.
+$("map-tree").addEventListener("keydown", (event) => {
+  const here = event.target.closest("li");
+  if (!here || event.altKey || event.ctrlKey || event.metaKey) return;
+  const first = (item) => item?.querySelector(":scope > .map-node button");
+  const toggle = here.querySelector(":scope > .map-node .map-toggle");
+  const closed = toggle?.getAttribute("aria-expanded") === "false";
+  let to;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const names = [...$("map-tree").querySelectorAll("li")].map(first).filter((b) => b?.offsetParent);
+    to = names[names.indexOf(first(here)) + (event.key === "ArrowDown" ? 1 : -1)];
+  } else if (event.key === "ArrowRight") {
+    if (closed) toggle.click();
+    else to = first(here.querySelector(":scope > ul > li"));
+  } else if (event.key === "ArrowLeft") {
+    if (toggle && !closed) toggle.click();
+    else to = first(here.parentElement.closest("li"));
+  } else return;
+  event.preventDefault();
+  to?.focus();
+});
+
+$("map-button").addEventListener("click", () => {
+  showStudio(false);
+  openList("map", showMap);
+});

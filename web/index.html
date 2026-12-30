@@ -25,6 +25,7 @@
   <script src="/practice.js" defer></script>
   <script src="/cards.js" defer></script>
   <script src="/guide.js" defer></script>
+  <script src="/map.js" defer></script>
   <script src="/sheet.js" defer></script>
   <script src="/notebook.js" defer></script>
   <script src="/reports.js" defer></script>
@@ -65,6 +66,7 @@
           <button id="mock-button" type="button" aria-current="false" title="A timed set of questions across the ticked notes, then your weakest topics"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 3h5M18 7l1.5-1.5"/></svg>Mock exam</button>
           <button id="cards-button" type="button" aria-current="false" title="Cards made from the ticked notes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="13" height="11" rx="2"/><path d="M7.5 5h11a2 2 0 0 1 2 2v9"/></svg>Flashcards</button>
           <button id="guide-button" type="button" aria-current="false" title="Checked lines from the ticked notes, by section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.5 4.5 4 5v13c3.5-.5 6 0 8 1.5 2-1.5 4.5-2 8-1.5V5c-3.5-.5-6 0-8 1.5zM12 6.5v13"/></svg>Study guide</button>
+          <button id="map-button" type="button" aria-current="false" title="Headings and slide titles of the ticked sources"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 12h10M7 12c6 0 4-7 10-7M7 12c6 0 4 7 10 7"/></svg>Mind map</button>
           <button id="sheet-button" type="button" title="Definitions, formulas and lists to print on A4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3h13v18h-13zM12 3v18M8 7h1.5M8 11h1.5M8 15h1.5M14.5 7H16M14.5 11H16"/></svg>Cheat sheet</button>
           <hr>
           <button id="dates-button" type="button" aria-current="false" title="Deadlines, quizzes and exams written in your sources"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>Important dates</button>
@@ -313,6 +315,11 @@
         <div id="quiz-view" class="answer quiz" hidden></div>
         <button id="quiz-next" type="button" hidden>Next question</button>
         <div id="mock-view" class="quiz" hidden></div>
+        <div id="map-view" hidden>
+          <p id="map-status" class="muted" role="status"></p>
+          <div id="map-notices"></div>
+          <div id="map-tree" role="group" aria-label="Mind map"></div>
+        </div>
         <div id="page-view" hidden>
           <div id="page-turn" class="pages" hidden>
             <button id="page-before" type="button">‹ Previous</button>

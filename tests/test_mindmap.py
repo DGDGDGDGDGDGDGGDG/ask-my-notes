@@ -1,0 +1,59 @@
+"""Mind map, on made-up notes. No model is called."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import mindmap  # noqa: E402
+
+
+def passage(page, title, source="rivers.pptx"):
+    return {"source": source, "page": page, "title": title, "text": "made up"}
+
+
+def files(*sections, source="rivers.pptx"):
+    found = [{"id": name, "name": name, "first_page": first, "last_page": last}
+             for name, first, last in sections]
+    return {source: {"pages": 20, "sections": {"method": "none", "sections": found}}}
+
+
+class MindMap(unittest.TestCase):
+    def test_titles_carried_over_share_a_topic(self):
+        titles = ["Deltas", "Deltas (cont'd)", "Meanders (1/2)", "Meanders (2/2)", "DELTAS - continued"]
+        (branch,) = mindmap.build([passage(n, t) for n, t in enumerate(titles, 1)], files())
+        self.assertEqual([{"name": "Deltas", "pages": [1, 2, 5]}, {"name": "Meanders", "pages": [3, 4]}],
+                         branch["topics"])
+
+    def test_a_number_that_is_part_of_the_name_is_kept(self):
+        for title in ("Floods of (1931)", "Stage 2", "To be continued"):
+            self.assertEqual(title, mindmap.topic(title))
+
+    def test_pages_with_no_title_are_listed_once_each(self):
+        notes = [passage(1, None), passage(1, None), passage(2, "7"), passage(3, "Silt")]
+        (branch,) = mindmap.build(notes, files())
+        self.assertEqual([1, 2], branch["untitled"])
+        self.assertEqual([{"name": "Silt", "pages": [3]}], branch["topics"])
+
+    def test_sections_hold_their_own_pages(self):
+        notes = [passage(1, "Welcome"), passage(2, "Erosion"), passage(3, "Banks"), passage(4, "Deposits")]
+        (branch,) = mindmap.build(notes, files(("Erosion", 2, 3), ("Deposition", 4, 9), ("Unused", 10, 12)))
+        self.assertEqual(["Welcome"], [t["name"] for t in branch["topics"]])
+        first, second = branch["sections"]
+        # The page titled as its section is opens from the section itself.
+        self.assertEqual(("Erosion", 2, ["Banks"]),
+                         (first["name"], first["page"], [t["name"] for t in first["topics"]]))
+        self.assertEqual(["Deposits"], [t["name"] for t in second["topics"]])
+
+    def test_a_transcript_has_no_topics(self):
+        (branch,) = mindmap.build([passage(1, None, "talk.vtt")], files(source="talk.vtt"))
+        self.assertTrue(branch["transcript"])
+        self.assertEqual(([], [], []), (branch["sections"], branch["topics"], branch["untitled"]))
+
+    def test_each_file_has_its_own_branch(self):
+        notes = [passage(1, "Silt"), passage(1, "Silt", "lakes.pdf")]
+        both = {**files(), **files(source="lakes.pdf")}
+        self.assertEqual(["rivers.pptx", "lakes.pdf"], [b["source"] for b in mindmap.build(notes, both)])
+
+
+if __name__ == "__main__":
+    unittest.main()

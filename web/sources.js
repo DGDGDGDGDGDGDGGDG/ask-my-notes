@@ -349,6 +349,7 @@ function showInUse() {
   checkMock();
   checkCards();
   checkGuide();
+  checkMap();
 }
 
 $("all-sources").addEventListener("change", (event) => {
