@@ -52,6 +52,7 @@ const REASONS = {
   carried: "It uses a word from an earlier answer that the passage checked does not hold.",
   not: "The closest lines in the passage checked and this answer do not agree on “not”.",
   pairing: "The passage checked does not put that number with that word.",
+  no_length: "You asked how long, and the answer gives only a date or a time.",
   priority: "It names a priority, such as Should or Could, that the page checked does not.",
   premise: "It only repeats the question, and the passage checked does not hold everything that was asked.",
   picture: "A marked number was only read from a picture, so it may be a guess. Check the page.",
