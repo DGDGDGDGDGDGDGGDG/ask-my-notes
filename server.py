@@ -785,14 +785,30 @@ def cheat_sheet(sources, scope=None, subject=None):
                                              if transcript.is_transcript(p["source"])})}, warnings)
 
 
+def missed_cards(sources, passages):
+    """The (source, page) of each card of the chosen pages that the student missed and has not
+    since got right twice in a row. A card whose page has changed is left out."""
+    added = notes()
+    # The whole of each file: a card is matched to all of its page's text, whatever is filtered.
+    held = [p for name in sources if name in added for p in added[name][1]]
+    due, _ = practice.listed(held, {(p["source"], p["page"]) for p in passages})
+    return [(card["source"], card["page"]) for card in due if "weak" in card]
+
+
 def mind_map(sources, scope=None, subject=None):
-    """The headings and page titles of the chosen pages, as a tree. No model is used, so it
+    """The headings and page titles of the chosen pages, as a tree, with the cards missed on
+    them. No model is used, so it
     does not wait for busy and works with the model switched off."""
     with corrections.lock:
         passages, files, scope_text, warnings = study_passages(sources, scope, subject)
         if passages is None:
             return noted({"scope_empty": True, "scope_text": scope_text}, warnings)
-        return noted({"files": mindmap.build(passages, files), "scope_text": scope_text}, warnings)
+        try:
+            missed = missed_cards(in_subject(sources, subject), passages)
+        except ValueError as error:  # the saved cards are damaged: the map is still of use
+            missed, warnings = [], [*(warnings or []), str(error)]
+        return noted({"files": mindmap.build(passages, files, missed), "scope_text": scope_text},
+                     warnings)
 
 
 def study_guide(sources, done, scope=None, subject=None):

@@ -2,8 +2,12 @@
 
 No model is used and nothing is reworded, so the map cannot name a topic the notes lack. A page
 with no title of its own is listed by number. Captions have no headings.
+
+Where the student has missed flashcards (a mock exam's missed questions are saved as cards), the
+node holding the page says how many, so that they can see what to revise.
 """
 import re
+from collections import Counter
 
 import transcript
 from sections import section_of
@@ -41,8 +45,17 @@ def _topics(pages, titles, heading=None):
     return list(found.values()), untitled
 
 
-def build(passages, files):
-    """One branch for each file of the passages. files is scope.catalog()."""
+def _count(node, pages, missed):
+    """Note on a node how many missed cards these pages of its file hold, where they hold any."""
+    held = sum(missed.get(page, 0) for page in pages)
+    if held:
+        node["missed"] = held
+
+
+def build(passages, files, missed=()):
+    """One branch for each file of the passages. files is scope.catalog(). missed is the
+    (source, page) of each card the student has missed."""
+    cards = Counter(missed)
     titles = {}  # {file: {page: title}}
     for passage in passages:
         pages = titles.setdefault(passage["source"], {})
@@ -52,6 +65,10 @@ def build(passages, files):
         branch = {"source": source, "transcript": transcript.is_transcript(source),
                   "sections": [], "topics": [], "untitled": []}
         made.append(branch)
+        here = {page: cards[source, page] for page in held if cards[source, page]}
+        _count(branch, here, here)
+        if here:
+            branch["missed_pages"] = here
         if branch["transcript"]:
             continue
         found = files[source]["sections"]
@@ -63,7 +80,12 @@ def build(passages, files):
             if not pages:
                 continue
             topics, untitled = _topics(pages, held, section["name"])
-            branch["sections"].append({"name": section["name"], "page": pages[0],
-                                       "topics": topics, "untitled": untitled})
+            made_section = {"name": section["name"], "page": pages[0],
+                            "topics": topics, "untitled": untitled}
+            # All its pages, the one it opens from included, so a closed section still shows them.
+            _count(made_section, pages, here)
+            branch["sections"].append(made_section)
         branch["topics"], branch["untitled"] = _topics(placed.get(None, []), held)
+        for found_topic in branch["topics"] + [t for s in branch["sections"] for t in s["topics"]]:
+            _count(found_topic, found_topic["pages"], here)
     return made
