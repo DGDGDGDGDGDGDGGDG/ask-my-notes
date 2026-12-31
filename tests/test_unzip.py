@@ -18,9 +18,9 @@ import watch  # noqa: E402
 CAPTIONS = "1\n00:00:01,000 --> 00:00:04,000\nA queue serves the first item first.\n"
 
 
-def zipped(files):
+def zipped(files, compression=zipfile.ZIP_STORED):
     data = io.BytesIO()
-    with zipfile.ZipFile(data, "w") as archive:
+    with zipfile.ZipFile(data, "w", compression) as archive:
         for name, content in files:
             archive.writestr(name, content)
     return data.getvalue()
@@ -84,6 +84,7 @@ class Zips(unittest.TestCase):
         data[data.index(b"PK\x01\x02") + 8] |= 1  # the first entry's encrypted flag
         self.assertEqual(self.send(bytes(data))["files"], ["open.srt"])
         broken = zipped([("a.srt", CAPTIONS)]).replace(b"A queue", b"A stack")  # fails its check sum
+        unzip.clear()
         for bad in (b"not a zip", broken, zipped([("marks.xlsx", "x")])):
             with self.assertRaises(ValueError):
                 self.send(bad)
@@ -99,6 +100,45 @@ class Zips(unittest.TestCase):
         self.assertTrue((self.folder / "course.zip").exists())
         with self.assertRaises(ValueError):
             server.open_zip("program.zip")
+
+    def test_a_locked_zip_is_offered_once_it_can_be_read(self):
+        (self.folder / "course.zip").write_bytes(zipped([("lecture.srt", CAPTIONS)]))
+        with mock.patch.object(unzip.zipfile, "ZipFile", side_effect=PermissionError(13, "in use")):
+            self.assertEqual(server.watched()["files"], [])
+        self.assertEqual([file["name"] for file in server.watched()["files"]], ["course.zip"])
+
+    def test_one_damaged_file_does_not_block_the_rest(self):
+        for compression in (zipfile.ZIP_LZMA, zipfile.ZIP_BZIP2, zipfile.ZIP_DEFLATED):
+            data = bytearray(zipped([("bad.srt", CAPTIONS * 20), ("good.srt", CAPTIONS)], compression))
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                first, second = archive.infolist()
+            start = 30 + len(first.filename) + 12  # past the header, inside the packed words
+            data[start:second.header_offset] = b"\xff" * (second.header_offset - start)
+            reply = self.send(bytes(data))
+            self.assertEqual(reply["files"], ["good.srt"], compression)
+            self.assertEqual(reply["left_out"], [{"name": "bad.srt", "why": "it could not be unpacked"}])
+
+    def test_why_nothing_can_be_added(self):
+        with mock.patch.object(unzip, "MAX_DOCUMENT", 1), self.assertRaises(ValueError) as refused:
+            self.send(zipped([(f"{n}.srt", CAPTIONS) for n in range(6)]))
+        self.assertIn("0.srt (it is too large)", str(refused.exception))
+        self.assertIn("and 2 more", str(refused.exception))
+
+    def test_an_exact_copy_of_a_numbered_file_is_added_once(self):
+        reply = self.send(zipped([("a/n.srt", CAPTIONS), ("b/n.srt", CAPTIONS + "x"),
+                                  ("c/n.srt", CAPTIONS + "x"), ("d/n.srt", CAPTIONS)]))
+        self.assertEqual(reply["files"], ["n.srt", "n (2).srt"])
+
+    def test_a_second_zip_leaves_the_first_one_waiting(self):
+        first = self.send(zipped([("a.srt", CAPTIONS)]))
+        second = self.send(zipped([("b.srt", CAPTIONS + "x")]))
+        with self.assertRaises(ValueError):
+            self.send(b"not a zip")
+        unzip.clear(second["id"])
+        unzip.clear("..")
+        server.add_unzipped(first["id"], "a.srt")
+        with self.assertRaises(ValueError):
+            unzip.find(second["id"], "b.srt")
 
 
 if __name__ == "__main__":

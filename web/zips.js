@@ -27,7 +27,7 @@ async function addZip(name, chosen, open) {
     if (why) failed.push((why.includes(file) ? why : `${file}: ${why}`).replace(/\.$/, ""));
     if (!why && isMedia(file)) jobNames.push(file);  // so that one already finished is noticed
   }
-  await api("/api/zip", { method: "DELETE" }).catch(() => {});
+  await api(`/api/zip?id=${zip.id}`, { method: "DELETE" }).catch(() => {});
   showTranscriptions();
   const added = zip.files.length - failed.length;
   const media = zip.files.some(isMedia) ? " Recordings appear once they are transcribed." : "";

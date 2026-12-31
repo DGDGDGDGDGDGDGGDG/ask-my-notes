@@ -5,6 +5,7 @@ A zip is not trusted: each file is written under a name made here, never under a
 gives, and the number of files and their unpacked size are limited.
 """
 import hashlib
+import lzma
 import re
 import shutil
 import uuid
@@ -23,7 +24,7 @@ MAX_TOTAL = 8 * 1024 * 1024 * 1024  # unpacked
 # Lower case. A zip holding one of these is worth offering from the watched folder. Not .txt:
 # most are not captions.
 OFFERED = (".pdf", ".docx", ".pptx", ".vtt", ".srt")
-UNREADABLE = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError)
+UNREADABLE = (zipfile.BadZipFile, zlib.error, lzma.LZMAError, EOFError, NotImplementedError)
 
 
 def is_zip(name):
@@ -55,21 +56,21 @@ def safe_name(name):
 
 
 def worth_offering(path):
-    """Whether this zip holds a document or caption file. False if it cannot be read."""
+    """Whether this zip holds a document or caption file. False if it is not a sound zip.
+    OSError if the file cannot be read just now, so that it is looked at again."""
     try:
         with zipfile.ZipFile(path) as archive:
             return any(Path(name).suffix.casefold() in OFFERED for name, _ in _inside(archive))
-    except (OSError, ValueError, *UNREADABLE):
+    except (ValueError, *UNREADABLE):
         return False
 
 
 def unpack(path, shown):
     """Take the readable files out of the zip at path, called shown when speaking of it.
     Returns (id, their names, [(name, why it was left out)])."""
-    clear()  # what an earlier zip left, if adding it was cut off
     identity = uuid.uuid4().hex
     folder = _folder() / identity
-    names, left_out, taken, total = [], [], {}, 0
+    names, left_out, taken, seen, total = [], [], set(), set(), 0
     try:
         with zipfile.ZipFile(path) as archive:
             for original, entry in _inside(archive):
@@ -97,34 +98,42 @@ def unpack(path, shown):
                 try:  # zipfile gives no more than file_size, and checks what it gave
                     with archive.open(entry) as source, target.open("wb") as out:
                         shutil.copyfileobj(source, out, 1 << 20)
-                except UNREADABLE:
+                except (OSError, *UNREADABLE) as error:
+                    # Damaged bzip2 is an OSError with no number. A full disk has one.
+                    if isinstance(error, OSError) and error.errno is not None:
+                        raise
                     shutil.rmtree(target.parent)
                     left_out.append((original, "it could not be unpacked"))
                     continue
                 with target.open("rb") as file:
                     digest = hashlib.file_digest(file, "sha256").digest()
                 # Two folders of a zip can hold files of the same name.
-                if taken.get(name.casefold()) == digest:
+                if (name.casefold(), digest) in seen:
                     shutil.rmtree(target.parent)  # the same file twice
                     continue
                 number = 1
                 while (new := f"{target.stem} ({number})" if number > 1 else target.stem) \
                         and (new + target.suffix).casefold() in taken:
                     number += 1
+                seen.add((name.casefold(), digest))
                 target = target.rename(target.with_name(new + target.suffix))
-                taken[target.name.casefold()] = digest
+                taken.add(target.name.casefold())
                 total += entry.file_size
                 names.append(target.name)
     except (ValueError, *UNREADABLE):
-        clear()
+        clear(identity)
         raise ValueError(f"Could not open {shown}: it is damaged, or is not really a zip.") from None
     except OSError as error:
-        clear()
+        clear(identity)
         raise ValueError(f"Could not unpack {shown}: {error.strerror or error}.") from None
     if not names:
-        clear()
-        raise ValueError(f"Nothing in {shown} can be added. It may hold PDF, Word (.docx), "
-                         "PowerPoint (.pptx), caption, audio or video files.")
+        clear(identity)
+        why = "; ".join(f"{name} ({reason})" for name, reason in left_out[:4])
+        if len(left_out) > 4:
+            why += f"; and {len(left_out) - 4} more"
+        raise ValueError(f"Nothing in {shown} can be added{': ' + why if why else ''}. "
+                         "The app reads PDF, Word (.docx), PowerPoint (.pptx), caption, "
+                         "audio and video files.")
     return identity, names, left_out
 
 
@@ -137,5 +146,9 @@ def find(identity, name):
     raise ValueError(f"{name} is no longer unpacked. Add the zip again.")
 
 
-def clear():
-    shutil.rmtree(_folder(), ignore_errors=True)
+def clear(identity=None):
+    """Delete what one zip left waiting, or with no identity what every zip left."""
+    if identity is None:
+        shutil.rmtree(_folder(), ignore_errors=True)
+    elif re.fullmatch(r"[0-9a-f]{32}", identity):
+        shutil.rmtree(_folder() / identity, ignore_errors=True)
