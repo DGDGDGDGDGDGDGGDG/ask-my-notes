@@ -119,7 +119,7 @@ h3 { font-size: 0.875rem; margin: 0.25rem 0; }
 #watch-files strong { flex-basis: 100%; overflow-wrap: anywhere; font-size: 0.875rem; }
 #watch-where { overflow-wrap: anywhere; }
 #watch-form input { display: block; width: 100%; box-sizing: border-box; }
-#link-add, #record { width: 100%; margin-top: 0.5rem; }
+.add-more #link-add, .add-more #record { margin: 0; }
 #download p { overflow-wrap: anywhere; font-size: 0.875rem; }
 #download progress { width: 100%; }
 #link-dialog form { display: block; }
@@ -600,3 +600,15 @@ button.play { padding: 0 0.6rem; }
 .plan-topic > strong, .plan-topic > .muted { width: 100%; overflow-wrap: anywhere; }
 .plan-practise { display: flex; gap: 0.25rem; }
 .plan-topic button { font-size: 0.8125rem; padding: 0.2rem 0.6rem; }
+.menu-head { margin: 0.2rem 0.6rem 0; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+#studio-menu { max-height: calc(100vh - 5rem); overflow-y: auto; }
+#studio-menu button { min-height: 2.35rem; }
+.answer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
+.answer-actions > * { margin: 0; }
+.answer-actions .report:has(form:not([hidden])), .answer-actions .report:has(p:not(:empty)) { flex-basis: 100%; }
+.answer-actions button { font-size: 0.8125rem; padding: 0.2rem 0.6rem; margin: 0; }
+.searched, .misses { margin-top: 0.4rem; font-size: 0.875rem; color: var(--muted); }
+.searched summary, .misses summary { cursor: pointer; }
+.add-more { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
+.add-more > button { flex: 1; margin: 0; }
+.answer-actions .report p:empty { display: none; }

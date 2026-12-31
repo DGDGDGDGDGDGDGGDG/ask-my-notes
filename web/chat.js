@@ -159,11 +159,12 @@ function showReply(holder, reply, question, showCited = true) {
     pages.append(button);
   }
   if (cited && reply.quote) answer.append(citation(1, cited[0]));
+  const actions = element("div", "answer-actions");
   if (reply.status !== "not found") {
     const start = reply.passages.find((p) => p.source === reply.source && p.page === reply.page)?.start;
     const cites = reply.page ? [{ source: reply.source, page: reply.page, quote: reply.quote, start,
       corrected: reply.corrected === "cited" }] : [];
-    holder.append(saveToNote({ title, text: reply.text, label: reply.status, cites,
+    actions.append(saveToNote({ title, text: reply.text, label: reply.status, cites,
       corrected: reply.corrected, transcript: reply.transcript }));
   }
   // A Not verified answer cites no page, so a report of it keeps the pages searched.
@@ -177,11 +178,14 @@ function showReply(holder, reply, question, showCited = true) {
   }
   const report = { question: title, answer: reply.text, label: reply.status,
     cites: [...reported.values()], reasons: reply.unbacked?.reasons ?? [] };
-  holder.append(reportWrong(report));
-  if (reply.trace) holder.append(whyButton(reply.trace));
+  actions.append(reportWrong(report));
+  if (reply.trace) actions.append(whyButton(reply.trace));
+  holder.append(actions);
   const heard = reply.passages.some((passage) => isTranscript(passage.source));
-  holder.append(element("p", "muted", heard ? "Passages searched" : "Pages searched"), pages);
-  if (reply.passages.length > 1) holder.append(rankedPassages(holder, reply, question, report));
+  const searched = element("details", "searched");
+  searched.append(element("summary", "", heard ? "Passages searched" : "Pages searched"), pages);
+  if (reply.passages.length > 1) searched.append(rankedPassages(holder, reply, question, report));
+  holder.append(searched);
   if (cited && showCited) showPage(...cited);
 }
 
