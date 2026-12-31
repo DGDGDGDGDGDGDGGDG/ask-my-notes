@@ -1916,7 +1916,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, list_notes())
             if url.path == "/api/zip":
                 if method == "DELETE":
-                    unzip.clear()
+                    unzip.clear(query["id"])  # another tab's zip is left alone
                     return self.send(200, {})
                 if method != "POST":
                     return self.send(404, {"error": "Not found"})
