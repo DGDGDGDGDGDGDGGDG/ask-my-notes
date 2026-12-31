@@ -248,6 +248,16 @@ Every written note is marked "AI-written" in the PDF, the web page and on
 paper, each note names its page, and can be removed. "Same words on" links are found by the code, not the model.
 Writing needs the model switched on; making and reading the file does not.
 
+## Adding a zip
+
+**+ Add sources** also takes a zip, such as several course files downloaded at once from your
+course site. The app unpacks it and adds each PDF, Word, PowerPoint, caption, audio and video
+file in it, one at a time, then says which were not added and why. Other kinds of file, zips
+inside the zip and files with a password are left out. Folders in the zip are ignored; two
+different files of one name are numbered. At most 200 files are taken from one zip, each PDF or
+Office file up to 100 MB. Closing the app stops it; adding the zip again adds the rest (a
+recording already added is listed as not added).
+
 ## Lecture captions, audio and video
 
 A caption file (`.vtt`, `.srt`, or a `.txt` laid out as `.srt`, which is what some lecture sites' caption
@@ -261,10 +271,11 @@ a long lecture is not detected.
 A page range leaves transcripts out, as they have no pages.
 
 The app also watches one folder, your Downloads folder unless you change it, and lists caption
-files there that you have not added. Nothing is added until you press **Add**, after choosing
-the subject; **Ignore** stops a file being listed until it changes. It looks only at `.vtt`,
-`.srt` and `.txt` files directly in that folder, and at the start of each to see whether it
-holds captions. An added file is copied into the app's `data` folder and the original stays
+files and zips there that you have not added. Nothing is added until you press **Add**, after
+choosing the subject; **Ignore** stops a file being listed until it changes. It looks only at
+`.vtt`, `.srt`, `.txt` and `.zip` files directly in that folder: at the start of a caption file
+to see whether it holds captions, and at the names inside a zip to see whether it holds a PDF,
+Word, PowerPoint, `.vtt` or `.srt` file. An added file is copied into the app's `data` folder and the original stays
 where it was. **Change folder** takes a full path; leave it empty to stop watching. This has not
 been tried on Windows, including a Downloads folder that has been moved (to OneDrive, say),
 where you would need to set the path yourself.
