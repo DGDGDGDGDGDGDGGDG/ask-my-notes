@@ -53,7 +53,8 @@
 - `traces.py`: The steps behind each question asked in the app (passages and scores, drafts, the check that refused, the second check, times, errors), kept in data/traces.json, the last 200. Shown by web/why.js.
 - `transcribe.py`: Turns one audio or video file into segments, in a process of its own (jobs.py starts it).
 - `transcript.py`: Caption files (.vtt, .srt, and .txt laid out as .srt) as transcript sources. No model and no converter.
-- `watch.py`: Caption files waiting in one folder (Downloads unless changed), to be offered to the student.
+- `unzip.py`: takes the files the app can read out of a zip, into data/unzipping, under names it makes itself, with limits. `server.open_zip` and `add_unzipped`; `web/zips.js` adds them one at a time.
+- `watch.py`: Caption files and zips waiting in one folder (Downloads unless changed), to be offered to the student.
 - `with_ollama.py`: Run a command while signed in to the shared Ollama server (see ollama_service.py).
 - `web/`: the page's script, style and markup. The scripts are listed in `server.SCRIPTS` and share one set of names.
 - `evaluation/`: scripts that measure search, answers and checks on made-up material.

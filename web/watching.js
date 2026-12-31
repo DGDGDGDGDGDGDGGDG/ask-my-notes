@@ -1,4 +1,4 @@
-// Caption files waiting in the watched folder. One is added only when its Add button is pressed.
+// Caption files and zips waiting in the watched folder. One is added only when its Add button is pressed.
 let watched = { folder: "", files: [], problem: "" };
 let watchShown = "";  // what the list was last drawn from, so a refresh does not disturb it
 const watchPicked = new Map();  // the subject chosen on a file's row
@@ -12,8 +12,8 @@ function drawWatched() {
   // Above the sources while files wait to be added, out of their way below them otherwise.
   if (files.length) $("find").before($("watch"));
   else $("note-list").after($("watch"));
-  $("watch-where").textContent = !folder ? "Not watching a folder for new captions."
-    : files.length ? `New caption files in ${folder}` : `Watching ${folder} for new caption files.`;
+  $("watch-where").textContent = !folder ? "Not watching a folder for new captions or zips."
+    : files.length ? `New files in ${folder}` : `Watching ${folder} for new caption files and zips.`;
   if (problem) $("watch-where").textContent = `Watching ${folder}. ${problem}`;
   $("watch-files").replaceChildren(...files.map(({ name }) => {
     const row = element("li");
@@ -47,8 +47,14 @@ async function showWatched() {
 async function addWatched(name, chosen) {
   if (addingFile) return;
   $("watch").inert = $("file").disabled = true;
-  await addDocument(name, chosen,
-    () => api(`/api/watch?name=${encodeURIComponent(name)}`, { method: "POST" }));
+  const named = encodeURIComponent(name);
+  if (/\.zip$/i.test(name)) {
+    const all = await addZip(name, chosen, () => api(`/api/zip?watched=${named}`, { method: "POST" }));
+    // All of it is in: do not offer it again. Otherwise it stays, to be tried again.
+    if (all) await api(`/api/watch?name=${named}`, { method: "DELETE" }).catch(() => {});
+  } else {
+    await addDocument(name, chosen, () => api(`/api/watch?name=${named}`, { method: "POST" }));
+  }
   await showWatched();
   $("watch").inert = $("file").disabled = false;
 }

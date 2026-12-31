@@ -1,7 +1,9 @@
-"""Caption files waiting in one folder (Downloads unless changed), to be offered to the student.
+"""Caption files and zips waiting in one folder (Downloads unless changed), to be offered to the
+student.
 
-Only files ending .vtt, .srt or .txt directly in that folder are looked at, and of each only
-its start, for a caption time. Nothing is added from here: server.py adds a file when the
+Only files ending .vtt, .srt, .txt or .zip directly in that folder are looked at: of a caption
+file only its start, for a caption time, and of a zip only the names inside it, for a document
+or caption file. Nothing is added from here: server.py adds a file when the
 student asks. The folder and the files turned down are kept in data/watch.json.
 """
 import json
@@ -10,13 +12,14 @@ import threading
 from pathlib import Path
 
 import transcript
+import unzip
 from search import DATA
 
 HEAD_BYTES = 4096  # a caption file has its first time well within this
 LONG_BYTES = 1 << 20
 MAX_TURNED_DOWN = 1000
 _lock = threading.RLock()  # requests run at the same time, and each change rewrites the file
-_looked = {}  # (path, size, time changed) -> whether it starts like a caption file
+_looked = {}  # (path, size, time changed) -> whether it is one to offer
 
 
 def default_folder():
@@ -83,13 +86,14 @@ def _key(path, status):
     return [str(path), status.st_size, status.st_mtime_ns]
 
 
-def captions(where):
-    """(path, status) of each caption file in the folder, newest first. OSError if the folder
+def offered(where):
+    """(path, status) of each file in the folder that could be added, newest first. OSError if the folder
     cannot be listed; a file that cannot be read is passed over."""
     found = []
     with os.scandir(where) as entries:
         for entry in entries:
-            if not transcript.is_captions(entry.name):
+            zipped = unzip.is_zip(entry.name)
+            if not (zipped or transcript.is_captions(entry.name)):
                 continue
             try:
                 if not entry.is_file():
@@ -97,7 +101,9 @@ def captions(where):
                 path = Path(entry.path)
                 status = path.stat()
                 key = tuple(_key(path, status))
-                if key not in _looked:
+                if key not in _looked and zipped:
+                    _looked[key] = unzip.worth_offering(path)
+                elif key not in _looked:
                     with path.open("rb") as file:
                         head = file.read(HEAD_BYTES)
                         found_words = looks_like_captions(head)
@@ -113,12 +119,12 @@ def captions(where):
 
 
 def waiting():
-    """The caption files in the watched folder that have not been turned down."""
+    """The files in the watched folder that have not been turned down."""
     where = folder()
     if where is None:
         return []
     turned_down = _load()["turned_down"]
-    return [(path, status) for path, status in captions(where)
+    return [(path, status) for path, status in offered(where)
             if _key(path, status) not in turned_down]
 
 

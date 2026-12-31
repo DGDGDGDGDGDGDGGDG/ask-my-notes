@@ -56,6 +56,7 @@ import recordings  # noqa: E402
 import transcript  # noqa: E402
 import switch  # noqa: E402
 import traces  # noqa: E402
+import unzip  # noqa: E402
 import watch  # noqa: E402
 import uuid  # noqa: E402
 import answer  # noqa: E402
@@ -81,7 +82,7 @@ MAX_HISTORY = 500  # oldest are dropped beyond this
 SCRIPTS = ("theme", "match", "core", "sources", "subjects", "presets", "copy", "exam", "viewer", "chat", "passages", "find", "quiz", "mock", "anki", "practice", "cards", "guide", "map", "plan", "sheet", "notebook",
            "reports", "why", "dates", "model", "converter",
            "checks",
-           "transcribing", "watching", "linking", "recording", "sound", "studio", "exammode", "start")
+           "transcribing", "zips", "watching", "linking", "recording", "sound", "studio", "exammode", "start")
 FILES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
          **{f"/{name}.js": (f"{name}.js", "text/javascript") for name in SCRIPTS}}
 ICONS = {"/icon.png": "image/png", "/icon.ico": "image/x-icon"}
@@ -1393,6 +1394,53 @@ def add_watched(name):
     add_notes(path.name, path.read_bytes())
 
 
+def open_zip(name, stream=None, length=0):
+    """Unpack a zip that is being sent, or with no stream the watched folder's zip of this
+    name. Returns what to add."""
+    part = None
+    if stream is None:
+        source = watch.find(name)
+        name = source.name
+    else:
+        name = Path(name).name
+    if not unzip.is_zip(name):
+        raise ValueError("That is not a zip file.")
+    with busy:  # add_notes takes folders made while it works to be its own
+        (DATA / "uploads").mkdir(parents=True, exist_ok=True)
+        (DATA / "unzipping").mkdir(exist_ok=True)
+    working = uuid.uuid4().hex
+    arriving.add(working)  # closing now would cut it off
+    try:
+        if stream is not None:
+            source = part = DATA / "uploads" / f"{working}.part"
+            with part.open("wb") as file:
+                left = length
+                while left:
+                    block = stream.read(min(left, 1 << 20))
+                    if not block:
+                        raise ValueError("The file did not arrive in full. Add it again.")
+                    file.write(block)
+                    left -= len(block)
+        identity, names, left_out = unzip.unpack(source, name)
+    finally:
+        if part:
+            part.unlink(missing_ok=True)
+        arriving.discard(working)
+    return {"id": identity, "name": name, "files": names,
+            "left_out": [{"name": inner, "why": why} for inner, why in left_out]}
+
+
+def add_unzipped(identity, name, subject=None):
+    """Add one file of an unpacked zip, as if the student had chosen it."""
+    path = unzip.find(identity, name)
+    if transcript.is_media(path.name):
+        with path.open("rb") as file:
+            add_media(path.name, file, path.stat().st_size, subject)
+    else:
+        add_notes(path.name, path.read_bytes())
+    path.unlink(missing_ok=True)
+
+
 def media_name(name):
     """The name a new audio or video file would have, or ValueError if it cannot be added."""
     if ":" in name:
@@ -1863,6 +1911,23 @@ class Handler(BaseHTTPRequestHandler):
                 if method == "DELETE":
                     delete_sound(query["source"])
                     return self.send(200, list_notes())
+            if url.path == "/api/zip/add" and method == "POST":
+                add_unzipped(query["id"], query["name"], query.get("subject"))
+                return self.send(200, list_notes())
+            if url.path == "/api/zip":
+                if method == "DELETE":
+                    unzip.clear()
+                    return self.send(200, {})
+                if method != "POST":
+                    return self.send(404, {"error": "Not found"})
+                if "watched" in query:
+                    return self.send(200, open_zip(query["watched"]))
+                length = int(self.headers.get("Content-Length", -1))
+                if length < 0:
+                    raise ValueError("The request could not be read.")
+                if length > MAX_MEDIA:
+                    return self.send(413, {"error": "That file is too large."})
+                return self.send(200, open_zip(query["name"], self.rfile, length))
             if method == "POST" and url.path == "/api/media":
                 length = int(self.headers.get("Content-Length", -1))
                 if length < 0:
@@ -2064,6 +2129,7 @@ def main(args):
     for part in (DATA / "uploads").glob("*.part"):  # left by an upload that was cut off
         part.unlink(missing_ok=True)
     fetch.clear()  # and by a download that was cut off
+    unzip.clear()  # and by a zip that was being added
     switch.on = switch.load(SETTINGS)
     switch.keep_alive = KEEP_LOADED
     power.saver = switch.load(SETTINGS, "battery_saver")

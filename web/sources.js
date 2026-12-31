@@ -433,7 +433,12 @@ $("file").addEventListener("change", async (event) => {
   const [file] = event.target.files;
   if (!file) return;
   event.target.disabled = true;
-  if (isMedia(file.name)) {
+  if (/\.zip$/i.test(file.name)) {
+    $("watch").inert = true;
+    await addZip(file.name, subjectId,
+      () => api(`/api/zip?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file }));
+    $("watch").inert = false;
+  } else if (isMedia(file.name)) {
     $("note-status").textContent = `Adding ${file.name}: sending the file`;
     await addMedia(file);
   } else {
@@ -446,12 +451,13 @@ $("file").addEventListener("change", async (event) => {
 
 // Add a file by the request send makes, saying how far it is. It joins the chosen subject,
 // which is taken before anything is awaited, as the student may switch while it is added.
+// Returns why it was not added, or "".
 async function addDocument(name, chosen, send) {
   const status = $("note-status");
   status.textContent = `Adding ${name}: sending the file`;
   addingFile = name;
   const started = Date.now();
-  let finished = false;
+  let finished = false, problem = "";
   // The upload request only answers at the end, so ask separately what step it is on.
   const timer = setInterval(async () => {
     try {
@@ -474,8 +480,9 @@ async function addDocument(name, chosen, send) {
         : added?.pictures_waiting ? `${told} You can ask questions while its pictures are read.` : told;
   } catch (error) {
     finished = true;
-    status.textContent = error.message;
+    status.textContent = problem = error.message;
   }
   clearInterval(timer);
   addingFile = "";
+  return problem;
 }
