@@ -3,8 +3,8 @@
 A study assistant that answers questions from your own lecture notes, shows the page each
 answer came from, and says when your notes do not back it up. Reading, searching, answering and
 transcribing run on your computer: your notes and questions are not sent to any online service.
-The one thing that goes online while you use it is **Add a lecture from a link**, and only when you
-press it (setting up also downloads the programs and models).
+The one thing that goes online while you use it is adding a lecture with **From a link**, and only when
+you press it (setting up also downloads the programs and models).
 
 ![Ask My Notes answering a question, with the cited page beside the chat](docs/screenshot.jpg)
 
@@ -301,7 +301,7 @@ and `.webm` usually do, while `.wma`, `.avi` and some `.mkv` or `.mov` files may
 
 ### Adding a lecture from a link
 
-**Add a lecture from a link** takes a link that starts with https, downloads the sound of that one
+**From a link** takes a link that starts with https, downloads the sound of that one
 lecture with [yt-dlp](https://github.com/yt-dlp/yt-dlp), and transcribes it like any other audio
 file. Use it only for recordings you are allowed to download, and keep them and their transcripts
 to yourself.
@@ -323,7 +323,7 @@ with `python -m pip install -U yt-dlp`.
 
 ### Recording the computer's sound
 
-**Record lecture sound** records what the computer plays, not the microphone, until you press
+**Record sound** records what the computer plays, not the microphone, until you press
 **Stop recording**. Then name it, choose its subject, and transcribe it now or later. Check first
 that you are allowed to record the lecture, and keep recordings and transcripts to yourself.
 
