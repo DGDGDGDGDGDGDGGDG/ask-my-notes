@@ -45,6 +45,10 @@ UNSEEN = re.compile(r"\b(passage|slide|page|above|below|shown|diagram|figure|pic
 # "A use case diagram" is a kind of diagram, not one the student would have to see.
 NAMED_DIAGRAM = re.compile(r"\b(?!(?:the|this|that|these|those|following|same|next|previous|above|below|"
                            r"our|your|their|its|each|which|what|example|sample|final|main|first|second|third|other|last)\b)[a-z]+[ -]diagrams?\b", re.IGNORECASE)
+# "The example use case diagram" or "in the state diagram" is one drawing on the page, though its
+# kind is named.
+ONE_DIAGRAM = re.compile(r"\b(?:example|sample) (?:[\w-]+ ){0,3}diagram\b|"
+                         r"\b(?:in|on|from|by) the (?:[\w-]+ ){1,3}diagram\b|\bdiagram \d", re.IGNORECASE)
 # A card is seen without the notes, so "the second one" or "the two meetings" names nothing.
 ORDINAL = r"(?:first|second|third|fourth|other|last|next|former|latter)"
 UNNAMED = r"(?:approach|kind|meeting|method|option|part|stage|step|thing|type|way)"
@@ -204,8 +208,11 @@ def question_backed(question, text, answer=""):
     """True if the question states nothing the passage does not: only the answer is compared
     with the second answer, so an invented fact in the question would otherwise be shown."""
     asked = word_starts(question)
-    made = WHO_MADE.match(question) and answer and re.search(MADE_BY + re.escape(answer.strip(" .")), text)
-    framing = FRAMING | set(tokens(made and WHO_MADE.match(question)[0] or ""))
+    who = WHO_MADE.match(question)
+    made = who and answer and re.search(MADE_BY + re.escape(answer.strip(" .")), text)
+    # The maker is of what the heading names, not of anything else on the page.
+    made = made and word_starts(question[who.end():]) & word_starts(text.strip().split("\n")[0])
+    framing = FRAMING | set(tokens(who[0] if made else ""))
     said = " ".join(word for word in tokens(plain(question)) if word not in framing)
     new = word_starts(said) - word_starts(text)
     # Chinese, Japanese and Korean come as pairs of characters, which also cross word breaks,
@@ -230,13 +237,16 @@ def points(question, text):
     that the passage names is not such a thing."""
     written = " ".join(text.split()).casefold()
     rest = NAMED_DIAGRAM.sub(lambda m: "" if m[0].casefold() in written else m[0], question)
-    return bool(UNSEEN.search(rest))
+    return bool(UNSEEN.search(rest) or ONE_DIAGRAM.search(question))
 
 
 def echoes(question, answer):
     """True if the answer gives nothing but the question's own words and words that say
     nothing: "What will not be delivered?" "Requirements that will not be delivered"."""
-    return not set(stems(answer)) - set(stems(question)) - set(stems(SAYS_NOTHING))
+    said, asked = set(stems(answer)), set(stems(question))
+    new = said - asked
+    # "Requirements" alone can be a whole answer, but not beside words taken from the question.
+    return not new or bool(said & asked) and not new - set(stems(SAYS_NOTHING))
 
 
 def only_blank(answer):
