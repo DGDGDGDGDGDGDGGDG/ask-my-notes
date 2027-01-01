@@ -144,3 +144,49 @@ class MisleadingCards(unittest.TestCase):
     def test_a_generic_type_is_not_a_template_blank(self):
         self.assertFalse(quiz.only_blank("List<String>"))
         self.assertTrue(quiz.only_blank("Then <ensure some outcomes>"))
+
+
+class RefusedOnRealShapes(unittest.TestCase):
+    ELEMENTS = page("State Diagram", "A state diagram records how a thing changes.\n"
+                    "It is drawn with these parts:\n1. States\n2. Events\n3. Transitions")
+    LETTERS = page("A checklist for stories", "A model by Ann Poe to remember what a good story is.\n"
+                   "I - Independent\nN - Negotiable\nS - Small")
+
+    def test_a_kind_of_diagram_may_be_asked_about(self):
+        self.assertTrue(acceptable("What are the parts of a state diagram?",
+                                   "States, Events, Transitions", self.ELEMENTS))
+        for question in ("What are the parts in the diagram?", "What does this state diagram record?",
+                         "What does the following diagram record?", "What are the parts of a class diagram?"):
+            self.assertFalse(acceptable(question, "States, Events, Transitions", self.ELEMENTS), question)
+
+    def test_stand_for_and_who_made_it(self):
+        self.assertTrue(acceptable("What does the I stand for in the checklist?", "Independent", self.LETTERS))
+        self.assertTrue(acceptable("Who created the model for what a good story is?", "Ann Poe", self.LETTERS))
+
+    def test_who_made_it_needs_the_page_to_name_the_maker(self):
+        self.assertFalse(acceptable("Who created the checklist?", "Independent", self.LETTERS))
+        self.assertFalse(acceptable("When was the model created?", "Ann Poe", self.LETTERS))
+
+    def test_an_answer_repeating_the_question_is_no_card(self):
+        self.assertTrue(quiz.echoes("What does the team agree will not be delivered?",
+                                    "Requirements the team agrees will not be delivered in this release"))
+        self.assertFalse(quiz.echoes("What is a Must Have?", "A need the product cannot launch without"))
+        self.assertFalse(quiz.echoes("What does the first organelle release?",
+                                     "The first organelle releases energy"))
+
+    def test_a_numbered_item_is_not_refused_before_the_second_answer(self):
+        slide = page('The "3 R\'s" of a Recipe Note',
+                     "A model by Ann Poe that sums up a recipe note.\n"
+                     "1. Record: The written name of the dish. A short label.\n"
+                     "2. Routine: The ordered, careful actions that the cook, the helper,\n"
+                     "and guests follow to finish the dish.\n"
+                     "3. Review: The agreement on how to tell that the dish is cooked properly.\n"
+                     "This is the Taste Test.")
+        self.assertTrue(acceptable('What is the definition of "Routine" in the "3 R\'s" of a Recipe Note?',
+                                   "The ordered, careful actions that the cook, the helper, and guests "
+                                   "follow to finish the dish.", slide))
+
+    def test_a_short_template_slide_is_used(self):
+        slide = page("Story template", "As a <type of user>,\nI want <some goal>,\nSo that <some reason>.")
+        self.assertEqual(len(usable([slide])), 1)
+        self.assertNotIn("listed", usable([slide])[0])
