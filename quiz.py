@@ -175,7 +175,12 @@ FRAMING = set("describe describes described description define defines defined d
               "determines determined context compare compares compared quality qualities allocate "
               "allocated characteristic characteristics include includes included including item "
               "items mention mentions mentioned category categories method methods "
-              "stand stands represent represents represented".split())
+              "stand stands represent represents represented "
+              # Stand-ins and ways of sorting, which claim nothing about the subject. Words that
+              # praise, blame or say what something does ("valid", "missing", "helps") are not here.
+              "consider considers considered classified categorised categorized distinguish "
+              "distinguishes distinguishing besides equal feature features element elements aspect "
+              "aspects thing things".split())
 # "A model by Ann Poe" says who made it in no verb, so "Who created it?" has one to add.
 MADE_BY = r"\b(?:model|method|framework|technique|checklist|notation)\s+by\s+"
 WHO_MADE = re.compile(r"\W*who (?:first )?(?:created|developed|proposed|devised|introduced|invented)\b",
@@ -202,6 +207,69 @@ def turned(question, answer, text):
     short = NEGATION.search(answer) and len(answer.split()) < MIN_STATEMENT
     return bool(not answer or short or not PLAIN_ASK.match(question) or reverses(answer, text)
                 or reverses(f"{question} {answer}", text))
+
+
+# "Negotiable & Testable: Is it ...?" or "Card: The written text": a name and what is said of it.
+NAME = r"[A-Z][\w'\u2019-]*(?: [\w'\u2019-]+){0,2}"
+LABEL = re.compile(rf"({NAME}(?: ?(?:&|\band\b) ?{NAME})*) ?(?::|\s[-\u2013\u2014]\s)\s*(.*)")
+SENTENCE_END = re.compile(r"(?<=[.?!;])\s+")
+AND = r"(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*)(?:(?:a|an|the)\s+)?"
+
+
+PAIRED = r"(?:\s+and\s+|\s*&\s*)(?:(?:a|an|the)\s+)?"  # no comma: "In a heap, the root"
+
+
+def entries(text):
+    """(names, what is said) for each labelled line of a page, with the lines it runs on to."""
+    found, running = [], False
+    for line in text.splitlines():
+        line = line.strip()
+        while BULLET.match(line):
+            line = BULLET.sub("", line).strip()
+        label = LABEL.match(line)
+        if label:
+            found.append([re.split(r" ?(?:&|\band\b) ?", label[1]), label[2]])
+            running = True
+        elif running and line and not line.startswith("["):
+            found[-1][1] += " " + line
+        else:
+            running = False
+    return found
+
+
+def half_answered(question, answer, text):
+    """True if the question asks about two things together, as "Negotiable and Testable", and the
+    answer uses nothing the page says of one of them."""
+    def joined(one, other):
+        return any(re.search(rf"\b{re.escape(a)}{AND}{re.escape(b)}\b", question, re.IGNORECASE)
+                   for a, b in ((one, other), (other, one)))
+
+    parts, labelled = [], entries(text)
+    for names, said in labelled:  # one label for both: each of its sentences is part of the answer
+        if any(joined(a, b) for a in names for b in names if a != b):
+            parts.append(SENTENCE_END.split(said))
+    asked = {i: said for i, (names, said) in enumerate(labelled) for name in names
+             for j, (others, _) in enumerate(labelled) for other in others
+             if i != j and joined(name, other)}
+    parts.append(list(asked.values()))
+    statements = [s for line in text.splitlines() for s in SENTENCE_END.split(line)]
+    for pair in re.finditer(rf"\b(\w+)(?={PAIRED}(\w+))", question, re.IGNORECASE):
+        one, other = (set(stems(word)) for word in pair.groups())
+        if not one or not other or one == other:
+            continue
+        held = [(one <= found, other <= found, s) for s in statements for found in [set(stems(s))]]
+        if not any(a and b for a, b, _ in held):  # nothing on the page speaks of both at once
+            own = [" ".join(s for a, _, s in held if a), " ".join(s for _, b, s in held if b)]
+            if all(own):
+                parts.append(own)
+    given = set(stems(answer)) - set(stems(question))
+    for group in parts:
+        words_of = [set(stems(part)) for part in group]
+        for i, mine in enumerate(words_of):
+            own = mine - set(stems(question)) - set().union(*words_of[:i], *words_of[i + 1:])
+            if own and not given & own:
+                return True
+    return False
 
 
 def question_backed(question, text, answer=""):
@@ -240,9 +308,12 @@ def points(question, text):
     return bool(UNSEEN.search(rest) or ONE_DIAGRAM.search(question))
 
 
-def echoes(question, answer):
+def echoes(question, answer, text=""):
     """True if the answer gives nothing but the question's own words and words that say
     nothing: "What will not be delivered?" "Requirements that will not be delivered"."""
+    # A name the page writes in capitals, "TIME", is not given away by "time-based".
+    if re.fullmatch(r"[A-Z]{3,}", answer.strip(" .")) and answer.strip(" .") in text.split():
+        question = re.sub(r"\w+(?:-\w+)+", " ", question)
     said, asked = set(stems(answer)), set(stems(question))
     new = said - asked
     # "Requirements" alone can be a whole answer, but not beside words taken from the question.
@@ -300,9 +371,9 @@ def acceptable(question, answer, passage):
     """Checks that need no model."""
     if len(question) > 300 or len(answer) > 400 or points(question, passage["text"]) or vague(question, answer):
         return False
-    if only_blank(answer):
+    if only_blank(answer) or half_answered(question, answer, passage["text"]):
         return False
-    if echoes(question, answer):  # the question gives the answer away
+    if echoes(question, answer, passage["text"]):  # the question gives the answer away
         return False
     held = passage["text"]
     if passage.get("listed"):  # "What are the four categories?" counts what is there
@@ -327,12 +398,23 @@ def numbers(text, question):
     return found(text) - found(question)
 
 
+def unrestated(text, question):
+    """A reply without the clauses that only say the question's "not" back, "It should never be
+    an actor because ..."."""
+    if not NEGATION.search(question):
+        return text
+    asked = set(stems(question))
+    return " ".join(clause for clause in re.split(r"(?<=[.;!?])\s+|,?\s*\b(?=because\b|since\b)", text)
+                    if not (NEGATION.search(clause) and set(stems(clause)) <= asked))
+
+
 def agrees(answer, question, reply):
     """True if a fresh, backed-up answer to the question says the same as the drafted one."""
     wanted = set(stems(answer)) - set(stems(question))
     return (reply["status"] == "supported"
             and numbers(answer, question) == numbers(reply["text"], question)
-            and bool(NEGATION.search(answer)) == bool(NEGATION.search(reply["text"]))
+            and bool(NEGATION.search(answer))
+            == bool(NEGATION.search(unrestated(reply["text"], question)))
             and len(wanted & set(stems(reply["text"]))) >= SAME_ANSWER * len(wanted))
 
 
