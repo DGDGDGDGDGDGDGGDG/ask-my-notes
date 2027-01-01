@@ -6,6 +6,9 @@ A local model drafts the question, so it is asked only if code can back it up:
 - the question makes sense without seeing the slide;
 - the app's own answering step, searching the notes afresh, reaches the same answer.
 
+A slide that is only a short list has its own, stricter, code checks in place of that last step:
+see whole_list() and asks_for_list().
+
 The student marks their own answer against the lines from the notes. No model marks it.
 
 Usage: python quiz.py [number of questions]   (prints questions for checking by eye)
@@ -17,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from answer import chat, generate
-from grounding import (CJK, MIN_SUPPORT, NEGATION, NUMBER, best_lines, lacking, misplaced_number,
+from grounding import (BULLET, CJK, MIN_SUPPORT, NEGATION, NUMBER, best_lines, lacking, misplaced_number,
                        plain, quantities, reverses, stems, support,
                        tokens)
 from ingest import chunk
@@ -60,9 +63,52 @@ PICTURE_TEXT = re.compile(r"\n*\[(Text read from the page picture|Links and note
 CLASSWORK = re.compile(r"\bactivity \d|\(\d+ ?mins?\)|\bbreak\b|learning outcomes|agenda|"
                        r"by the end of|you will be able|you experienced|key takeaways", re.IGNORECASE)
 MIN_WORDS = 25  # shorter passages are mostly titles
+LIST_ITEMS = 3  # unless they hold a list of this many, as "INVEST" and "MoSCoW" slides do
+CONTENTS = re.compile(r"\W*(?:outline|overview|contents|topics|today|recap|summary|references|"
+                      r"reading|objectives|questions|lecture|week|before|next|admin|announcements)\b", re.IGNORECASE)  # a short list of what is coming
+ASKS_LIST = re.compile(r"\W*what (?:are\b|does .+ (?:include|list|stand for)\b)", re.IGNORECASE)
+LIST_WORDS = ("are does the list listed lists include included includes item items type types kind "
+              "kinds category categories characteristic characteristics quality qualities method "
+              "methods stand mentioned")
+# "<some initial context>" stands for something the student fills in.
+BLANK = re.compile(r"<[^<>\n]+>")
+MIN_STATEMENT = 6  # words: a shorter answer that says "not" is likely a name, as "Won't have"
 SAME_ANSWER = 0.7  # share of the drafted answer's words the second answer must also use
 TRIES = 8  # passages tried before giving up
+DRAFTS = 2  # questions drafted for a page asked for by name before it is left without one
 HAVE_SHOWN = 8  # earlier questions of a page shown to the model, so that the passage still fits
+
+
+def items(text):
+    """The items of a text's list. A line that only leads in, "Good user stories are:", is none,
+    and any other line after an item is taken as more of it: leaving off the end of an item
+    that ran on would pass for the whole of it."""
+    found, open_item = [], False
+    for line in text.splitlines():
+        if BULLET.match(line):
+            while BULLET.match(line):  # "• 1. Forming"
+                line = BULLET.sub("", line)
+            found.append(line.strip())
+            open_item = True
+        elif open_item and line.strip() and not line.rstrip().endswith(":"):
+            found[-1] += " " + line.strip()
+        else:
+            open_item = False
+    return [item for item in found if not item.endswith(":")]
+
+
+def one_list(text):
+    """True if the text holds a single list, long enough to ask for. With "Pros:" and "Cons:",
+    or points under points, "every item" would answer for one with the items of the other."""
+    lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+    starts = [i for i, line in enumerate(lines) if BULLET.match(line)]
+    if len(items(text)) < LIST_ITEMS:
+        return False
+    after = lines[starts[0]:]
+    marks = {re.match(r"\s*(?:\d+(?=[.)])|\S)", line)[0].rstrip("0123456789")
+             for line in after if BULLET.match(line)}
+    lead = [line for line in after if line.endswith(":")]  # a second list's, but for the first
+    return len(marks) == 1 and (not lead or lead == after[:1])
 
 
 def usable(passages):
@@ -74,8 +120,11 @@ def usable(passages):
     for group in pages.values():
         text = PICTURE_TEXT.sub("", "\n".join(p["text"] for p in group)).strip()
         for part in chunk(text):
-            if len(part.split()) >= MIN_WORDS and not CLASSWORK.search(part):
-                found.append(dict(group[0], text=part))
+            short = len(part.split()) < MIN_WORDS
+            listed = (one_list(part)
+                      and not CONTENTS.match(group[0].get("title") or part))
+            if (not short or listed) and not CLASSWORK.search(part):
+                found.append(dict(group[0], text=part, **({"listed": True} if short else {})))
     return found
 
 
@@ -102,10 +151,24 @@ FRAMING = set("describe describes described description define defines defined d
               "meaning meanings mean means meant happen happens according difference differences differ "
               "different between type types kind kinds does during important importance involve involves "
               "involved long many much often way ways value values refer refers referred regarding shape "
-              "shapes formula formulas equals making actually".split())
+              "shapes formula formulas equals making actually make makes factor factors determine "
+              "determines determined context compare compares compared quality qualities allocate "
+              "allocated characteristic characteristics include includes included including item "
+              "items mention mentions mentioned category categories method methods".split())
 
 
-def question_backed(question, text):
+def turned(question, answer, text):
+    """True if the question drops or adds a "not" of the passage. A question may leave it to the
+    answer, "What does Independent mean?" "Stories should not depend on one another", so the two
+    are then read together, provided the answer holds up alone."""
+    if not reverses(question, text):
+        return False
+    short = NEGATION.search(answer) and len(answer.split()) < MIN_STATEMENT
+    return bool(not answer or short or reverses(answer, text)
+                or reverses(f"{question} {answer}", text))
+
+
+def question_backed(question, text, answer=""):
     """True if the question states nothing the passage does not: only the answer is compared
     with the second answer, so an invented fact in the question would otherwise be shown."""
     asked = word_starts(question)
@@ -117,7 +180,7 @@ def question_backed(question, text):
     written = {w for w in asked if re.match(rf"[{CJK}]", w)}
     if new - pairs or len(pairs) > (1 - MIN_SUPPORT) * len(written):
         return False
-    return (not lacking(question, text) and not reverses(question, text)
+    return (not lacking(question, text) and not turned(question, answer, text)
             and not misplaced_number(question, question, text))
 
 
@@ -128,15 +191,65 @@ def vague(question, answer):
                 or POINTER.fullmatch(answer) and WHICH.search(question))
 
 
+def only_blank(answer):
+    """True if the answer is one line of a template, "Then <ensure some outcomes>": asking for
+    it tests nothing."""
+    return len(BLANK.findall(answer)) == 1 and len(stems(BLANK.sub(" ", answer))) < 3
+
+
+def named(text):
+    """The words of a text, every one, as whole_list() compares them. Stop words stay: "Could
+    have" and "Won't have" are made of them."""
+    return [word[:5] for word in tokens(plain(text)) if word != "and"]
+
+
+def whole_list(answer, text):
+    """True if the answer is every item of the list, in the list's order, and nothing else. The
+    usual share of words would let one made-up item through among five right ones. A note in
+    brackets after an item, "(this time)", may be left off."""
+    at, said = 0, named(answer)
+    for line in items(text):
+        for wanted in (named(line), named(re.sub(r"\([^()]*\)", "", line))):
+            if said[at:at + len(wanted)] == wanted:
+                at += len(wanted)
+                break
+        else:
+            return False
+    return at == len(said)
+
+
+def asks_for_list(question, text):
+    """True if the question asks for a short list itself, not for something about it. Such a card
+    is backed by code alone: the answer is the list, and the model's second answer rewords it
+    too freely to compare. So a question may add only the words below to what the slide says,
+    must take something from its heading, and keeps the heading's "not"."""
+    listed = set(items(text))
+    heading = " ".join(line for line in text.splitlines()
+                       if BULLET.sub("", line).strip() not in listed)
+    added = word_starts(question) - word_starts(text)
+    return bool(ASKS_LIST.match(question) and added <= word_starts(LIST_WORDS)
+                and word_starts(question) & word_starts(heading)
+                and (not NEGATION.search(heading) or NEGATION.search(question)))
+
+
 def acceptable(question, answer, passage):
     """Checks that need no model."""
     if len(question) > 300 or len(answer) > 400 or UNSEEN.search(question) or vague(question, answer):
         return False
+    if only_blank(answer):
+        return False
     if not set(stems(answer)) - set(stems(question)):  # the question gives the answer away
         return False
-    if not question_backed(question, passage["text"]):
+    held = passage["text"]
+    if passage.get("listed"):  # "What are the four categories?" counts what is there
+        count = f"\n\n{len(items(held))}"  # after a blank line, so no item takes it in
+        if not (whole_list(answer, held) and asks_for_list(question, held + count)):
+            return False
+        held += count
+    if not question_backed(question, held, answer):
         return False
-    return support(answer, question, [(1, passage)])[0] >= MIN_SUPPORT
+    # The checks of an answer are made for sentences, and misread a list that whole_list passed.
+    return bool(passage.get("listed")) or support(answer, question, [(1, passage)])[0] >= MIN_SUPPORT
 
 
 def numbers(text, question):
@@ -185,22 +298,37 @@ def next_question(index, asked=(), rng=random, page=None, have=()):
     else:
         fresh = [p for p in candidates if (p["source"], p["page"]) not in used] or candidates
     for passage in rng.sample(fresh, min(TRIES, len(fresh))):
-        message = f"Passage:\n{passage['text']}"
-        if have:  # the same message would get the same question again
-            message += ("\n\nDo not ask these again, or anything with the same answer:\n"
-                        + "\n".join(f"- {q}" for q, _ in have[-HAVE_SHOWN:])
-                        + "\nWrite one question about a different sentence of the passage, in the same "
-                        "two lines.")
-        parsed = parse(chat(INSTRUCTIONS, message))
-        if not parsed or repeats(*parsed, have) or not acceptable(*parsed, passage):
-            continue
-        question, answer = parsed
-        if agrees(answer, question, generate(question, search(question, *index))):
-            return {"question": question, "answer": answer, "quote": best_lines(answer, passage, question),
-                    "source": passage["source"], "page": passage["page"],
-                    "needs_check": passage["needs_check"], "text": passage["text"],
-                    "corrected": passage.get("corrected", False),
-                    **{k: passage[k] for k in ("start", "end") if k in passage}}
+        seen = list(have)
+        for _ in range(DRAFTS if page else 1):
+            message = f"Passage:\n{passage['text']}"
+            if passage.get("listed"):
+                message += ("\n\nThe passage is a heading and a short list. Write a question beginning "
+                            "\"What are\" that has the heading's words in it, and answer with every item "
+                            "of the list. Add no other words to the question, no number of items, and "
+                            "do not mention the passage.")
+            if passage.get("listed") and len(seen) > len(have):  # only the list to ask for
+                message += (f"\n\nThis was refused: {seen[-1][0]}\nWrite the question about the whole "
+                            "list again in other words, in the same two lines.")
+            elif seen:  # the same message would get the same question again
+                message += ("\n\nDo not ask these again, or anything with the same answer:\n"
+                            + "\n".join(f"- {q}" for q, _ in seen[-HAVE_SHOWN:])
+                            + "\nWrite one question about a different sentence of the passage, in the "
+                            "same two lines.")
+            parsed = parse(chat(INSTRUCTIONS, message))
+            if not parsed or parsed in seen:
+                break
+            seen.append(parsed)
+            if repeats(*parsed, have) or not acceptable(*parsed, passage):
+                continue
+            question, answer = parsed
+            if passage.get("listed") or agrees(answer, question,
+                                               generate(question, search(question, *index))):
+                return {"question": question, "answer": answer,
+                        "quote": best_lines(answer, passage, question),
+                        "source": passage["source"], "page": passage["page"],
+                        "needs_check": passage["needs_check"], "text": passage["text"],
+                        "corrected": passage.get("corrected", False),
+                        **{k: passage[k] for k in ("start", "end") if k in passage}}
     return None
 
 

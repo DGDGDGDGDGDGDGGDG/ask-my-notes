@@ -1,0 +1,110 @@
+"""Cards that good drafts were refused for, and the wrong ones that must stay refused. All text is made up."""
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import quiz
+from quiz import acceptable, usable
+
+
+def page(title, body):
+    return {"source": "a.pdf", "page": 1, "needs_check": False, "title": title, "text": f"{title}\n{body}"}
+
+
+STORIES = page("Independent and Negotiable",
+               "• Independent: stories should not depend on one another, so they can be scheduled in any\n"
+               "order.\n• Negotiable: a story is not a contract; its details are agreed between the customer "
+               "and the developers.")
+EPICS = page("Epics", "• An epic is a large user story that cannot be completed in one iteration.\n"
+                      "• Epics are split into smaller stories before they are planned and estimated.")
+MOSCOW = page("MoSCoW", "• Must have\n• Should have\n• Could have\n• Won't have (this time)")
+INVEST = page("INVEST", "• Good user stories are:\n• Independent\n• Negotiable\n• Valuable\n• Small")
+
+
+def listed(slide):
+    return usable([slide])[0]
+
+
+class NotInTheQuestion(unittest.TestCase):
+    def test_the_answer_may_carry_the_not(self):
+        self.assertTrue(acceptable("What does Independent mean for stories?",
+                                   "stories should not depend on one another, so they can be scheduled "
+                                   "in any order", STORIES))
+        self.assertTrue(acceptable("What is an epic?",
+                                   "An epic is a large user story that cannot be completed in one iteration",
+                                   EPICS))
+
+    def test_a_dropped_not_is_still_refused(self):
+        for question, answer, slide in (
+                ("Which stories depend on one another?", "Independent", STORIES),
+                ("What can be completed in one iteration?", "An epic", EPICS),
+                ("What is an epic?", "a large user story that can be completed in one iteration", EPICS)):
+            self.assertFalse(acceptable(question, answer, slide), question)
+
+
+class ShortLists(unittest.TestCase):
+    def test_a_slide_that_is_only_a_list_is_used(self):
+        self.assertTrue(listed(MOSCOW)["listed"])
+        self.assertTrue(acceptable("What are the four categories in the MoSCoW method?",
+                                   "Must have, Should have, Could have, Won't have", listed(MOSCOW)))
+        self.assertTrue(acceptable("What are the characteristics of good user stories?",
+                                   "Independent, Negotiable, Valuable, Small", listed(INVEST)))
+
+    def test_the_answer_is_the_whole_list_and_nothing_else(self):
+        for answer in ("Must have, Should have, Won't have", "Must have, Could have, Should have, Won't have",
+                       "Must have, Should have, Could have, Will have",
+                       "Must not have, Should have, Could have, Won't have",
+                       "Must have, Should have, Could have, Won't have and Might have"):
+            self.assertFalse(acceptable("What are the categories of MoSCoW?", answer, listed(MOSCOW)), answer)
+
+    def test_the_question_asks_for_the_list(self):
+        for question in ("What is the purpose of good user stories?", "What are the benefits of good user stories?",
+                         "Which user stories are not good?", "What are the characteristics of epics?",
+                         "What are the five characteristics of good user stories?"):
+            self.assertFalse(acceptable(question, "Independent, Negotiable, Valuable, Small", listed(INVEST)),
+                             question)
+
+    def test_two_lists_or_points_under_points_are_not_one_list(self):
+        for body in ("Pros:\n• Fast\n• Cheap\nCons:\n• Rigid\n• Risky",
+                     "• Unit testing\n  • Mocks\n  • Stubs\n• System testing"):
+            self.assertEqual(usable([page("Testing", body)]), [], body)
+
+    def test_an_item_that_ran_on_is_wanted_whole(self):
+        slide = listed(page("Sign off", "• Tests run by the\nCustomer\n• A demo\n• A report"))
+        self.assertEqual(quiz.items(slide["text"]), ["Tests run by the Customer", "A demo", "A report"])
+
+    def test_slides_about_the_class_are_left_out(self):
+        for title in ("Before Next Week", "Questions?", "Lecture 6", "Overview"):
+            self.assertEqual(usable([page(title, "• Testing\n• Teams\n• Requirements")]), [], title)
+
+
+class Drafts(unittest.TestCase):
+    TEXT = page("Velocity", "Velocity is the number of story points a team completes in one iteration. Only "
+                            "stories that are fully done count towards it, and it forecasts later work.")
+    BAD = "Q: What is shown in the passage?\nA: Velocity"
+    GOOD = "Q: What is velocity?\nA: the number of story points a team completes in one iteration"
+
+    def draft(self, **wanted):
+        with mock.patch.object(quiz, "chat", side_effect=[self.BAD, self.GOOD]) as chat, \
+                mock.patch.object(quiz, "search"), mock.patch.object(quiz, "generate"), \
+                mock.patch.object(quiz, "agrees", return_value=True):
+            return quiz.next_question(([self.TEXT], None), **wanted), chat.call_count
+
+    def test_a_page_asked_for_gets_a_second_draft(self):
+        item, calls = self.draft(page=("a.pdf", 1))
+        self.assertEqual((item["question"], calls), ("What is velocity?", 2))
+
+    def test_a_quiz_question_moves_to_another_page_instead(self):
+        self.assertEqual(self.draft(), (None, 1))
+
+
+class Blanks(unittest.TestCase):
+    def test_one_line_of_a_template_is_no_card(self):
+        slide = page("Acceptance criteria format", "• Given <some initial context>\n• When <an event occurs>\n"
+                     "• Then <ensure some outcomes>\nCriteria are written before development starts.")
+        self.assertFalse(acceptable("What follows When in acceptance criteria?", "Then <ensure some outcomes>", slide))
+        self.assertTrue(acceptable("What is the format of acceptance criteria?",
+                                   "Given <some initial context>, When <an event occurs>, "
+                                   "Then <ensure some outcomes>", slide))

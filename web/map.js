@@ -41,10 +41,10 @@ function mapMissed(button, missed) {
 }
 
 // A page by its number, marked where cards of it were missed.
-function mapNumber(source, page, name, missed) {
+function mapNumber(source, page, name, missed, text = String(page)) {
   const held = missed[page];
   const label = `${name}${held ? `, ${missedCards(held)}` : ""}`;
-  const button = mapPage(source, page, String(page), label, `map-page${held ? " map-weak" : ""}`);
+  const button = mapPage(source, page, text, label, `map-page${held ? " map-weak" : ""}`);
   if (held) button.setAttribute("aria-label", label);
   return button;
 }
@@ -106,7 +106,9 @@ function mapUntitled(source, pages, missedPages) {
   const label = element("span", "muted", pages.length === 1 ? "1 page with no title"
     : `${pages.length} pages with no title`);
   const where = element("span", "map-pages");
-  where.append(...pages.map((page) => mapNumber(source, page, `Page ${page}`, missedPages)));
+  // A bare number here reads as a topic called "11".
+  where.append(...pages.map((page) =>
+    mapNumber(source, page, `Page ${page}`, missedPages, `Page ${page}`)));
   const item = mapBranch("", [label, where], []);
   item.classList.add("map-untitled");
   return [item];
