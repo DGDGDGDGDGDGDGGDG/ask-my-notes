@@ -21,8 +21,23 @@ class Pairs(unittest.TestCase):
                 ("What does it mean to be Clear and Bounded?", "Does everyone read it the same way?", LABELLED),
                 ("What are Verification and Validation?",
                  "checking that the product is built to its specification", TERMS),
+                # a heading naming both is not a statement about both, and a noun may be repeated
+                ("What is the difference between a queue and a stack?", "removes the oldest item first",
+                 "Queues and stacks\nA queue removes the oldest item first.\nA stack removes the newest item first."),
+                ("What do unit tests and system tests check?", "one function",
+                 "Testing\nUnit tests check one function.\nSystem tests check the whole product."),
+                # the only word of one of them is on a first line that is not a heading
+                ("What do pumps and valves do?", "move the water",
+                 "Pumps move the water along the\nmain line.\nValves stop it from flowing back."),
                 ("What do the lungs and kidneys do?", "take in oxygen from the air", PROSE)):
             self.assertTrue(quiz.half_answered(question, answer, text), question)
+
+    def test_a_question_asking_two_things_is_refused(self):
+        passage = {"source": "a.pdf", "page": 1, "needs_check": False, "title": "Testing",
+                   "text": "Testing\nUnit tests check one function and are written by developers."}
+        self.assertTrue(quiz.acceptable("What do unit tests check?", "one function", passage))
+        self.assertFalse(quiz.acceptable("What do unit tests check and who writes them?",
+                                         "one function", passage))
 
     def test_whole_answers_are_kept(self):
         for question, answer, text in (
@@ -45,12 +60,15 @@ class Pairs(unittest.TestCase):
         said = lambda text: quiz.agrees(drafted, question, {"status": "supported", "text": text})
         self.assertTrue(said("The system is never an actor because actors are external."))
         self.assertFalse(said("Actors are not external."))
+        drafted = "The system is never an actor because actors are external"
+        self.assertTrue(said("The system is never an actor because actors are external."))
 
     def test_stand_in_words_may_be_added_but_not_claims(self):
         text = "Borrowers are adults or registered schools that take books home from the library."
-        self.assertTrue(quiz.question_backed("Who is considered a borrower besides adults?", text))
+        self.assertTrue(quiz.question_backed("Who is considered a borrower?", text))
         for question in ("Who is a valid borrower?", "How do borrowers help the library?",
-                         "Which borrower is missing?"):
+                         "Which borrower is missing?", "Who is a borrower besides teachers?",
+                         "What distinguishes schools from adults?"):
             self.assertFalse(quiz.question_backed(question, text), question)
 
 

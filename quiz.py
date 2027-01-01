@@ -178,8 +178,8 @@ FRAMING = set("describe describes described description define defines defined d
               "stand stands represent represents represented "
               # Stand-ins and ways of sorting, which claim nothing about the subject. Words that
               # praise, blame or say what something does ("valid", "missing", "helps") are not here.
-              "consider considers considered classified categorised categorized distinguish "
-              "distinguishes distinguishing besides equal feature features element elements aspect "
+              "consider considers considered classified categorised categorized "
+              "equal feature features element elements aspect "
               "aspects thing things".split())
 # "A model by Ann Poe" says who made it in no verb, so "Who created it?" has one to add.
 MADE_BY = r"\b(?:model|method|framework|technique|checklist|notation)\s+by\s+"
@@ -237,6 +237,10 @@ def entries(text):
     return found
 
 
+# "What does it check and who writes it?" is two questions, and nothing tells if both are answered.
+TWO_ASKED = re.compile(r"\band (?:what|who|how|why|when|where|which)\b", re.IGNORECASE)
+
+
 def half_answered(question, answer, text):
     """True if the question asks about two things together, as "Negotiable and Testable", and the
     answer uses nothing the page says of one of them."""
@@ -252,12 +256,19 @@ def half_answered(question, answer, text):
              for j, (others, _) in enumerate(labelled) for other in others
              if i != j and joined(name, other)}
     parts.append(list(asked.values()))
-    statements = [s for line in text.splitlines() for s in SENTENCE_END.split(line)]
+    statements = [s for line in text.strip().splitlines() for s in SENTENCE_END.split(line)]
+    # A heading naming both, "Queues and stacks", says nothing of them, unless "both" follows.
+    # Only such a first line is passed over: it may be the start of a wrapped sentence.
+    heading = "" if re.search(r"\bboth\b", text, re.IGNORECASE) else text.strip().split("\n")[0].strip()
+    heading = "" if heading.endswith((".", "?", "!")) else heading
+    # "unit tests and system tests" is "unit and system tests"
+    question = re.sub(rf"\b(\w+) (\w+)(?={PAIRED}\w+ \2\b)", r"\1", question, flags=re.IGNORECASE)
     for pair in re.finditer(rf"\b(\w+)(?={PAIRED}(\w+))", question, re.IGNORECASE):
         one, other = (set(stems(word)) for word in pair.groups())
         if not one or not other or one == other:
             continue
-        held = [(one <= found, other <= found, s) for s in statements for found in [set(stems(s))]]
+        held = [(one <= found, other <= found, s) for s in statements for found in [set(stems(s))]
+                if not (s == heading and one <= found and other <= found)]
         if not any(a and b for a, b, _ in held):  # nothing on the page speaks of both at once
             own = [" ".join(s for a, _, s in held if a), " ".join(s for _, b, s in held if b)]
             if all(own):
@@ -371,7 +382,7 @@ def acceptable(question, answer, passage):
     """Checks that need no model."""
     if len(question) > 300 or len(answer) > 400 or points(question, passage["text"]) or vague(question, answer):
         return False
-    if only_blank(answer) or half_answered(question, answer, passage["text"]):
+    if only_blank(answer) or TWO_ASKED.search(question) or half_answered(question, answer, passage["text"]):
         return False
     if echoes(question, answer, passage["text"]):  # the question gives the answer away
         return False
@@ -413,7 +424,7 @@ def agrees(answer, question, reply):
     wanted = set(stems(answer)) - set(stems(question))
     return (reply["status"] == "supported"
             and numbers(answer, question) == numbers(reply["text"], question)
-            and bool(NEGATION.search(answer))
+            and bool(NEGATION.search(unrestated(answer, question)))
             == bool(NEGATION.search(unrestated(reply["text"], question)))
             and len(wanted & set(stems(reply["text"]))) >= SAME_ANSWER * len(wanted))
 
