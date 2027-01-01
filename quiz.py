@@ -70,8 +70,9 @@ ASKS_LIST = re.compile(r"\W*what (?:are\b|does .+ (?:include|list|stand for)\b)"
 LIST_WORDS = ("are does the list listed lists include included includes item items type types kind "
               "kinds category categories characteristic characteristics quality qualities method "
               "methods stand mentioned")
-# "<some initial context>" stands for something the student fills in.
-BLANK = re.compile(r"<[^<>\n]+>")
+# "<some initial context>" stands for something the student fills in. Written against a word,
+# as in "List<String>", it is code.
+BLANK = re.compile(r"(?<![A-Za-z0-9_])<[^<>\n]+>")
 MIN_STATEMENT = 6  # words: a shorter answer that says "not" is likely a name, as "Won't have"
 SAME_ANSWER = 0.7  # share of the drafted answer's words the second answer must also use
 TRIES = 8  # passages tried before giving up
@@ -111,6 +112,12 @@ def one_list(text):
     return len(marks) == 1 and (not lead or lead == after[:1])
 
 
+def above_list(text):
+    """A short list's heading and any line leading in to it."""
+    lines = text.splitlines()
+    return "\n".join(lines[:next((i for i, line in enumerate(lines) if BULLET.match(line)), len(lines))])
+
+
 def usable(passages):
     """Passages with enough of the lecture's own words to ask about."""
     pages = {}
@@ -121,7 +128,8 @@ def usable(passages):
         text = PICTURE_TEXT.sub("", "\n".join(p["text"] for p in group)).strip()
         for part in chunk(text):
             short = len(part.split()) < MIN_WORDS
-            listed = (one_list(part)
+            listed = (one_list(part) and not OPEN_END.search(part)
+                      and not PART_LIST.search(above_list(part))
                       and not CONTENTS.match(group[0].get("title") or part))
             if (not short or listed) and not CLASSWORK.search(part):
                 found.append(dict(group[0], text=part, **({"listed": True} if short else {})))
@@ -157,6 +165,17 @@ FRAMING = set("describe describes described description define defines defined d
               "items mention mentions mentioned category categories method methods".split())
 
 
+PLAIN_ASK = re.compile(r"\W*what (?:is|are|does .+ mean)\b", re.IGNORECASE)
+# A slide holding only some of a list, whose items would pass for all of them.
+PART_LIST = re.compile(r"\(?\b\d+ ?(?:/|of) ?\d+\b\)?|\bpart (?:\d+|i{1,3}|iv|one|two)\b|\(\d\)\s*$|"
+                       r"\bcont(?:\.|inued|['\u2019]d)?(?!\w)|\bsome\b", re.IGNORECASE | re.MULTILINE)
+OPEN_END = re.compile(r"\betc\b|\.\.\.|\u2026|\band (?:more|others|so on)\b", re.IGNORECASE)
+# Words saying which of a subject's lists this is: a question without them asks for another.
+WHICH_LIST = re.compile(r"\b(?:(?:dis)?advantages?|benefits?|pros|cons|drawbacks?|limitations?|risks?|"
+                        r"challenges?|problems?|mistakes?|pitfalls?|myths?|avoid|examples?)\b",
+                        re.IGNORECASE)
+
+
 def turned(question, answer, text):
     """True if the question drops or adds a "not" of the passage. A question may leave it to the
     answer, "What does Independent mean?" "Stories should not depend on one another", so the two
@@ -164,7 +183,7 @@ def turned(question, answer, text):
     if not reverses(question, text):
         return False
     short = NEGATION.search(answer) and len(answer.split()) < MIN_STATEMENT
-    return bool(not answer or short or reverses(answer, text)
+    return bool(not answer or short or not PLAIN_ASK.match(question) or reverses(answer, text)
                 or reverses(f"{question} {answer}", text))
 
 
@@ -226,9 +245,15 @@ def asks_for_list(question, text):
     listed = set(items(text))
     heading = " ".join(line for line in text.splitlines()
                        if BULLET.sub("", line).strip() not in listed)
+    heads = [line for line in text.splitlines()
+             if BULLET.sub("", line).strip() not in listed and not line.strip().isdigit()]
     added = word_starts(question) - word_starts(text)
     return bool(ASKS_LIST.match(question) and added <= word_starts(LIST_WORDS)
                 and word_starts(question) & word_starts(heading)
+                and any(words_of <= word_starts(question) | word_starts(LIST_WORDS)
+                        for words_of in map(word_starts, heads) if words_of)
+                and word_starts(" ".join(WHICH_LIST.findall(above_list(text))))
+                <= word_starts(question)
                 and (not NEGATION.search(heading) or NEGATION.search(question)))
 
 

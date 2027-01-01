@@ -108,3 +108,39 @@ class Blanks(unittest.TestCase):
         self.assertTrue(acceptable("What is the format of acceptance criteria?",
                                    "Given <some initial context>, When <an event occurs>, "
                                    "Then <ensure some outcomes>", slide))
+
+
+def bullets(*items):
+    return "\n".join("• " + item for item in items)
+
+
+class MisleadingCards(unittest.TestCase):
+    THREE = ("Unit", "Integration", "System")
+
+    def test_part_of_a_list_is_no_card(self):
+        for title in ("Types of testing (1/2)", "Types of testing (2 of 3)", "Types of testing (cont.)",
+                      "Types of testing (cont)", "Types of testing (2)", "Types of testing, Part 2",
+                      "Some types of testing"):
+            self.assertEqual(usable([page(title, bullets(*self.THREE))]), [], title)
+        for last in ("etc.", "...", "and more"):
+            self.assertEqual(usable([page("Types of testing", bullets("Unit", "System", last))]), [], last)
+
+    def test_the_question_keeps_the_word_saying_which_list(self):
+        costs = bullets("Cost", "Fatigue", "Conflict")
+        for slide in (page("Disadvantages of pair programming", costs),
+                      page("Pair programming", "Disadvantages:\n" + costs)):
+            self.assertFalse(acceptable("What are the characteristics of pair programming?",
+                                        "Cost, Fatigue, Conflict", listed(slide)))
+            self.assertTrue(acceptable("What are the disadvantages of pair programming?",
+                                       "Cost, Fatigue, Conflict", listed(slide)))
+
+    def test_a_question_against_the_page_is_refused(self):
+        slide = page("Mocks", "• Unit tests should not call the real database, because this makes them slow.\n"
+                              "• Integration tests may call the real database once each night.")
+        self.assertFalse(acceptable("Why should unit tests call the real database?",
+                                    "Unit tests should not call the real database, because this makes them slow",
+                                    slide))
+
+    def test_a_generic_type_is_not_a_template_blank(self):
+        self.assertFalse(quiz.only_blank("List<String>"))
+        self.assertTrue(quiz.only_blank("Then <ensure some outcomes>"))
